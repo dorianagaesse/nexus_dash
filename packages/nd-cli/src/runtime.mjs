@@ -17,12 +17,15 @@ const sha256Hex = (value) =>
   createHash("sha256").update(value).digest("hex");
 
 export function buildProjectApiUrl(origin, projectId, relativeOrFullPath) {
-  if (typeof relativeOrFullPath !== "string" || !relativeOrFullPath.trim()) {
+  if (typeof relativeOrFullPath !== "string") {
     throw new Error("Invalid project API path");
   }
-  const normalizedPath = relativeOrFullPath.startsWith("/")
-    ? relativeOrFullPath
-    : `/api/projects/${projectId}/${relativeOrFullPath}`;
+  const trimmedPath = relativeOrFullPath.trim();
+  const normalizedPath = trimmedPath
+    ? trimmedPath.startsWith("/")
+      ? trimmedPath
+      : `/api/projects/${projectId}/${trimmedPath}`
+    : `/api/projects/${projectId}`;
 
   if (normalizedPath.startsWith("//") || normalizedPath.includes("\\")) {
     throw new Error("Invalid project API path");
@@ -377,7 +380,7 @@ export async function ensureRuntimeBearer(options) {
   return { ...saved, liveStatus: started.data };
 }
 
-export async function projectApiRequest(options) {
+async function prepareProjectRequest(options) {
   const profile = resolveProfileName(options.profile);
   const profileMeta = await readProfile(profile, { homeDir: options.homeDir });
   if (!profileMeta) {
@@ -398,6 +401,45 @@ export async function projectApiRequest(options) {
     fetchImpl,
     now: options.now,
   });
+  return { profileMeta, target, fetchImpl, session };
+}
+
+async function assertApiResponse(options, profileMeta, response, data) {
+  if (response.status === 401) {
+    await options.vault.remove(sessionVaultKey(profileMeta));
+    throw new Error(
+      buildReconnectMessage(
+        profileMeta.profile,
+        profileMeta.identityName,
+        "expired, ended, or was revoked"
+      )
+    );
+  }
+  if (response.status === 403 && data?.error === "runtime-permissions-empty") {
+    await options.vault.remove(sessionVaultKey(profileMeta));
+    throw new Error(
+      buildReconnectMessage(
+        profileMeta.profile,
+        profileMeta.identityName,
+        "has no remaining granted permissions"
+      )
+    );
+  }
+  if (!response.ok) {
+    const code = data?.error ?? `http-${response.status}`;
+    if (response.status === 403) {
+      throw new Error(
+        `Permission denied (${code}) for identity "${profileMeta.identityName}". Check granted permissions in Project Settings -> Agent access.`
+      );
+    }
+    throw new Error(`NexusDash API error (${response.status}): ${code}`);
+  }
+}
+
+export async function projectApiRequest(options) {
+  const { profileMeta, target, fetchImpl, session } =
+    await prepareProjectRequest(options);
+  const isForm = options.formData !== undefined;
 
   const response = await fetchImpl(target, {
     method: options.method ?? "GET",
@@ -405,13 +447,15 @@ export async function projectApiRequest(options) {
     headers: {
       Authorization: `Bearer ${session.accessToken}`,
       Accept: "application/json",
-      ...(options.body === undefined
+      ...(options.body === undefined || isForm
         ? {}
         : { "Content-Type": "application/json" }),
     },
-    ...(options.body === undefined
-      ? {}
-      : { body: JSON.stringify(options.body) }),
+    ...(isForm
+      ? { body: options.formData }
+      : options.body === undefined
+        ? {}
+        : { body: JSON.stringify(options.body) }),
     signal: AbortSignal.timeout(30_000),
   });
 
@@ -429,39 +473,59 @@ export async function projectApiRequest(options) {
     }
   }
 
-  if (response.status === 401) {
-    await options.vault.remove(sessionVaultKey(profileMeta));
-    throw new Error(
-      buildReconnectMessage(
-        profileMeta.profile,
-        profileMeta.identityName,
-        "expired, ended, or was revoked"
-      )
-    );
+  await assertApiResponse(options, profileMeta, response, data);
+
+  return { status: response.status, data, profileMeta };
+}
+
+export async function projectApiDownload(options) {
+  const { profileMeta, target, fetchImpl, session } =
+    await prepareProjectRequest(options);
+  const url = new URL(target);
+  if (options.inline) {
+    url.searchParams.set("disposition", "inline");
   }
 
-  if (response.status === 403 && data?.error === "runtime-permissions-empty") {
-    await options.vault.remove(sessionVaultKey(profileMeta));
-    throw new Error(
-      buildReconnectMessage(
-        profileMeta.profile,
-        profileMeta.identityName,
-        "has no remaining granted permissions"
-      )
-    );
+  let response = await fetchImpl(url, {
+    method: "GET",
+    redirect: "manual",
+    headers: {
+      Authorization: `Bearer ${session.accessToken}`,
+      Accept: "*/*",
+    },
+    signal: AbortSignal.timeout(60_000),
+  });
+
+  if (response.status >= 300 && response.status < 400) {
+    const location = response.headers.get("location");
+    if (!location) {
+      throw new Error("Attachment download redirect had no location");
+    }
+    // Signed storage URLs reject the NexusDash bearer, so never forward it.
+    response = await fetchImpl(location, {
+      method: "GET",
+      redirect: "follow",
+      signal: AbortSignal.timeout(60_000),
+    });
   }
 
   if (!response.ok) {
-    const code = data?.error ?? `http-${response.status}`;
-    if (response.status === 403) {
-      throw new Error(
-        `Permission denied (${code}) for identity "${profileMeta.identityName}". Check granted permissions in Project Settings -> Agent access.`
-      );
+    let data = null;
+    try {
+      data = JSON.parse(await response.text());
+    } catch {
+      data = null;
     }
-    throw new Error(`NexusDash API error (${response.status}): ${code}`);
+    await assertApiResponse(options, profileMeta, response, data);
+    throw new Error(`Attachment download failed (${response.status})`);
   }
 
-  return { status: response.status, data, profileMeta };
+  return {
+    bytes: new Uint8Array(await response.arrayBuffer()),
+    contentType: response.headers.get("content-type"),
+    contentDisposition: response.headers.get("content-disposition"),
+    profileMeta,
+  };
 }
 
 export async function logoutProfile(options) {

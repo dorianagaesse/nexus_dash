@@ -5,8 +5,25 @@ import {
   ensureRuntimeBearer,
   loginWithBrowser,
   logoutProfile,
+  projectApiDownload,
   projectApiRequest,
 } from "./runtime.mjs";
+import {
+  csvFlag,
+  parseActorReference,
+  parseFlags,
+  readJsonFile,
+  repeatedFlag,
+} from "./args.mjs";
+import { formatTaskSummaryLine, stripHtml } from "./format.mjs";
+import { resolveTaskIdentifier } from "./task-ref.mjs";
+import { runActorsCommand, runApiCommand, runProjectCommand } from "./commands/misc.mjs";
+import { runEpicsCommand } from "./commands/epics.mjs";
+import { runRoadmapCommand } from "./commands/roadmap.mjs";
+import { runNotesCommand } from "./commands/notes.mjs";
+import { runCardsCommand } from "./commands/cards.mjs";
+import { runAttachmentsCommand } from "./commands/attachments.mjs";
+import { runAttentionCommand } from "./commands/attention.mjs";
 
 const MAIN_HELP = `nd - Standalone NexusDash CLI
 
@@ -16,114 +33,44 @@ Operator setup:
   nd profiles [--json]
   nd logout [--profile NAME]
 
-Task commands (run from any coding client):
+Tasks (run from any coding client):
   nd tasks search <query> [--limit N] [--json] [--profile NAME]
-  nd tasks list [--status LANE] [--assignee self|unassigned] [--label LABEL] [--epic ID] [--limit N] [--json] [--profile NAME]
+  nd tasks list [--status LANE] [--assignee self|unassigned] [--label LABEL] [--epic ID] [--sort recent] [--limit N]
   nd task show <ND-123|taskId> [--comments] [--json] [--profile NAME]
-  nd task comment <ND-123|taskId> <message | --body-file FILE> [--json] [--profile NAME]
-  nd task comments <ND-123|taskId> [--json] [--profile NAME]
-  nd task status <ND-123|taskId> <Backlog|"In Progress"|Blocked|Done> [--blocked-note TEXT] [--json] [--profile NAME]
-  nd task create --title TITLE [--description TEXT | --description-file FILE] [--label LABEL] [--epic ID] [--json] [--profile NAME]
-  nd task update <ND-123|taskId> [--title TITLE] [--description TEXT | --description-file FILE] [--label LABEL] [--json] [--profile NAME]
+  nd task create --title TITLE [--description TEXT | --description-file FILE] [--label LABEL] [--epic ID] [--deadline DATE] [--assignee KIND:ID] [--related ID,ID] [--json]
+  nd task update <ND-123|taskId> [--title] [--description] [--label] [--labels A,B] [--epic ID|--clear-epic] [--deadline DATE|--clear-deadline] [--assignee KIND:ID|--clear-assignee] [--add-related IDS] [--remove-related IDS] [--blocked-follow-up TEXT] [--json]
+  nd task status <ND-123|taskId> <Backlog|"In Progress"|Blocked|Done> [--blocked-note TEXT]
+  nd task delete <ND-123|taskId>
+  nd task archive <ND-123|taskId> | nd task unarchive <ND-123|taskId>
+  nd task comment <ND-123|taskId> <message | --body-file FILE>
+  nd task comments <ND-123|taskId> [--json]
+  nd task comment edit <ND-123|taskId> <commentId> <message | --body-file FILE>
+  nd task comment delete <ND-123|taskId> <commentId>
+  nd task comment reactions <ND-123|taskId> <commentId>
+  nd task comment react <ND-123|taskId> <commentId> <emoji>
+  nd task comment unreact <ND-123|taskId> <commentId> <reactionId>
+  nd tasks reorder --file COLUMNS.json
+  nd tasks bulk --file OPERATIONS.json
+
+Project structure:
+  nd project show [--json]
+  nd actors search [query] [--json]
+  nd epics list [--include-archived] | nd epic show|create|update|delete|archive|unarchive ...
+  nd roadmap show | nd roadmap phase|event create|update|delete|reorder|move ...
+  nd notes list|show|create|update|delete | nd note action update ...
+  nd cards list|show|create|update|delete | nd card attachment ...
+  nd attachment add|upload-url|finalize|cleanup|delete|download ...
+  nd attention mentions|assignments [filters]
+
+Escape hatch:
+  nd api <GET|POST|PATCH|DELETE> <path> [--body JSON | --body-file FILE]
+
+Run "nd <command> --help" for command-specific flags. All commands accept --profile NAME.
 
 Identity selection granularity:
   Each execution resolves ND_PROFILE (default "default") or --profile NAME.
   There is no mutable global switch command, so changing one profile never changes another execution's actor.
 `;
-
-function stripHtml(value) {
-  return String(value ?? "")
-    .replace(/<\/(p|div|li|h[1-6])>/gi, "\n")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
-
-function parseFlags(args, spec) {
-  const booleans = new Set(spec.booleans ?? []);
-  const strings = new Set(spec.strings ?? []);
-  const flags = {};
-  const positionals = [];
-
-  for (let index = 0; index < args.length; index += 1) {
-    const token = args[index];
-    if (token === "--") {
-      positionals.push(...args.slice(index + 1));
-      break;
-    }
-    if (token === "-h" || token === "--help") {
-      flags.help = true;
-      continue;
-    }
-    if (token.startsWith("--")) {
-      const name = token.slice(2);
-      if (booleans.has(name)) {
-        flags[name] = true;
-        continue;
-      }
-      if (strings.has(name)) {
-        const value = args[index + 1];
-        if (value === undefined || value.startsWith("--")) {
-          throw new Error(`Option --${name} requires a value`);
-        }
-        if (flags[name] !== undefined) {
-          throw new Error(`Duplicate option --${name}`);
-        }
-        flags[name] = value;
-        index += 1;
-        continue;
-      }
-      throw new Error(`Unknown option: ${token}`);
-    }
-    positionals.push(token);
-  }
-
-  return { flags, positionals };
-}
-
-async function resolveTaskIdentifier(identifier, requestFn) {
-  const trimmed = String(identifier ?? "").trim();
-  if (!trimmed) {
-    throw new Error("Task reference (for example ND-950) or task ID is required");
-  }
-  if (!/^ND-\d+$/i.test(trimmed)) {
-    return trimmed;
-  }
-
-  const upperRef = trimmed.toUpperCase();
-  const searched = await requestFn({
-    method: "GET",
-    path: `tasks/search?q=${encodeURIComponent(upperRef)}&limit=25`,
-  });
-  const candidateIds = Array.isArray(searched.data?.taskIds)
-    ? searched.data.taskIds
-    : [];
-
-  for (const candidateId of candidateIds) {
-    const detail = await requestFn({ method: "GET", path: `tasks/${candidateId}` });
-    const task = detail.data?.task;
-    if (task && String(task.reference ?? "").toUpperCase() === upperRef) {
-      return task.id;
-    }
-  }
-
-  throw new Error(`Task "${upperRef}" was not found in the bound project`);
-}
-
-function formatTaskSummaryLine(task) {
-  const ref = task.reference ?? task.id;
-  const assignee = task.assignee?.displayName
-    ? ` · assignee: ${task.assignee.displayName}`
-    : "";
-  return `${ref}  [${task.status}]  ${task.title}  (id: ${task.id}${assignee})`;
-}
 
 export async function runCli(argv, dependencies = {}) {
   const writeOut =
@@ -131,6 +78,28 @@ export async function runCli(argv, dependencies = {}) {
   const vault =
     dependencies.vault ?? createCliVault({ homeDir: dependencies.homeDir });
   const fetchImpl = dependencies.fetchImpl ?? globalThis.fetch;
+  const requestFor = (profile) => (req) =>
+    projectApiRequest({
+      ...req,
+      profile,
+      vault,
+      fetchImpl,
+      homeDir: dependencies.homeDir,
+    });
+  const downloadFor = (profile) => (req) =>
+    projectApiDownload({
+      ...req,
+      profile,
+      vault,
+      fetchImpl,
+      homeDir: dependencies.homeDir,
+    });
+  const context = {
+    writeOut,
+    requestFor,
+    downloadFor,
+    readTextFile: (filePath) => readFile(filePath, "utf8"),
+  };
 
   if (!argv.length || argv[0] === "--help" || argv[0] === "-h" || argv[0] === "help") {
     writeOut(MAIN_HELP.trimEnd());
@@ -304,25 +273,27 @@ export async function runCli(argv, dependencies = {}) {
       writeOut(
         `Usage:
   nd tasks search <query> [--limit N] [--json] [--profile NAME]
-  nd tasks list [--status LANE] [--assignee self|unassigned] [--label LABEL] [--epic ID] [--limit N] [--json] [--profile NAME]
+  nd tasks list [--status LANE] [--assignee self|unassigned] [--label LABEL] [--epic ID] [--sort recent] [--limit N] [--json]
   nd task show <ND-123|taskId> [--comments] [--json] [--profile NAME]
-  nd task comment <ND-123|taskId> <message | --body-file FILE> [--json] [--profile NAME]
-  nd task comments <ND-123|taskId> [--json] [--profile NAME]
-  nd task status <ND-123|taskId> <Backlog|"In Progress"|Blocked|Done> [--blocked-note TEXT] [--json] [--profile NAME]
-  nd task create --title TITLE [--description TEXT | --description-file FILE] [--label LABEL] [--epic ID] [--json] [--profile NAME]
-  nd task update <ND-123|taskId> [--title TITLE] [--description TEXT | --description-file FILE] [--label LABEL] [--json] [--profile NAME]`
+  nd task create --title TITLE [--description TEXT | --description-file FILE] [--label LABEL] [--epic ID] [--deadline DATE] [--assignee KIND:ID] [--related ID,ID] [--json]
+  nd task update <ND-123|taskId> [--title] [--description] [--label] [--labels A,B] [--epic ID|--clear-epic] [--deadline DATE|--clear-deadline] [--assignee KIND:ID|--clear-assignee] [--add-related IDS] [--remove-related IDS] [--blocked-follow-up TEXT] [--json]
+  nd task status <ND-123|taskId> <Backlog|"In Progress"|Blocked|Done> [--blocked-note TEXT]
+  nd task delete <ND-123|taskId>
+  nd task archive <ND-123|taskId> | nd task unarchive <ND-123|taskId>
+  nd task comment <ND-123|taskId> <message | --body-file FILE>
+  nd task comments <ND-123|taskId> [--json]
+  nd task comment edit <ND-123|taskId> <commentId> <message | --body-file FILE>
+  nd task comment delete <ND-123|taskId> <commentId>
+  nd task comment reactions <ND-123|taskId> <commentId>
+  nd task comment react <ND-123|taskId> <commentId> <emoji>
+  nd task comment unreact <ND-123|taskId> <commentId> <reactionId>
+  nd tasks reorder --file COLUMNS.json
+  nd tasks bulk --file OPERATIONS.json`
       );
       return 0;
     }
 
-    const callApi = (profile) => (req) =>
-      projectApiRequest({
-        ...req,
-        profile,
-        vault,
-        fetchImpl,
-        homeDir: dependencies.homeDir,
-      });
+    const callApi = requestFor;
 
     if (subcommand === "search") {
       const { flags, positionals } = parseFlags(subArgs, {
@@ -416,18 +387,22 @@ export async function runCli(argv, dependencies = {}) {
     if (subcommand === "list") {
       const { flags } = parseFlags(subArgs, {
         booleans: ["json"],
-        strings: ["status", "assignee", "label", "epic", "limit", "profile"],
+        strings: ["status", "assignee", "label", "epic", "sort", "limit", "profile"],
       });
       if (flags.help) {
         writeOut(
-          "Usage: nd tasks list [--status LANE] [--assignee self|unassigned] [--label LABEL] [--epic ID] [--limit N] [--json] [--profile NAME]"
+          "Usage: nd tasks list [--status LANE] [--assignee self|unassigned] [--label LABEL] [--epic ID] [--sort recent] [--limit N] [--json] [--profile NAME]"
         );
         return 0;
+      }
+      if (flags.sort !== undefined && flags.sort !== "recent") {
+        throw new Error("--sort only supports \"recent\"");
       }
       const params = new URLSearchParams();
       if (flags.assignee) params.set("assignee", flags.assignee);
       if (flags.label) params.set("label", flags.label);
       if (flags.epic) params.set("epicId", flags.epic);
+      if (flags.sort) params.set("sort", flags.sort);
       if (flags.limit) params.set("limit", flags.limit);
       const queryString = params.toString();
 
@@ -539,6 +514,13 @@ export async function runCli(argv, dependencies = {}) {
       return 0;
     }
 
+    if (
+      subcommand === "comment" &&
+      ["edit", "delete", "reactions", "react", "unreact"].includes(subArgs[0])
+    ) {
+      return runTaskCommentAction(subArgs[0], subArgs.slice(1), { callApi, writeOut });
+    }
+
     if (subcommand === "comment") {
       const { flags, positionals } = parseFlags(subArgs, {
         booleans: ["json"],
@@ -614,11 +596,21 @@ export async function runCli(argv, dependencies = {}) {
     if (subcommand === "create") {
       const { flags } = parseFlags(subArgs, {
         booleans: ["json"],
-        strings: ["title", "description", "description-file", "label", "epic", "profile"],
+        arrays: ["label", "attachment-link"],
+        strings: [
+          "title",
+          "description",
+          "description-file",
+          "epic",
+          "deadline",
+          "assignee",
+          "related",
+          "profile",
+        ],
       });
       if (flags.help) {
         writeOut(
-          "Usage: nd task create --title TITLE [--description TEXT | --description-file FILE] [--label LABEL] [--epic ID] [--json] [--profile NAME]"
+          "Usage: nd task create --title TITLE [--description TEXT | --description-file FILE] [--label LABEL] [--epic ID] [--deadline YYYY-MM-DD] [--assignee agent:<id>|human:<id>] [--related ID,ID] [--attachment-link URL] [--json]"
         );
         return 0;
       }
@@ -628,6 +620,9 @@ export async function runCli(argv, dependencies = {}) {
       const description = flags["description-file"]
         ? await readFile(flags["description-file"], "utf8")
         : flags.description;
+      const labels = repeatedFlag(flags, "label");
+      const relatedTaskIds = csvFlag(flags, "related");
+      const links = repeatedFlag(flags, "attachment-link");
       const request = callApi(flags.profile);
       const created = await request({
         method: "POST",
@@ -635,8 +630,12 @@ export async function runCli(argv, dependencies = {}) {
         body: {
           title: flags.title.trim(),
           ...(description !== undefined ? { description } : {}),
-          ...(flags.label ? { labels: [flags.label] } : {}),
+          ...(labels?.length ? { labels } : {}),
           ...(flags.epic ? { epicId: flags.epic } : {}),
+          ...(flags.deadline ? { deadlineDate: flags.deadline } : {}),
+          ...(flags.assignee ? { assignee: parseActorReference(flags.assignee) } : {}),
+          ...(relatedTaskIds?.length ? { relatedTaskIds } : {}),
+          ...(links?.length ? { attachmentLinks: links.map((url) => ({ url })) } : {}),
         },
       });
       const task = created.data?.task;
@@ -650,25 +649,74 @@ export async function runCli(argv, dependencies = {}) {
 
     if (subcommand === "update") {
       const { flags, positionals } = parseFlags(subArgs, {
-        booleans: ["json"],
-        strings: ["title", "description", "description-file", "label", "profile"],
+        booleans: ["json", "clear-epic", "clear-deadline", "clear-assignee"],
+        arrays: ["label"],
+        strings: [
+          "title",
+          "description",
+          "description-file",
+          "labels",
+          "epic",
+          "deadline",
+          "assignee",
+          "related",
+          "add-related",
+          "remove-related",
+          "blocked-follow-up",
+          "profile",
+        ],
       });
       if (flags.help) {
         writeOut(
-          "Usage: nd task update <ND-123|taskId> [--title TITLE] [--description TEXT | --description-file FILE] [--label LABEL] [--json] [--profile NAME]"
+          "Usage: nd task update <ND-123|taskId> [--title TITLE] [--description TEXT | --description-file FILE] [--label LABEL] [--labels A,B] [--epic ID|--clear-epic] [--deadline DATE|--clear-deadline] [--assignee KIND:ID|--clear-assignee] [--related IDS] [--add-related IDS] [--remove-related IDS] [--blocked-follow-up TEXT] [--json]"
         );
         return 0;
       }
       const description = flags["description-file"]
         ? await readFile(flags["description-file"], "utf8")
         : flags.description;
+      if (flags.epic !== undefined && flags["clear-epic"]) {
+        throw new Error("Pass either --epic or --clear-epic, not both");
+      }
+      if (flags.deadline !== undefined && flags["clear-deadline"]) {
+        throw new Error("Pass either --deadline or --clear-deadline, not both");
+      }
+      if (flags.assignee !== undefined && flags["clear-assignee"]) {
+        throw new Error("Pass either --assignee or --clear-assignee, not both");
+      }
+      const replaceRelated = csvFlag(flags, "related");
+      const addRelated = csvFlag(flags, "add-related");
+      const removeRelated = csvFlag(flags, "remove-related");
+      if (replaceRelated && (addRelated || removeRelated)) {
+        throw new Error("--related cannot be combined with --add-related or --remove-related");
+      }
+      const labels =
+        flags.labels !== undefined
+          ? csvFlag(flags, "labels")
+          : repeatedFlag(flags, "label");
       const changes = {
         ...(flags.title !== undefined ? { title: flags.title } : {}),
         ...(description !== undefined ? { description } : {}),
-        ...(flags.label !== undefined ? { labels: [flags.label] } : {}),
+        ...(labels !== undefined ? { labels } : {}),
+        ...(flags.epic !== undefined ? { epicId: flags.epic } : {}),
+        ...(flags["clear-epic"] ? { epicId: null } : {}),
+        ...(flags.deadline !== undefined ? { deadlineDate: flags.deadline } : {}),
+        ...(flags["clear-deadline"] ? { deadlineDate: null } : {}),
+        ...(flags.assignee !== undefined
+          ? { assignee: parseActorReference(flags.assignee) }
+          : {}),
+        ...(flags["clear-assignee"] ? { assignee: null } : {}),
+        ...(replaceRelated ? { relatedTaskIds: replaceRelated } : {}),
+        ...(addRelated ? { addRelatedTaskIds: addRelated } : {}),
+        ...(removeRelated ? { removeRelatedTaskIds: removeRelated } : {}),
+        ...(flags["blocked-follow-up"] !== undefined
+          ? { blockedFollowUpEntry: flags["blocked-follow-up"] }
+          : {}),
       };
       if (!Object.keys(changes).length) {
-        throw new Error("Provide at least one field to update (--title, --description, or --label)");
+        throw new Error(
+          "Provide at least one field to update (--title, --description, --label/--labels, --epic, --deadline, --assignee, --related, or --blocked-follow-up)"
+        );
       }
       const request = callApi(flags.profile);
       const taskId = await resolveTaskIdentifier(positionals[0], request);
@@ -686,8 +734,278 @@ export async function runCli(argv, dependencies = {}) {
       return 0;
     }
 
+    if (subcommand === "delete") {
+      const { flags, positionals } = parseFlags(subArgs, {
+        booleans: ["json"],
+        strings: ["profile"],
+      });
+      if (flags.help) {
+        writeOut("Usage: nd task delete <ND-123|taskId> [--json] [--profile NAME]");
+        return 0;
+      }
+      const request = callApi(flags.profile);
+      const taskId = await resolveTaskIdentifier(positionals[0], request);
+      const result = await request({ method: "DELETE", path: `tasks/${taskId}` });
+      if (flags.json) {
+        writeOut(JSON.stringify(result.data, null, 2));
+      } else {
+        writeOut(`Deleted task ${taskId}.`);
+      }
+      return 0;
+    }
+
+    if (subcommand === "archive" || subcommand === "unarchive") {
+      const { flags, positionals } = parseFlags(subArgs, {
+        booleans: ["json"],
+        strings: ["profile"],
+      });
+      if (flags.help) {
+        writeOut(
+          `Usage: nd task ${subcommand} <ND-123|taskId> [--json] [--profile NAME]`
+        );
+        return 0;
+      }
+      const request = callApi(flags.profile);
+      const taskId = await resolveTaskIdentifier(positionals[0], request);
+      const result = await request({
+        method: subcommand === "archive" ? "POST" : "DELETE",
+        path: `tasks/${taskId}/archive`,
+      });
+      if (flags.json) {
+        writeOut(JSON.stringify(result.data, null, 2));
+      } else {
+        writeOut(
+          `${subcommand === "archive" ? "Archived" : "Restored"} task ${taskId}${result.data?.archivedAt ? ` at ${result.data.archivedAt}` : ""}.`
+        );
+      }
+      return 0;
+    }
+
+    if (subcommand === "reorder") {
+      const { flags } = parseFlags(subArgs, {
+        booleans: ["json"],
+        strings: ["file", "profile"],
+      });
+      if (flags.help) {
+        writeOut(
+          "Usage: nd tasks reorder --file COLUMNS.json [--json] [--profile NAME]\nThe file must contain {\"columns\":[{\"status\":\"Backlog\",\"taskIds\":[...]},...]}."
+        );
+        return 0;
+      }
+      if (!flags.file) {
+        throw new Error("--file is required (JSON body with a columns array)");
+      }
+      const body = await readJsonFile(flags.file, "Reorder");
+      const result = await callApi(flags.profile)({
+        method: "POST",
+        path: "tasks/reorder",
+        body,
+      });
+      if (flags.json) {
+        writeOut(JSON.stringify(result.data, null, 2));
+      } else {
+        writeOut("Task order updated.");
+      }
+      return 0;
+    }
+
+    if (subcommand === "bulk") {
+      const { flags } = parseFlags(subArgs, {
+        booleans: ["json"],
+        strings: ["file", "profile"],
+      });
+      if (flags.help) {
+        writeOut(
+          "Usage: nd tasks bulk --file OPERATIONS.json [--json] [--profile NAME]\nThe file must contain {\"operations\":[...]} with at most 50 create/update/status operations."
+        );
+        return 0;
+      }
+      if (!flags.file) {
+        throw new Error("--file is required (JSON body with an operations array)");
+      }
+      const body = await readJsonFile(flags.file, "Bulk");
+      const result = await callApi(flags.profile)({
+        method: "POST",
+        path: "tasks/bulk",
+        body,
+      });
+      const results = result.data?.results ?? [];
+      if (flags.json) {
+        writeOut(JSON.stringify({ results }, null, 2));
+        return 0;
+      }
+      for (const entry of results) {
+        if (entry.ok) {
+          writeOut(
+            `[${entry.index}] ok · ${entry.status} · ${entry.task?.reference ?? entry.taskId ?? "task"}`
+          );
+        } else {
+          writeOut(
+            `[${entry.index}] failed · ${entry.status} · ${entry.error ?? "unknown error"}`
+          );
+        }
+      }
+      return 0;
+    }
+
     throw new Error(`Unknown task subcommand "${subcommand}". Run "nd tasks --help".`);
   }
 
+  if (topCommand === "project") {
+    return runProjectCommand(rest, context);
+  }
+
+  if (topCommand === "actors") {
+    return runActorsCommand(rest, context);
+  }
+
+  if (topCommand === "epic" || topCommand === "epics") {
+    return runEpicsCommand(rest, context);
+  }
+
+  if (topCommand === "roadmap") {
+    return runRoadmapCommand(rest, context);
+  }
+
+  if (topCommand === "note" || topCommand === "notes") {
+    return runNotesCommand(rest, context);
+  }
+
+  if (topCommand === "card" || topCommand === "cards") {
+    return runCardsCommand(rest, context);
+  }
+
+  if (topCommand === "attachment" || topCommand === "attachments") {
+    return runAttachmentsCommand(rest, context);
+  }
+
+  if (topCommand === "attention") {
+    return runAttentionCommand(rest, context);
+  }
+
+  if (topCommand === "api") {
+    return runApiCommand(rest, context);
+  }
+
   throw new Error(`Unknown command "${topCommand}". Run "nd --help".`);
+}
+
+async function runTaskCommentAction(action, args, { callApi, writeOut }) {
+  const { flags, positionals } = parseFlags(args, {
+    booleans: ["json"],
+    strings: ["body-file", "profile"],
+  });
+  if (flags.help) {
+    const usages = {
+      edit: "nd task comment edit <ND-123|taskId> <commentId> <message | --body-file FILE>",
+      delete: "nd task comment delete <ND-123|taskId> <commentId>",
+      reactions: "nd task comment reactions <ND-123|taskId> <commentId>",
+      react: "nd task comment react <ND-123|taskId> <commentId> <emoji>",
+      unreact: "nd task comment unreact <ND-123|taskId> <commentId> <reactionId>",
+    };
+    writeOut(`Usage: ${usages[action]} [--json] [--profile NAME]`);
+    return 0;
+  }
+
+  const request = callApi(flags.profile);
+  const taskId = await resolveTaskIdentifier(positionals[0], request);
+  const commentId = positionals[1];
+  if (!commentId) {
+    throw new Error(`Comment ID is required: ${usagesFor(action)}`);
+  }
+  const base = `tasks/${taskId}/comments/${commentId}`;
+
+  if (action === "edit") {
+    const content = flags["body-file"]
+      ? (await readFile(flags["body-file"], "utf8")).trim()
+      : positionals.slice(2).join(" ").trim();
+    if (!content) {
+      throw new Error("Comment text is required (pass inline text or --body-file FILE)");
+    }
+    const result = await request({
+      method: "PATCH",
+      path: base,
+      body: { content },
+    });
+    const comment = result.data?.comment;
+    if (flags.json) {
+      writeOut(JSON.stringify({ comment }, null, 2));
+    } else {
+      writeOut(`Updated comment ${comment?.id ?? commentId} on task ${taskId}.`);
+    }
+    return 0;
+  }
+
+  if (action === "delete") {
+    const result = await request({ method: "DELETE", path: base });
+    if (flags.json) {
+      writeOut(JSON.stringify(result.data, null, 2));
+    } else {
+      writeOut(`Deleted comment ${commentId} from task ${taskId}.`);
+    }
+    return 0;
+  }
+
+  if (action === "reactions") {
+    const result = await request({ method: "GET", path: `${base}/reactions` });
+    const reactions = result.data?.reactions ?? [];
+    if (flags.json) {
+      writeOut(JSON.stringify({ reactions }, null, 2));
+      return 0;
+    }
+    if (!reactions.length) {
+      writeOut("No reactions on this comment.");
+      return 0;
+    }
+    for (const reaction of reactions) {
+      writeOut(`${reaction.emoji}  ${reaction.count}${reaction.reacted ? " (you)" : ""}`);
+    }
+    return 0;
+  }
+
+  if (action === "react") {
+    const emoji = positionals.slice(2).join(" ").trim();
+    if (!emoji) {
+      throw new Error("Emoji is required: nd task comment react <ref> <commentId> <emoji>");
+    }
+    const result = await request({
+      method: "POST",
+      path: `${base}/reactions`,
+      body: { emoji },
+    });
+    if (flags.json) {
+      writeOut(JSON.stringify(result.data, null, 2));
+    } else {
+      writeOut(`Toggled ${emoji} on comment ${commentId}.`);
+    }
+    return 0;
+  }
+
+  const reactionId = positionals.slice(2).join(" ").trim();
+  if (!reactionId) {
+    throw new Error(
+      "Reaction ID is required: nd task comment unreact <ref> <commentId> <reactionId>"
+    );
+  }
+  const result = await request({
+    method: "DELETE",
+    path: `${base}/reactions/${reactionId}`,
+  });
+  if (flags.json) {
+    writeOut(JSON.stringify(result.data, null, 2));
+  } else {
+    writeOut(`Removed reaction ${reactionId} from comment ${commentId}.`);
+  }
+  return 0;
+}
+
+function usagesFor(action) {
+  const map = {
+    edit: "nd task comment edit <ND-123|taskId> <commentId> <message>",
+    delete: "nd task comment delete <ND-123|taskId> <commentId>",
+    reactions: "nd task comment reactions <ND-123|taskId> <commentId>",
+    react: "nd task comment react <ND-123|taskId> <commentId> <emoji>",
+    unreact: "nd task comment unreact <ND-123|taskId> <commentId> <reactionId>",
+  };
+  return map[action] ?? `nd task comment ${action}`;
 }

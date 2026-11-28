@@ -10,9 +10,20 @@ const CLI_PACKAGE_FILES: ReadonlyArray<{
   { relativePath: "README.md" },
   { relativePath: "bin/nd.mjs", executable: true },
   { relativePath: "src/cli.mjs" },
+  { relativePath: "src/args.mjs" },
+  { relativePath: "src/files.mjs" },
+  { relativePath: "src/format.mjs" },
   { relativePath: "src/profiles.mjs" },
   { relativePath: "src/runtime.mjs" },
+  { relativePath: "src/task-ref.mjs" },
   { relativePath: "src/vault.mjs" },
+  { relativePath: "src/commands/attachments.mjs" },
+  { relativePath: "src/commands/attention.mjs" },
+  { relativePath: "src/commands/cards.mjs" },
+  { relativePath: "src/commands/epics.mjs" },
+  { relativePath: "src/commands/misc.mjs" },
+  { relativePath: "src/commands/notes.mjs" },
+  { relativePath: "src/commands/roadmap.mjs" },
 ];
 
 function writeOctal(

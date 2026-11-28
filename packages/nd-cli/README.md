@@ -33,6 +33,25 @@ nd task comment ND-950 "Investigated root cause; opening PR next."
 nd task status ND-950 "In Progress"
 ```
 
+## Command reference
+
+Every command accepts `--profile NAME` and `--json` where output is meaningful.
+
+| Area | Commands |
+| --- | --- |
+| Tasks | `nd tasks search`, `nd tasks list`, `nd task show/create/update/status/delete/archive/unarchive`, `nd tasks reorder`, `nd tasks bulk` |
+| Comments | `nd task comment`, `nd task comments`, `nd task comment edit/delete/reactions/react/unreact` |
+| Attachments | `nd attachment add/upload-url/finalize/cleanup/delete/download` |
+| Project | `nd project show`, `nd actors search` |
+| Epics | `nd epics list`, `nd epic show/create/update/delete/archive/unarchive` |
+| Roadmap | `nd roadmap show`, `nd roadmap phase create/update/delete/reorder`, `nd roadmap event create/update/delete/reorder/move` |
+| Meeting notes | `nd notes list/show/create/update/delete`, `nd note action update` |
+| Context cards | `nd cards list`, `nd card show/create/update/delete`, `nd card attachment upload-url/finalize/cleanup/delete/download` |
+| Attention | `nd attention mentions`, `nd attention assignments` |
+| Raw API | `nd api <METHOD> <path> [--body JSON \| --body-file FILE]` |
+
+First-class commands cover all 59 documented project-scoped operations in the agent API v1 OpenAPI document (plus task comment deletion, which the API supports but the document does not yet list). `nd api` forwards any other method and path under the project scope, so no endpoint is out of reach. Run `nd <command> --help` for per-command flags.
+
 ## Identity selection granularity
 
 Each CLI execution selects its identity by **profile** (`ND_PROFILE`, defaulting to `default`, or `--profile <name>` on individual commands):
