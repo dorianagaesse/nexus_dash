@@ -19,7 +19,12 @@
   three-comment thread.
 - Local gates pass: targeted vitest, lint, RLS inventory, production build
   (the new route resolves ahead of `[commentId]`), and the full suite
-  (2,626 passed, 4 skipped). Staging validation follows separately.
+  (2,626 passed, 4 skipped).
+- Staging (preview `dd47998`, pinned to polling) validated: the three
+  targeted reaction/live-thread specs pass, and an 18-comment thread load
+  issued one batched GET with zero per-comment GETs, toggled a reaction,
+  reloaded live after a new comment with one more batched GET, and stayed
+  healthy through six rapid writes with no 5xx. Production was not touched.
 
 # 2026-11-12 - PR #688: reconcile upload and thread merges
 
