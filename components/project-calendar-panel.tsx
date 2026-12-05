@@ -35,6 +35,7 @@ import {
 } from "@/components/project-calendar-panel-utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton, SkeletonStatus } from "@/components/ui/skeleton";
 import { useProjectSectionExpanded } from "@/lib/hooks/use-project-section-expanded";
 import { recoveryDraftKey, useRecoveryDraft } from "@/lib/hooks/use-recovery-draft";
 import { cn } from "@/lib/utils";
@@ -495,9 +496,17 @@ export function ProjectCalendarPanel({
         {isExpanded ? (
           <CardContent className={cn("space-y-4", PROJECT_SECTION_CONTENT_CLASS)}>
             {isLoading ? (
-              <div className="rounded-xl border border-border/60 bg-muted/20 px-4 py-6 text-sm text-muted-foreground">
-                Loading calendar events...
-              </div>
+              <>
+                <div aria-hidden className="space-y-3">
+                  <div className="grid grid-cols-7 gap-2">
+                    {Array.from({ length: 7 }).map((_, index) => (
+                      <Skeleton key={index} className="h-9 w-full rounded-lg" />
+                    ))}
+                  </div>
+                  <Skeleton className="h-56 w-full rounded-xl" />
+                </div>
+                <SkeletonStatus label="Loading calendar events..." />
+              </>
             ) : null}
 
             {!isLoading && isConnected === false ? (
