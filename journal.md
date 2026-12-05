@@ -1,5 +1,26 @@
 # Development Journal
 
+# 2026-12-05 - ND-936: skeleton loading
+
+- Added `components/ui/skeleton.tsx` with a shared `Skeleton` primitive and a
+  screen-reader `SkeletonStatus` label, and moved every hand-rolled
+  `animate-pulse` placeholder onto it.
+- Route loading states now cover the home page, My work, project invitations,
+  password recovery, email verification, the agent API docs, and the privacy
+  page. The existing project, project dashboard, todos, and account skeletons
+  keep their shapes.
+- Content-loading surfaces show skeletons instead of a spinner or "Loading..."
+  text: calendar events, the calendar summary stat, task comments,
+  contributors, agent credentials, mention autocomplete, the emoji picker, and
+  Kanban task search. Action feedback (Saving, Uploading, Refreshing) is
+  unchanged.
+- Kanban task search now pulses the lane cards while the query resolves instead
+  of spinning inside the search input, and holds the archived Done group until
+  the matches arrive.
+- Lint, RLS inventory, 2,618 unit tests (4 skipped), coverage thresholds, and
+  the production build pass locally. Local Playwright could not run because the
+  Docker engine would not start on this machine; the full suite runs in CI.
+
 # 2026-11-12 - PR #688: reconcile upload and thread merges
 
 - Merged main at `917a642`, preserving both journal histories and both adjacent

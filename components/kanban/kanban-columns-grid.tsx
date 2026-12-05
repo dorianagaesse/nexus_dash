@@ -37,6 +37,7 @@ import { AgentAvatar } from "@/components/ui/agent-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton, SkeletonStatus } from "@/components/ui/skeleton";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { getEpicColorFromName } from "@/lib/epic";
 import { renderContentWithMentions } from "@/lib/content-with-mentions";
@@ -111,6 +112,7 @@ interface KanbanColumnsGridProps {
   mentionUsers: ProjectTaskCollaborator[];
   relatedTaskGraph: Map<string, string[]>;
   isFiltering: boolean;
+  isSearchLoading: boolean;
   onDragEnd: (result: DropResult) => void;
   // Keyboard (SNAP mode) drops confirm on Space, but the library only reports
   // the drop after its transitionend, so the board also receives the drop
@@ -140,6 +142,7 @@ export const KanbanColumnsGrid = memo(function KanbanColumnsGrid({
   mentionUsers,
   relatedTaskGraph,
   isFiltering,
+  isSearchLoading,
   onDragEnd,
   onKeyboardDropIntent,
   onSelectTask,
@@ -266,6 +269,7 @@ export const KanbanColumnsGrid = memo(function KanbanColumnsGrid({
         Showing {activeMobileStatus} list, {activeMobileTaskCount}{" "}
         {activeMobileTaskCount === 1 ? "task" : "tasks"}
       </p>
+      {isSearchLoading ? <SkeletonStatus label="Searching tasks" /> : null}
       <div className="grid gap-4 xl:grid-cols-4" onKeyDown={handleGridKeyDown}>
         {TASK_STATUSES.map((status, index) => {
           const previousStatus = TASK_STATUSES[index - 1] ?? null;
@@ -281,6 +285,7 @@ export const KanbanColumnsGrid = memo(function KanbanColumnsGrid({
               mentionUsers={mentionUsers}
               highlightedTaskIds={highlightedTaskIds}
               isFiltering={isFiltering}
+              isSearchLoading={isSearchLoading}
               previousStatus={previousStatus}
               nextStatus={nextStatus}
               mobileNavigationIdPrefix={gridId}
@@ -305,6 +310,7 @@ interface KanbanColumnProps {
   mentionUsers: ProjectTaskCollaborator[];
   highlightedTaskIds: Set<string>;
   isFiltering: boolean;
+  isSearchLoading: boolean;
   previousStatus: TaskStatus | null;
   nextStatus: TaskStatus | null;
   mobileNavigationIdPrefix: string;
@@ -326,6 +332,7 @@ function KanbanColumn({
   mentionUsers,
   highlightedTaskIds,
   isFiltering,
+  isSearchLoading,
   previousStatus,
   nextStatus,
   mobileNavigationIdPrefix,
@@ -420,7 +427,7 @@ function KanbanColumn({
           </Button>
         </CardTitle>
       </CardHeader>
-      {status === "Done" && archivedDoneTasks.length > 0 ? (
+      {status === "Done" && !isSearchLoading && archivedDoneTasks.length > 0 ? (
         <div className="shrink-0 px-6 pb-3">
           <details
             className="rounded-xl border border-border/60 bg-background/55"
@@ -517,30 +524,40 @@ function KanbanColumn({
             )}
           >
             <div className="min-h-[180px] space-y-3 rounded-md p-2">
-              {tasks.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-border/50 bg-background/70 px-4 py-8 text-center">
-                  <p className="text-sm font-medium text-foreground/90">
-                    {isFiltering
-                      ? `No matching ${status.toLocaleLowerCase()} tasks`
-                      : chrome.emptyCopy}
-                  </p>
+              {isSearchLoading ? (
+                <div aria-hidden className="space-y-3">
+                  {Array.from({ length: 2 }).map((_, index) => (
+                    <Skeleton key={index} className="h-24 w-full rounded-xl" />
+                  ))}
                 </div>
-              ) : null}
+              ) : (
+                <>
+                  {tasks.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-border/50 bg-background/70 px-4 py-8 text-center">
+                      <p className="text-sm font-medium text-foreground/90">
+                        {isFiltering
+                          ? `No matching ${status.toLocaleLowerCase()} tasks`
+                          : chrome.emptyCopy}
+                      </p>
+                    </div>
+                  ) : null}
 
-              {tasks.map((task, index) => (
-                <MemoizedTaskCard
-                  key={task.id}
-                  task={task}
-                  index={index}
-                  status={status}
-                  canEdit={canEdit}
-                  mentionUsers={mentionUsers}
-                  isHighlighted={highlightedTaskIds.has(task.id)}
-                  onSelectTask={onSelectTask}
-                  onEditTask={onEditTask}
-                  onTaskHoverChange={onTaskHoverChange}
-                />
-              ))}
+                  {tasks.map((task, index) => (
+                    <MemoizedTaskCard
+                      key={task.id}
+                      task={task}
+                      index={index}
+                      status={status}
+                      canEdit={canEdit}
+                      mentionUsers={mentionUsers}
+                      isHighlighted={highlightedTaskIds.has(task.id)}
+                      onSelectTask={onSelectTask}
+                      onEditTask={onEditTask}
+                      onTaskHoverChange={onTaskHoverChange}
+                    />
+                  ))}
+                </>
+              )}
               {provided.placeholder}
             </div>
           </div>

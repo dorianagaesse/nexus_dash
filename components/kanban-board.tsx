@@ -3422,7 +3422,6 @@ export function KanbanBoard({
             availableEpics={availableEpicOptions}
             selectedLabels={selectedLabels}
             selectedEpicFilters={selectedEpicFilters}
-            isSearchLoading={isTaskSearchLoading}
             searchError={taskSearchError}
             onQueryChange={setTaskSearchQuery}
             onToggleLabel={toggleLabelFilter}
@@ -3435,6 +3434,7 @@ export function KanbanBoard({
             columns={visibleColumns}
             archivedDoneTasks={visibleArchivedDoneTasks}
             isFiltering={hasActiveFilters}
+            isSearchLoading={isTaskSearchLoading}
             mentionUsers={availableAssignees}
             relatedTaskGraph={relatedTaskGraph}
             onDragEnd={onDragEnd}

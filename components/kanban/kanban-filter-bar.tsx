@@ -7,7 +7,6 @@ import {
   ChevronDown,
   CircleSlash2,
   Filter,
-  LoaderCircle,
   RotateCcw,
   Search,
   X,
@@ -26,7 +25,6 @@ interface KanbanFilterBarProps {
   availableEpics: ProjectEpicOption[];
   selectedLabels: ReadonlySet<string>;
   selectedEpicFilters: ReadonlySet<string>;
-  isSearchLoading: boolean;
   searchError: string | null;
   onQueryChange: (query: string) => void;
   onToggleLabel: (label: string) => void;
@@ -63,7 +61,6 @@ export function KanbanFilterBar({
   availableEpics,
   selectedLabels,
   selectedEpicFilters,
-  isSearchLoading,
   searchError,
   onQueryChange,
   onToggleLabel,
@@ -283,12 +280,6 @@ export function KanbanFilterBar({
               )}
               onChange={(event) => onQueryChange(event.target.value)}
             />
-            {isSearchLoading ? (
-              <LoaderCircle
-                aria-hidden="true"
-                className="pointer-events-none absolute right-11 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground motion-reduce:animate-none"
-              />
-            ) : null}
             {hasSearch ? (
               <button
                 type="button"

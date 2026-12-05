@@ -109,7 +109,8 @@ export function CalendarSummaryStatCard({
     <DashboardStatCard
       icon={CalendarCheck2}
       label="My calendar"
-      value={isLoading ? "Loading..." : formatUpcomingEventsLabel(upcomingCount)}
+      value={formatUpcomingEventsLabel(upcomingCount)}
+      isLoading={isLoading}
       className={className}
       valueClassName="text-foreground"
       labelTrailing={

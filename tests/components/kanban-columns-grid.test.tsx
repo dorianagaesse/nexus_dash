@@ -120,6 +120,7 @@ async function renderGrid(
   options: {
     canEdit?: boolean;
     isFiltering?: boolean;
+    isSearchLoading?: boolean;
     onKeyboardDropIntent?: (
       source: { droppableId: string; index: number },
       destination: { droppableId: string; index: number }
@@ -153,6 +154,7 @@ async function renderGrid(
         mentionUsers={[]}
         relatedTaskGraph={options.relatedTaskGraph ?? new Map()}
         isFiltering={options.isFiltering ?? false}
+        isSearchLoading={options.isSearchLoading ?? false}
         onDragEnd={vi.fn()}
         onKeyboardDropIntent={options.onKeyboardDropIntent ?? vi.fn()}
         onSelectTask={options.onSelectTask ?? vi.fn()}
@@ -452,6 +454,27 @@ describe("KanbanColumnsGrid bounded lanes", () => {
       );
     });
     expect(onSelectTask).not.toHaveBeenCalled();
+
+    await act(async () => root.unmount());
+  });
+});
+
+describe("KanbanColumnsGrid task search loading", () => {
+  test("replaces lane cards and the archive group with skeletons while searching", async () => {
+    const { container, root } = createRenderer();
+    await renderGrid(root, { isSearchLoading: true });
+
+    expect(container.querySelectorAll("[data-kanban-task-card]")).toHaveLength(0);
+    expect(container.querySelectorAll(".animate-pulse").length).toBeGreaterThan(0);
+    expect(archiveDetails(container)).toBeNull();
+    expect(container.textContent).toContain("Searching tasks");
+
+    await renderGrid(root, { isSearchLoading: false });
+
+    expect(
+      container.querySelectorAll("[data-kanban-task-card]").length
+    ).toBeGreaterThan(0);
+    expect(archiveDetails(container)).not.toBeNull();
 
     await act(async () => root.unmount());
   });
