@@ -112,7 +112,7 @@ interface KanbanColumnsGridProps {
   mentionUsers: ProjectTaskCollaborator[];
   relatedTaskGraph: Map<string, string[]>;
   isFiltering: boolean;
-  isSearchLoading: boolean;
+  isAwaitingSearchResults: boolean;
   onDragEnd: (result: DropResult) => void;
   // Keyboard (SNAP mode) drops confirm on Space, but the library only reports
   // the drop after its transitionend, so the board also receives the drop
@@ -142,7 +142,7 @@ export const KanbanColumnsGrid = memo(function KanbanColumnsGrid({
   mentionUsers,
   relatedTaskGraph,
   isFiltering,
-  isSearchLoading,
+  isAwaitingSearchResults,
   onDragEnd,
   onKeyboardDropIntent,
   onSelectTask,
@@ -269,7 +269,7 @@ export const KanbanColumnsGrid = memo(function KanbanColumnsGrid({
         Showing {activeMobileStatus} list, {activeMobileTaskCount}{" "}
         {activeMobileTaskCount === 1 ? "task" : "tasks"}
       </p>
-      {isSearchLoading ? <SkeletonStatus label="Searching tasks" /> : null}
+      {isAwaitingSearchResults ? <SkeletonStatus label="Searching tasks" /> : null}
       <div className="grid gap-4 xl:grid-cols-4" onKeyDown={handleGridKeyDown}>
         {TASK_STATUSES.map((status, index) => {
           const previousStatus = TASK_STATUSES[index - 1] ?? null;
@@ -285,7 +285,7 @@ export const KanbanColumnsGrid = memo(function KanbanColumnsGrid({
               mentionUsers={mentionUsers}
               highlightedTaskIds={highlightedTaskIds}
               isFiltering={isFiltering}
-              isSearchLoading={isSearchLoading}
+              isAwaitingSearchResults={isAwaitingSearchResults}
               previousStatus={previousStatus}
               nextStatus={nextStatus}
               mobileNavigationIdPrefix={gridId}
@@ -310,7 +310,7 @@ interface KanbanColumnProps {
   mentionUsers: ProjectTaskCollaborator[];
   highlightedTaskIds: Set<string>;
   isFiltering: boolean;
-  isSearchLoading: boolean;
+  isAwaitingSearchResults: boolean;
   previousStatus: TaskStatus | null;
   nextStatus: TaskStatus | null;
   mobileNavigationIdPrefix: string;
@@ -332,7 +332,7 @@ function KanbanColumn({
   mentionUsers,
   highlightedTaskIds,
   isFiltering,
-  isSearchLoading,
+  isAwaitingSearchResults,
   previousStatus,
   nextStatus,
   mobileNavigationIdPrefix,
@@ -427,7 +427,7 @@ function KanbanColumn({
           </Button>
         </CardTitle>
       </CardHeader>
-      {status === "Done" && !isSearchLoading && archivedDoneTasks.length > 0 ? (
+      {status === "Done" && !isAwaitingSearchResults && archivedDoneTasks.length > 0 ? (
         <div className="shrink-0 px-6 pb-3">
           <details
             className="rounded-xl border border-border/60 bg-background/55"
@@ -524,7 +524,7 @@ function KanbanColumn({
             )}
           >
             <div className="min-h-[180px] space-y-3 rounded-md p-2">
-              {isSearchLoading ? (
+              {isAwaitingSearchResults ? (
                 <div aria-hidden className="space-y-3">
                   {Array.from({ length: 2 }).map((_, index) => (
                     <Skeleton key={index} className="h-24 w-full rounded-xl" />

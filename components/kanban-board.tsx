@@ -771,7 +771,7 @@ export function KanbanBoard({
   const {
     allTasks, allKnownLabels, taskSearchQuery, setTaskSearchQuery,
     selectedLabels, selectedEpicFilters, visibleColumns, visibleArchivedDoneTasks,
-    hasActiveFilters, isTaskSearchLoading, taskSearchError, retryTaskSearch,
+    hasActiveFilters, isTaskSearchAwaitingResults, taskSearchError, retryTaskSearch,
     toggleLabelFilter, toggleEpicFilter, clearKanbanFilters,
   } = useKanbanFilters({ projectId, columns, archivedDoneTasks, localEpicOptions });
 
@@ -3434,7 +3434,7 @@ export function KanbanBoard({
             columns={visibleColumns}
             archivedDoneTasks={visibleArchivedDoneTasks}
             isFiltering={hasActiveFilters}
-            isSearchLoading={isTaskSearchLoading}
+            isAwaitingSearchResults={isTaskSearchAwaitingResults}
             mentionUsers={availableAssignees}
             relatedTaskGraph={relatedTaskGraph}
             onDragEnd={onDragEnd}
