@@ -398,12 +398,16 @@ function KanbanColumn({
             <span id={laneTitleId} className="truncate">
               {status}
             </span>
-            <Badge
-              variant="outline"
-              className={TASK_STATUS_BADGE_CLASS_NAMES[status]}
-            >
-              {tasks.length}
-            </Badge>
+            {isAwaitingSearchResults ? (
+              <Skeleton className="h-5 w-7 rounded-full" aria-hidden />
+            ) : (
+              <Badge
+                variant="outline"
+                className={TASK_STATUS_BADGE_CLASS_NAMES[status]}
+              >
+                {tasks.length}
+              </Badge>
+            )}
           </span>
           <Button
             id={getMobileLaneNavigationButtonId(
