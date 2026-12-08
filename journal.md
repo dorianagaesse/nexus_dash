@@ -1,5 +1,10 @@
 # Development Journal
 
+# 2026-12-08 - PR #720: reconcile skeleton loading with main
+
+- Merged main at `0c3419aa`; only `journal.md` conflicted, so both histories are
+  preserved. Application files merged automatically.
+
 # 2026-12-05 - ND-936: skeleton loading
 
 - Added `components/ui/skeleton.tsx` with a shared `Skeleton` primitive and a
@@ -20,6 +25,31 @@
 - Lint, RLS inventory, 2,618 unit tests (4 skipped), coverage thresholds, and
   the production build pass locally. Local Playwright could not run because the
   Docker engine would not start on this machine; the full suite runs in CI.
+# 2026-11-29 - ND-963: batch task-comment reaction reads
+
+- Production `/projects/[id]` served Next.js's static 500 page during an agent
+  write burst (2026-11-29 00:16-00:19 UTC). Each activity-version bump made
+  every open task modal reload its comment thread and fire one reactions GET
+  per comment; every request ran in an interactive RLS transaction, so ~20
+  comments across several clients queued past Prisma's transaction waits
+  (P2028) and the project page's own SSR read timed out.
+- Added `GET /api/projects/[projectId]/tasks/[taskId]/comments/reactions`,
+  returning every comment's grouped reactions from one RLS read. The task
+  modal now issues one request per thread load instead of one per comment.
+  The per-comment reaction endpoints remain the agent API and are unchanged.
+- Added service, route, and component regression coverage: grouping with
+  empty comments, 404 for foreign tasks, capability and scope denials, one
+  `taskComment.findMany` per batch, stale-response isolation across task
+  switches, and exactly one batched request with zero per-comment GETs for a
+  three-comment thread.
+- Local gates pass: targeted vitest, lint, RLS inventory, production build
+  (the new route resolves ahead of `[commentId]`), and the full suite
+  (2,626 passed, 4 skipped).
+- Staging (preview `dd47998`, pinned to polling) validated: the three
+  targeted reaction/live-thread specs pass, and an 18-comment thread load
+  issued one batched GET with zero per-comment GETs, toggled a reaction,
+  reloaded live after a new comment with one more batched GET, and stayed
+  healthy through six rapid writes with no 5xx. Production was not touched.
 
 # 2026-11-12 - PR #688: reconcile upload and thread merges
 

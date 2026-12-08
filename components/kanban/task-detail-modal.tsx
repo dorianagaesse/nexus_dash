@@ -344,33 +344,35 @@ export function TaskDetailModal({
       reactionsAbortControllerRef.current = abortController;
       const revision = reactionContext.revision;
 
-      try {
-        // Deferred: batched endpoint (TASK-127) to avoid N+1 on tasks with many comments
-        const reactionPromises = comments.filter((comment) => !comment.id.startsWith("optimistic-comment-")).map(async (comment) => {
-          try {
-            const response = await fetch(
-              `/api/projects/${projectId}/tasks/${selectedTaskId}/comments/${comment.id}/reactions`,
-              { cache: "no-store", signal: abortController.signal }
-            );
-            if (!response.ok) return null;
-            const payload = (await response.json()) as { reactions: TaskCommentReaction[] };
-            return { commentId: comment.id, reactions: payload.reactions };
-          } catch {
-            return null;
-          }
-        });
+      const persistedComments = comments.filter(
+        (comment) => !comment.id.startsWith("optimistic-comment-")
+      );
+      if (persistedComments.length === 0) {
+        setTaskCommentReactions(new Map());
+        return;
+      }
 
-        const results = await Promise.all(reactionPromises);
+      try {
+        // One batched read per thread load; per-comment reads scaled with the
+        // number of comments and saturated RLS transactions on activity bursts.
+        const response = await fetch(
+          `/api/projects/${projectId}/tasks/${selectedTaskId}/comments/reactions`,
+          { cache: "no-store", signal: abortController.signal }
+        );
+        if (!response.ok) return;
+        const payload = (await response.json()) as {
+          reactionsByComment: Record<string, TaskCommentReaction[]>;
+        };
         if (abortController.signal.aborted || !reactionContext.active || revision !== reactionContext.revision) return;
-        setTaskCommentReactions((previous) => {
-          const next = new Map(previous);
-          for (const result of results) {
-            if (result) next.set(result.commentId, result.reactions);
+        setTaskCommentReactions(() => {
+          const next = new Map<string, TaskCommentReaction[]>();
+          for (const comment of persistedComments) {
+            next.set(comment.id, payload.reactionsByComment[comment.id] ?? []);
           }
           return next;
         });
       } catch {
-        // individual fetch errors are handled per-comment
+        // Aborts and network errors leave the previous map intact.
       }
     },
     [isOpen, projectId, selectedTaskId]
