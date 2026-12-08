@@ -29,6 +29,7 @@ interface ContextPreviewModalProps {
   attachments: ProjectContextAttachment[];
   mentionUsers: MentionDisplayUser[];
   onClose: () => void;
+  onReturnFocus: () => void;
   onEdit: (cardId: string) => void;
   onDelete: (cardId: string) => void;
   onPreviewAttachment: (attachment: ProjectContextAttachment) => void;
@@ -41,6 +42,7 @@ export function ContextPreviewModal({
   attachments,
   mentionUsers,
   onClose,
+  onReturnFocus,
   onEdit,
   onDelete,
   onPreviewAttachment,
@@ -60,6 +62,10 @@ export function ContextPreviewModal({
         aria-describedby={undefined}
         className="flex max-h-[100dvh] w-full max-w-2xl flex-col overflow-hidden sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl"
         style={{ backgroundColor: card.color, borderColor: "rgb(15 23 42 / 0.2)" }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          onReturnFocus();
+        }}
         onEscapeKeyDown={(event) => {
           event.preventDefault();
           if (isOptionsMenuOpen) {

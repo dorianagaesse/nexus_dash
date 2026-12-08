@@ -33,7 +33,9 @@ Implemented today:
   three-day task due-date reminders through the shared outbound email foundation
 - Project-scoped agent access with owner-managed API credentials, short-lived bearer-token exchange, and audit trail
 - Project dashboard with:
-  - Context cards (CRUD + attachments)
+  - Context cards with create, edit, delete, and attachment support. Long lists
+    scroll vertically within the panel on wider screens. On phones, swipe
+    sideways to browse.
   - Epics listed in a bounded, scrollable view with title, completion, task count,
     and edit/archive/delete actions. Colored flags identify epics across the list,
     details dialog, and Kanban. **Active** and **Archived** show their epics
