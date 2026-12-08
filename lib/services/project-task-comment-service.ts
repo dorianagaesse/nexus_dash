@@ -1225,6 +1225,7 @@ export async function updateTaskCommentForProject(
 }
 
 export {
+  listTaskCommentReactionsForTask,
   listTaskCommentReactionsForComment,
   addTaskCommentReaction,
   removeTaskCommentReaction,
