@@ -146,6 +146,8 @@ export function mapProjectMutationError(errorCode: string): string {
   switch (errorCode) {
     case "name-too-short":
       return "Project name must be at least 2 characters long.";
+    case "invalid-project-icon":
+      return "Choose a project emoji from the picker.";
     case "project-not-found":
       return "Project not found.";
     case "forbidden":

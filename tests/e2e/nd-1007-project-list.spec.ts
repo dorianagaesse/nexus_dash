@@ -112,3 +112,59 @@ test("owners can edit and delete projects from the list", async ({ page }) => {
   await deleteDialog.getByRole("button", { name: "Delete project" }).click();
   await expect(page.getByRole("heading", { name: "No projects yet" })).toBeVisible();
 });
+
+test("owners can choose, replace, and remove a project emoji", async ({ page }) => {
+  await signInAsVerifiedUser(page);
+  const name = uniqueProjectName("project-emoji");
+  await page.goto("/projects");
+  await page.getByRole("button", { name: "Create project", exact: true }).click();
+  const create = page.getByRole("dialog", { name: "New project" });
+  await create.getByRole("textbox", { name: "Name", exact: true }).fill(name);
+  await create.getByRole("button", { name: "Choose emoji" }).click();
+  const emojiSearch = page.getByRole("searchbox", { name: "Search emoji" });
+  await expect(emojiSearch).toBeFocused();
+  await emojiSearch.fill(":rocket:");
+  await page.getByRole("button", { name: /Insert :rocket:/ }).click();
+  await expect(create.getByRole("button", { name: "Choose emoji" })).toBeFocused();
+  await create.getByRole("button", { name: "Create project", exact: true }).click();
+
+  const project = page.getByRole("link", { name, exact: true });
+  await expect(project.getByText("🚀", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(project.getByText("🚀", { exact: true })).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: `Edit project ${name}` }).click();
+  const edit = page.getByRole("dialog", { name: "Edit project" });
+  await expect(edit.getByRole("status")).toHaveText("Selected emoji 🚀");
+  await edit.getByRole("button", { name: "Choose emoji" }).click();
+  await emojiSearch.fill(":seedling:");
+  await page.getByRole("button", { name: /Insert :seedling:/ }).click();
+  await edit.getByRole("button", { name: "Save changes" }).click();
+  await expect(project.getByText("🌱", { exact: true })).toBeVisible();
+
+  const projectPath = await project.getAttribute("href");
+  const endpoint = `/api${projectPath}`;
+  const invalidIcon = await page.request.patch(endpoint, { data: { name, icon: "🚀🌱" } });
+  expect(invalidIcon.status()).toBe(400);
+  const legacyEdit = await page.request.patch(endpoint, { data: { name } });
+  expect(legacyEdit.ok()).toBe(true);
+  expect((await legacyEdit.json()).project.icon).toBe("🌱");
+
+  await project.click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const settings = page.getByRole("dialog", { name: `Project settings: ${name}` });
+  await expect(settings.getByRole("group", { name: "Project icon" }).getByRole("status"))
+    .toHaveText("Selected emoji 🌱");
+  await settings.getByRole("button", { name: "Choose emoji" }).click();
+  await expect(emojiSearch).toBeFocused();
+  await emojiSearch.fill(":rocket:");
+  await settings.getByRole("button", { name: /Insert :rocket:/ }).click();
+  await expect(settings.getByRole("group", { name: "Project icon" }).getByRole("status"))
+    .toHaveText("Selected emoji 🚀");
+  await settings.getByRole("button", { name: "Use folder" }).click();
+  await settings.getByRole("button", { name: "Save changes" }).click();
+  await expect(settings).toBeHidden();
+  await page.goto("/projects");
+  await expect(project.locator("svg.lucide-folder-kanban")).toBeVisible();
+});

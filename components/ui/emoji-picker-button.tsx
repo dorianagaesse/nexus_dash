@@ -15,7 +15,7 @@ import {
   Trophy,
   Plane,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,8 @@ import { cn } from "@/lib/utils";
 
 interface EmojiPickerButtonProps {
   onSelectEmoji: (emoji: string) => void;
+  label?: string;
+  inline?: boolean;
   disabled?: boolean;
   className?: string;
   presentation?: "default" | "field";
@@ -67,6 +69,8 @@ const CATEGORY_ICONS = {
 
 export function EmojiPickerButton({
   onSelectEmoji,
+  label,
+  inline = false,
   disabled = false,
   className,
   presentation = "default",
@@ -143,7 +147,7 @@ export function EmojiPickerButton({
   }, [isOpen]);
 
   useEffect(() => {
-    if (!isOpen) {
+    if (!isOpen || inline) {
       return;
     }
 
@@ -198,7 +202,7 @@ export function EmojiPickerButton({
       window.removeEventListener("resize", updatePanelLayout);
       window.removeEventListener("scroll", updatePanelLayout, true);
     };
-  }, [isOpen]);
+  }, [inline, isOpen]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -258,6 +262,7 @@ export function EmojiPickerButton({
   const handleSelectEmoji = (emoji: string) => {
     onSelectEmoji(emoji);
     setIsOpen(false);
+    if (inline) buttonRef.current?.focus();
     setRecentEmojis((previous) => {
       const nextRecents = buildNextRecentEmojis(previous, emoji);
 
@@ -275,6 +280,7 @@ export function EmojiPickerButton({
 
   const isFieldPresentation = presentation === "field";
   const hasSearchQuery = searchQuery.trim().length > 0;
+  const renderPanel = (panel: ReactNode) => inline ? panel : createPortal(panel, document.body);
 
   return (
     <>
@@ -291,22 +297,27 @@ export function EmojiPickerButton({
               : "h-8 px-2.5 text-xs"
           )}
           onClick={() => setIsOpen((previous) => !previous)}
-          aria-label="Insert emoji"
+          aria-label={label ?? "Insert emoji"}
           aria-expanded={isOpen}
           disabled={disabled}
         >
           <SmilePlus className="h-3.5 w-3.5" />
-          {isFieldPresentation ? <span className="sr-only">Emoji</span> : "Emoji"}
+          {isFieldPresentation ? <span className="sr-only">Emoji</span> : label ?? "Emoji"}
         </Button>
       </div>
 
-      {isOpen && panelLayout && typeof document !== "undefined"
-        ? createPortal(
+      {isOpen && (inline || panelLayout) && typeof document !== "undefined"
+        ? renderPanel(
             <div
               ref={panelRef}
               data-overlay-popover="true"
-              className="pointer-events-auto fixed z-[120] overflow-hidden rounded-2xl border border-border/70 bg-background/96 shadow-2xl backdrop-blur"
-              style={{
+              className={cn(
+                "overflow-hidden rounded-2xl border border-border/70 bg-background",
+                inline
+                  ? "order-last max-h-72 basis-full"
+                  : "pointer-events-auto fixed z-[120] bg-background/96 shadow-2xl backdrop-blur"
+              )}
+              style={inline || !panelLayout ? undefined : {
                 left: panelLayout.left,
                 top: panelLayout.top,
                 width: panelLayout.width,
@@ -321,6 +332,7 @@ export function EmojiPickerButton({
                     type="search"
                     value={searchQuery}
                     onChange={(event) => setSearchQuery(event.target.value)}
+                    aria-label="Search emoji"
                     placeholder="Search emoji or :shortcode:"
                     className="h-10 w-full rounded-full border border-border/70 bg-muted/30 pl-9 pr-3 text-sm outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/40"
                   />
@@ -347,7 +359,8 @@ export function EmojiPickerButton({
                             key={group.id}
                             type="button"
                             className={cn(
-                              "flex h-8 w-8 items-center justify-center rounded-full border transition",
+                              "flex h-8 items-center justify-center rounded-full border transition",
+                              inline ? "w-full" : "w-8",
                               activeGroup?.id === group.id
                                 ? "border-primary/40 bg-primary/12"
                                 : "border-transparent bg-transparent hover:border-border/70 hover:bg-accent"
@@ -412,8 +425,7 @@ export function EmojiPickerButton({
                   </>
                 ) : null}
               </div>
-            </div>,
-            document.body
+            </div>
           )
         : null}
     </>

@@ -6,6 +6,7 @@ export { listProjectKanbanTasks, getProjectKanbanTaskById, type TaskListAssignee
 import { Prisma, ProjectMembershipRole } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
+import { loadEmojiCatalog } from "@/lib/emoji";
 import { RESOURCE_TYPE_CONTEXT_CARD } from "@/lib/resource-type";
 import {
   buildProjectPrincipalWhere,
@@ -100,6 +101,7 @@ type ProjectSummaryRecord = Prisma.ProjectGetPayload<{
     id: true;
     name: true;
     description: true;
+    icon: true;
     ownerId: true;
     updatedAt: true;
     memberships: {
@@ -129,6 +131,7 @@ interface ProjectWithCountsRecord {
   id: string;
   name: string;
   description: string | null;
+  icon: string | null;
   ownerId: string;
   updatedAt: Date;
   memberships: Array<{
@@ -149,6 +152,7 @@ interface ProjectUpsertInput {
   actorUserId: string;
   name: string;
   description: string | null;
+  icon?: unknown;
 }
 
 interface ProjectUpdateInput extends ProjectUpsertInput {
@@ -180,6 +184,18 @@ function normalizeProjectDescription(
 
   const normalizedDescription = description.trim();
   return normalizedDescription.length > 0 ? normalizedDescription : null;
+}
+
+async function normalizeProjectIcon(value: unknown): Promise<string | null | undefined> {
+  if (value === undefined || value === null) return value;
+  if (typeof value !== "string") throw new Error("invalid-project-icon");
+
+  const icon = value.trim();
+  if (!icon) return null;
+  if (!(await loadEmojiCatalog()).entryByEmoji.has(icon)) {
+    throw new Error("invalid-project-icon");
+  }
+  return icon;
 }
 
 function buildProjectCollaboratorIdentitySummary(input: {
@@ -228,6 +244,7 @@ export async function listProjectsWithCounts(
         id: true,
         name: true,
         description: true,
+        icon: true,
         ownerId: true,
         updatedAt: true,
         _count: {
@@ -318,6 +335,7 @@ export async function createProject(input: ProjectUpsertInput) {
   if (!name) {
     throw new Error("project-name-required");
   }
+  const icon = await normalizeProjectIcon(input.icon);
 
   return withActorRlsContext(actorUserId, async (db) => {
     await ensureSyntheticTestUserExists(actorUserId, db);
@@ -327,6 +345,7 @@ export async function createProject(input: ProjectUpsertInput) {
         ownerId: actorUserId,
         name,
         description,
+        ...(icon === undefined ? {} : { icon }),
         memberships: {
           create: {
             userId: actorUserId,
@@ -348,6 +367,7 @@ export async function updateProject(input: ProjectUpdateInput) {
   if (!name) {
     throw new Error("project-name-required");
   }
+  const icon = await normalizeProjectIcon(input.icon);
 
   return withActorRlsContext(actorUserId, async (db) => {
     const access = await requireProjectRole({
@@ -365,6 +385,7 @@ export async function updateProject(input: ProjectUpdateInput) {
       data: {
         name,
         description,
+        ...(icon === undefined ? {} : { icon }),
       },
     });
   });
@@ -441,6 +462,7 @@ export async function getProjectSummaryById(
           id: true,
           name: true,
           description: true,
+          icon: true,
           ownerId: true,
           updatedAt: true,
           memberships: {

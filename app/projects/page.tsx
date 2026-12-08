@@ -21,6 +21,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   unauthorized: "You must be signed in to manage projects.",
   "email-unverified": "Verify your email to access project APIs and workspace actions.",
   "name-too-short": "Project name must be at least 2 characters long.",
+  "invalid-project-icon": "Choose a project emoji from the picker.",
   "missing-project-id": "Project identifier is missing.",
   "create-failed": "Could not create project. Please retry.",
   "update-failed": "Could not update project. Please retry.",

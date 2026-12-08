@@ -208,6 +208,7 @@ export default async function ProjectDashboardPage({
                     projectId={project.id}
                     projectName={project.name}
                     projectDescription={project.description}
+                    projectIcon={project.icon}
                   />
                 ) : null}
               </div>

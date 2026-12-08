@@ -9,6 +9,10 @@
   task read access. Verified completion, search, mobile layout, and project
   management in Chromium with both the local and restricted database roles.
 - Passed the PostgreSQL tenant-isolation matrix.
+- Added optional project emoji icons to creation, list editing, and Project
+  settings. Existing projects use the folder icon until an owner chooses an
+  emoji. Verified the nullable migration, tenant-isolation matrix, and
+  Chromium create, replace, clear, and reload flows on desktop and mobile.
 
 # 2026-11-12 - PR #688: reconcile upload and thread merges
 

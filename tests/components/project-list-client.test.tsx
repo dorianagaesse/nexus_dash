@@ -13,6 +13,7 @@ const sampleProject = {
   role: "owner",
   name: "Launch Platform",
   description: "Core infrastructure and dashboard tools.",
+  icon: null,
   updatedAt: "2026-12-08T10:00:00.000Z",
   updatedAtLabel: "Dec 8, 2026",
   taskCompletion: { total: 5, completed: 3 },

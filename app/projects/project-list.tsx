@@ -37,6 +37,7 @@ export async function ProjectList() {
         id: project.id,
         name: project.name,
         description: project.description,
+        icon: project.icon,
         role: project.ownerId === actorUserId ? "owner" : project.memberships[0]?.role ?? "viewer",
         updatedAt: project.updatedAt.toISOString(),
         updatedAtLabel: updatedAtFormat.format(project.updatedAt),

@@ -45,8 +45,12 @@ export async function createProjectAction(formData: FormData): Promise<void> {
       actorUserId,
       name,
       description: descriptionText.length > 0 ? descriptionText : null,
+      icon: formData.get("icon") ?? undefined,
     });
   } catch (error) {
+    if (error instanceof Error && error.message === "invalid-project-icon") {
+      redirectWithError(error.message);
+    }
     logServerError("createProjectAction", error);
     redirectWithError("create-failed");
   }
@@ -76,8 +80,12 @@ export async function updateProjectAction(formData: FormData): Promise<void> {
       projectId,
       name,
       description: descriptionText.length > 0 ? descriptionText : null,
+      icon: formData.get("icon") ?? undefined,
     });
   } catch (error) {
+    if (error instanceof Error && error.message === "invalid-project-icon") {
+      redirectWithError(error.message);
+    }
     logServerError("updateProjectAction", error);
     redirectWithError("update-failed");
   }

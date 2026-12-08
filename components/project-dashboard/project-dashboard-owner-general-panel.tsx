@@ -2,17 +2,20 @@
 
 import { Trash2 } from "lucide-react";
 
+import { ProjectIconField } from "@/components/project-icon-field";
 import { Button } from "@/components/ui/button";
 import { EmojiInputField, EmojiTextareaField } from "@/components/ui/emoji-field";
 
 interface ProjectDashboardOwnerGeneralPanelProps {
   nameDraft: string;
   descriptionDraft: string;
+  iconDraft: string | null;
   hasProjectChanges: boolean;
   isSavingProject: boolean;
   projectError: string | null;
   onNameDraftChange: (value: string) => void;
   onDescriptionDraftChange: (value: string) => void;
+  onIconDraftChange: (value: string | null) => void;
   onSaveProject: () => void;
   onResetProject: () => void;
   onOpenDeleteDialog: () => void;
@@ -21,11 +24,13 @@ interface ProjectDashboardOwnerGeneralPanelProps {
 export function ProjectDashboardOwnerGeneralPanel({
   nameDraft,
   descriptionDraft,
+  iconDraft,
   hasProjectChanges,
   isSavingProject,
   projectError,
   onNameDraftChange,
   onDescriptionDraftChange,
+  onIconDraftChange,
   onSaveProject,
   onResetProject,
   onOpenDeleteDialog,
@@ -36,7 +41,7 @@ export function ProjectDashboardOwnerGeneralPanel({
         <div className="space-y-1">
           <h3 className="text-base font-semibold">General metadata</h3>
           <p className="text-sm text-muted-foreground">
-            Update the project name and description used across the workspace.
+            Update the project name, icon, and description.
           </p>
         </div>
 
@@ -53,6 +58,8 @@ export function ProjectDashboardOwnerGeneralPanel({
             className="h-10 rounded-md border border-input bg-background px-3 text-sm"
           />
         </div>
+
+        <ProjectIconField icon={iconDraft} onChange={onIconDraftChange} disabled={isSavingProject} />
 
         <div className="grid gap-2">
           <label htmlFor="project-settings-description" className="text-sm font-medium">

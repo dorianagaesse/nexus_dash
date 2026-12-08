@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { PlusSquare, X } from "lucide-react";
 
+import { ProjectIconField } from "@/components/project-icon-field";
 import { Button } from "@/components/ui/button";
 import { CardContent, CardHeader } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -14,9 +15,13 @@ interface CreateProjectDialogProps {
 
 export function CreateProjectDialog({ action }: CreateProjectDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [icon, setIcon] = useState<string | null>(null);
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <Dialog open={isOpen} onOpenChange={(open) => {
+      if (open) setIcon(null);
+      setIsOpen(open);
+    }}>
       <DialogTrigger asChild>
         <Button type="button" className="w-full sm:w-auto">
           <PlusSquare className="h-4 w-4" />
@@ -55,6 +60,9 @@ export function CreateProjectDialog({ action }: CreateProjectDialogProps) {
                     className="h-10 rounded-md border border-input bg-background px-3 text-sm"
                   />
                 </div>
+
+                <input type="hidden" name="icon" value={icon ?? ""} />
+                <ProjectIconField icon={icon} onChange={setIcon} />
 
                 <div className="grid gap-2">
                   <label htmlFor="create-description" className="text-sm font-medium">

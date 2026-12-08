@@ -151,6 +151,7 @@ describe("project-service", () => {
         id: true,
         name: true,
         description: true,
+        icon: true,
         ownerId: true,
         updatedAt: true,
         memberships: {
@@ -831,6 +832,7 @@ describe("project-service", () => {
         id: true,
         name: true,
         description: true,
+        icon: true,
         ownerId: true,
         updatedAt: true,
         _count: {

@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { useFormStatus } from "react-dom";
-import { ArrowRight, FolderKanban, Pencil, Trash2 } from "lucide-react";
+import { ArrowRight, Pencil, Trash2 } from "lucide-react";
 
+import { ProjectIcon } from "@/components/project-icon";
+import { ProjectIconField } from "@/components/project-icon-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -24,6 +26,7 @@ interface ProjectListItem {
   role: "owner" | "editor" | "viewer";
   name: string;
   description: string | null;
+  icon: string | null;
   updatedAt: string;
   updatedAtLabel: string;
   resourceCount: number;
@@ -127,10 +130,7 @@ function ProjectRow({
           project.role !== "owner" && "col-span-2"
         )}
       >
-        <FolderKanban
-          aria-hidden="true"
-          className="size-4 shrink-0 text-muted-foreground group-hover/link:text-primary"
-        />
+        <ProjectIcon icon={project.icon} />
         <div className="min-w-0">
           <h2
             id={`project-title-${project.id}`}
@@ -305,14 +305,17 @@ function ProjectEditForm({
 }) {
   const [name, setName] = useState(project.name);
   const [description, setDescription] = useState(project.description ?? "");
+  const [icon, setIcon] = useState(project.icon);
   const isDirty =
     name.trim() !== project.name.trim() ||
-    description.trim() !== (project.description ?? "").trim();
+    description.trim() !== (project.description ?? "").trim() ||
+    icon !== project.icon;
   const canSave = isDirty && name.trim().length >= 2;
 
   return (
     <form action={onSave} className="grid gap-4">
       <input type="hidden" name="projectId" value={project.id} />
+      {icon !== project.icon ? <input type="hidden" name="icon" value={icon ?? ""} /> : null}
       <div className="grid gap-2">
         <label htmlFor={`name-${project.id}`} className="text-sm font-medium">
           Name
@@ -328,6 +331,7 @@ function ProjectEditForm({
           className="h-11 rounded-md border border-input bg-background px-3 text-sm"
         />
       </div>
+      <ProjectIconField icon={icon} onChange={setIcon} />
       <div className="grid gap-2">
         <label htmlFor={`description-${project.id}`} className="text-sm font-medium">
           Description
