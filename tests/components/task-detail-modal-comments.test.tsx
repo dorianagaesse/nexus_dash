@@ -285,9 +285,12 @@ function stubActorSearchFetch() {
           }),
         });
       }
+      const payload = url.includes("/comments/reactions")
+        ? { reactionsByComment: {} }
+        : { reactions: [] };
       return Promise.resolve({
         ok: true,
-        json: vi.fn().mockResolvedValue({ reactions: [] }),
+        json: vi.fn().mockResolvedValue(payload),
       });
     })
   );
@@ -303,12 +306,54 @@ describe("TaskDetailModal comments", () => {
     try {
       await renderWithRoot(root, [comment], { canEdit: true });
       await renderWithRoot(root, [{ ...comment, id: "comment-2" }], { canEdit: true, selectedTask: { ...baseTask, id: "task-2" } });
-      await act(async () => { pending[1](new Response(JSON.stringify({ reactions: group.map((g) => ({ ...g, reactions: [{ actor: { kind: "human", displayName: "New task actor" } }] })) }))); });
+      await act(async () => { pending[1](new Response(JSON.stringify({ reactionsByComment: { "comment-2": group.map((g) => ({ ...g, reactions: [{ actor: { kind: "human", displayName: "New task actor" } }] })) } }))); });
       expect(document.querySelector("button[title='New task actor']")).not.toBeNull();
-      await act(async () => { pending[0](new Response(JSON.stringify({ reactions: group }))); });
+      await act(async () => { pending[0](new Response(JSON.stringify({ reactionsByComment: { "comment-1": group } }))); });
       expect(document.querySelector("button[title='New task actor']")).not.toBeNull();
       expect(document.querySelector("button[title='Old task actor']")).toBeNull();
     } finally { await act(async () => root.unmount()); }
+  });
+
+  test("loads reactions for the whole thread with one batched request", async () => {
+    const { root } = createTestRenderer();
+    const requestedUrls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        const url = typeof input === "string" ? input : input.toString();
+        requestedUrls.push(url);
+        const payload = url.includes("/comments/reactions")
+          ? { reactionsByComment: {} }
+          : { reactions: [] };
+        return Promise.resolve({
+          ok: true,
+          json: vi.fn().mockResolvedValue(payload),
+        });
+      })
+    );
+    const comments: TaskComment[] = ["comment-1", "comment-2", "comment-3"].map(
+      (id, index) => ({
+        id,
+        content: `<p>Comment ${index + 1}</p>`,
+        createdAt: baseTask.createdAt,
+        author: ownerSummary,
+        reactions: [],
+      })
+    );
+
+    try {
+      await renderWithRoot(root, comments, { canEdit: true });
+      await act(async () => {});
+
+      expect(
+        requestedUrls.filter((url) => url.includes("/comments/reactions"))
+      ).toEqual(["/api/projects/project-1/tasks/task-1/comments/reactions"]);
+      expect(
+        requestedUrls.some((url) => /\/comments\/[^/]+\/reactions$/.test(url))
+      ).toBe(false);
+    } finally {
+      await act(async () => root.unmount());
+    }
   });
 
   beforeEach(() => {
@@ -316,9 +361,15 @@ describe("TaskDetailModal comments", () => {
     installRangeClientRectsMock();
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        json: vi.fn().mockResolvedValue({ reactions: [] }),
+      vi.fn((input: RequestInfo | URL) => {
+        const url = typeof input === "string" ? input : input.toString();
+        const payload = url.includes("/comments/reactions")
+          ? { reactionsByComment: {} }
+          : { reactions: [] };
+        return Promise.resolve({
+          ok: true,
+          json: vi.fn().mockResolvedValue(payload),
+        });
       })
     );
   });

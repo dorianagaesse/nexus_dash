@@ -78,8 +78,10 @@ describe("ui/segmented-control", () => {
 
     const group = container.querySelector('[role="group"]') as HTMLElement;
     expect(group.getAttribute("aria-label")).toBe("Epic list view");
-    expect(group.style.gridTemplateColumns).toBe(
-      "repeat(2, minmax(0, 1fr))"
+    // jsdom 31 serializes the unitless zero in minmax() as "0px"; both forms
+    // are valid CSS, so accept either while asserting the option count.
+    expect(group.style.gridTemplateColumns).toMatch(
+      /^repeat\(2, minmax\(0(?:px)?, 1fr\)\)$/
     );
 
     await act(async () => {
