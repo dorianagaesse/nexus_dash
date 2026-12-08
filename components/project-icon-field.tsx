@@ -18,7 +18,7 @@ export function ProjectIconField({
       <p className="text-sm font-medium">Project icon</p>
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex size-11 shrink-0 items-center justify-center rounded-md border border-border bg-muted/40">
-          <ProjectIcon icon={icon} className="text-xl" />
+          <ProjectIcon icon={icon} className="size-6" />
           <span className="sr-only" role="status">{icon ? `Selected emoji ${icon}` : "Default folder icon"}</span>
         </div>
         <EmojiPickerButton

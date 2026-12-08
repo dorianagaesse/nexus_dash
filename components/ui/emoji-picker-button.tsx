@@ -452,7 +452,7 @@ function EmojiGrid({ entries, onSelectEmoji }: EmojiGridProps) {
           {/* External twemoji assets keep the picker consistent across OS emoji fonts. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={getEmojiAssetUrl(entry)}
+            src={getEmojiAssetUrl(entry.emoji)}
             alt=""
             aria-hidden="true"
             className="h-6 w-6"

@@ -25,7 +25,9 @@ Implemented today:
   resource counts, access roles, and update dates. Completion counts Done and
   archived tasks, and is visible only to members with task read access.
   Choose an optional emoji in the create or edit form, or change it in
-  **Project settings**. A project without an emoji uses the folder icon.
+  **Project settings**. Project icons use the same emoji artwork as the picker
+  across devices. The folder icon appears when no emoji is set or its image
+  cannot load.
 - Project Todos combines meeting actions and personal todos in one list. Add
   a todo for yourself with just text; edit, complete/reopen, or delete your own
   items. Personal todos show **Only you** and are hidden from other members,

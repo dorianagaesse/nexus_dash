@@ -1,8 +1,15 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 
 import { prisma } from "../../lib/prisma";
 import { signInAsVerifiedUser } from "./helpers/auth-helpers";
 import { createProjectFromProjectsPage, uniqueProjectName } from "./helpers/project-helpers";
+
+async function expectEmojiImage(container: Locator, hexcode: string) {
+  const image = container.locator("img");
+  await expect(image).toHaveAttribute("src", new RegExp(`/${hexcode}\\.svg$`));
+  await expect(image).toBeVisible();
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+}
 
 test("shows searchable project completion and preserves task read restrictions across viewports", async ({
   page,
@@ -114,6 +121,12 @@ test("owners can edit and delete projects from the list", async ({ page }) => {
 });
 
 test("owners can choose, replace, and remove a project emoji", async ({ page }) => {
+  await page.route("https://cdn.jsdelivr.net/gh/jdecked/twemoji@*/assets/svg/*.svg", (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36"><circle cx="18" cy="18" r="18" /></svg>',
+    })
+  );
   await signInAsVerifiedUser(page);
   const name = uniqueProjectName("project-emoji");
   await page.goto("/projects");
@@ -126,22 +139,24 @@ test("owners can choose, replace, and remove a project emoji", async ({ page }) 
   await emojiSearch.fill(":rocket:");
   await page.getByRole("button", { name: /Insert :rocket:/ }).click();
   await expect(create.getByRole("button", { name: "Choose emoji" })).toBeFocused();
+  await expectEmojiImage(create.getByRole("group", { name: "Project icon" }), "1f680");
   await create.getByRole("button", { name: "Create project", exact: true }).click();
 
   const project = page.getByRole("link", { name, exact: true });
-  await expect(project.getByText("🚀", { exact: true })).toBeVisible();
+  await expectEmojiImage(project, "1f680");
   await page.reload();
-  await expect(project.getByText("🚀", { exact: true })).toBeVisible();
+  await expectEmojiImage(project, "1f680");
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: `Edit project ${name}` }).click();
   const edit = page.getByRole("dialog", { name: "Edit project" });
   await expect(edit.getByRole("status")).toHaveText("Selected emoji 🚀");
+  await expectEmojiImage(edit.getByRole("group", { name: "Project icon" }), "1f680");
   await edit.getByRole("button", { name: "Choose emoji" }).click();
   await emojiSearch.fill(":seedling:");
   await page.getByRole("button", { name: /Insert :seedling:/ }).click();
   await edit.getByRole("button", { name: "Save changes" }).click();
-  await expect(project.getByText("🌱", { exact: true })).toBeVisible();
+  await expectEmojiImage(project, "1f331");
 
   const projectPath = await project.getAttribute("href");
   const endpoint = `/api${projectPath}`;

@@ -262,9 +262,14 @@ describe("emoji catalog", () => {
     ]);
   });
 
-  test("builds a twemoji asset url from hexcode", () => {
-    expect(getEmojiAssetUrl({ hexcode: "1F44D-1F3FB" })).toBe(
-      "https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/svg/1f44d-1f3fb.svg"
+  test.each([
+    ["👍🏻", "1f44d-1f3fb"],
+    ["❤️", "2764"],
+    ["1️⃣", "31-20e3"],
+    ["🏳️‍🌈", "1f3f3-fe0f-200d-1f308"],
+  ])("builds the Twemoji asset URL for %s", (emoji, hexcode) => {
+    expect(getEmojiAssetUrl(emoji)).toBe(
+      `https://cdn.jsdelivr.net/gh/jdecked/twemoji@17.0.3/assets/svg/${hexcode}.svg`
     );
   });
 });

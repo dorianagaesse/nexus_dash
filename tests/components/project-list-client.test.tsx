@@ -78,6 +78,18 @@ describe("ProjectListClient", () => {
     expect(findButton(dialog, "Save changes")?.disabled).toBe(true);
   });
 
+  test("falls back to the folder when a saved emoji image fails to load", async () => {
+    await renderProject({ ...sampleProject, icon: "🚀" });
+    const project = container.querySelector("h2")?.closest("a");
+    const emoji = project?.querySelector("img");
+    expect(emoji?.getAttribute("src")).toMatch(/\/1f680\.svg$/);
+
+    await act(async () => emoji?.dispatchEvent(new Event("error")));
+
+    expect(project?.querySelector("img")).toBeNull();
+    expect(project?.querySelector("svg.lucide-folder-kanban")).not.toBeNull();
+  });
+
   test("enables the primary Save changes button when the draft changes", async () => {
     await renderProject();
     const dialog = await openEditDialog();

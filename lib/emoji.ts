@@ -48,7 +48,7 @@ export const EMOJI_RECENTS_STORAGE_KEY = "nexusdash:emoji-recents";
 export const MAX_RECENT_EMOJIS = 12;
 export const MAX_SEARCH_RESULTS = 120;
 export const TWEMOJI_CDN_BASE_URL =
-  "https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/svg";
+  "https://cdn.jsdelivr.net/gh/jdecked/twemoji@17.0.3/assets/svg";
 
 const EXCLUDED_GROUP_KEYS = new Set(["component"]);
 const POPULAR_SHORTCODES = [
@@ -320,6 +320,9 @@ export function getCategoryIconEntry(catalog: EmojiCatalog, groupId: string) {
   return catalog.groups.find((group) => group.id === groupId)?.entries[0];
 }
 
-export function getEmojiAssetUrl(entry: Pick<EmojiCatalogEntry, "hexcode">) {
-  return `${TWEMOJI_CDN_BASE_URL}/${entry.hexcode.toLowerCase().replace(/_/g, "-")}.svg`;
+export function getEmojiAssetUrl(emoji: string) {
+  // Twemoji filenames keep emoji presentation selectors only in ZWJ sequences.
+  const sequence = emoji.includes("\u200d") ? emoji : emoji.replaceAll("\ufe0f", "");
+  const hexcode = Array.from(sequence, (point) => point.codePointAt(0)!.toString(16)).join("-");
+  return `${TWEMOJI_CDN_BASE_URL}/${hexcode}.svg`;
 }
