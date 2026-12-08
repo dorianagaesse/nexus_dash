@@ -1,5 +1,11 @@
 # Development Journal
 
+# 2026-12-09 - PR #720: stabilize meeting-note layout check
+
+- The Playwright smoke check sampled the editor and zoom controls separately
+  during dialog entry, so the two measurements could come from different frames.
+  The meeting-note test now requests reduced motion and retains its layout bounds.
+
 # 2026-12-08 - PR #720: reconcile skeleton loading with main
 
 - Merged main at `0c3419aa`; only `journal.md` conflicted, so both histories are

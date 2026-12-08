@@ -270,6 +270,9 @@ test.describe("critical UI smoke flows", () => {
   });
 
   test("meeting notes preparation, output, and search flow", async ({ page }) => {
+    // Measure the editor and its zoom controls after opting out of dialog motion.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+
     const projectName = uniqueProjectName("smoke-meeting");
     const meetingTitle = uniqueProjectName("meeting-note");
     const overdueMeetingTitle = uniqueProjectName("overdue-meeting");
