@@ -449,7 +449,7 @@ function EmojiGrid({ entries, onSelectEmoji }: EmojiGridProps) {
           aria-label={`Insert ${entry.hoverLabel} (${entry.name})`}
           title={entry.hoverLabel}
         >
-          {/* External twemoji assets keep the picker consistent across OS emoji fonts. */}
+          {/* External artwork keeps the picker consistent across OS emoji fonts. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={getEmojiAssetUrl(entry.emoji)}

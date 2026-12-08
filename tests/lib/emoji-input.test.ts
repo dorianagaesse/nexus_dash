@@ -267,9 +267,16 @@ describe("emoji catalog", () => {
     ["❤️", "2764"],
     ["1️⃣", "31-20e3"],
     ["🏳️‍🌈", "1f3f3-fe0f-200d-1f308"],
+    ["👁️‍🗨️", "1f441-200d-1f5e8"],
   ])("builds the Twemoji asset URL for %s", (emoji, hexcode) => {
     expect(getEmojiAssetUrl(emoji)).toBe(
       `https://cdn.jsdelivr.net/gh/jdecked/twemoji@17.0.3/assets/svg/${hexcode}.svg`
+    );
+  });
+
+  test("uses Noto artwork for an Emoji 18.0 addition", () => {
+    expect(getEmojiAssetUrl("\u{1f6d9}")).toBe(
+      "https://raw.githubusercontent.com/googlefonts/noto-emoji/v2026-09-24-unicode18_0/2D/png/128/emoji_u1f6d9.png"
     );
   });
 });

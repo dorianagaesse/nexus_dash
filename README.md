@@ -27,7 +27,8 @@ Implemented today:
   Choose an optional emoji in the create or edit form, or change it in
   **Project settings**. Project icons use the same emoji artwork as the picker
   across devices. The folder icon appears when no emoji is set or its image
-  cannot load.
+  cannot load. Artwork comes from [Twemoji (CC BY 4.0)](https://github.com/jdecked/twemoji/tree/v17.0.3)
+  and [Google Noto Emoji (Apache 2.0)](https://github.com/googlefonts/noto-emoji/tree/v2026-09-24-unicode18_0).
 - Project Todos combines meeting actions and personal todos in one list. Add
   a todo for yourself with just text; edit, complete/reopen, or delete your own
   items. Personal todos show **Only you** and are hidden from other members,

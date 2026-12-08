@@ -12,9 +12,10 @@ export function ProjectIcon({ icon, className }: { icon: string | null; classNam
   return (
     <span aria-hidden="true" className={cn("inline-flex size-5 shrink-0 items-center justify-center", className)}>
       {icon && icon !== unavailableIcon ? (
-        // The picker uses the same SVGs, independent of installed emoji fonts.
+        // The picker uses the same images, independent of installed emoji fonts.
         // eslint-disable-next-line @next/next/no-img-element
         <img
+          key={icon}
           src={getEmojiAssetUrl(icon)}
           alt=""
           className="size-full"

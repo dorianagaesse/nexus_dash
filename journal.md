@@ -13,9 +13,9 @@
   settings. Existing projects use the folder icon until an owner chooses an
   emoji. Verified the nullable migration, tenant-isolation matrix, and
   Chromium create, replace, clear, and reload flows on desktop and mobile.
-- Reproduced the saved emoji rendering discrepancy in the code and switched
-  project icons to the picker's Twemoji images. Verified the asset names for
-  variation selectors and joined sequences against the pinned release.
+- Switched project icons to the picker's artwork. Twemoji covers the existing
+  catalog through Emoji 17.0, with Noto Emoji providing the nine Emoji 18.0
+  additions.
 
 # 2026-11-29 - ND-963: batch task-comment reaction reads
 
