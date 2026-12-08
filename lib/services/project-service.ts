@@ -138,6 +138,7 @@ interface ProjectWithCountsRecord {
     tasks: number;
     resources: number;
   };
+  taskCompletion?: { total: number; completed: number };
 }
 
 export interface ProjectCollaboratorIdentitySummary extends TaskPersonSummary {
@@ -211,7 +212,8 @@ async function ensureSyntheticTestUserExists(actorUserId: string, db: DbClient =
 }
 
 export async function listProjectsWithCounts(
-  actorUserId: string
+  actorUserId: string,
+  { includeTaskCompletion = false } = {}
 ): Promise<ProjectWithCountsRecord[]> {
   const normalizedActorUserId = normalizeActorUserId(actorUserId);
   if (!normalizedActorUserId) {
@@ -230,7 +232,7 @@ export async function listProjectsWithCounts(
         updatedAt: true,
         _count: {
           select: {
-            tasks: true,
+            tasks: !includeTaskCompletion,
             resources: true,
           },
         },
@@ -258,28 +260,48 @@ export async function listProjectsWithCounts(
           })
         : [];
 
-    const roleByProjectId = new Map(
-      memberships.map((membership) => [membership.projectId, membership.role])
+    const membershipByProjectId = new Map(
+      memberships.map((membership) => [membership.projectId, membership])
+    );
+    const projectsWithAccess = projects.map((project) => {
+      const membership = membershipByProjectId.get(project.id);
+      const role = project.ownerId === normalizedActorUserId ? "owner" : membership?.role;
+      const grants = role ? effectiveProjectCapabilities(role, membership?.capabilities) : [];
+      return { project, membership, grants };
+    });
+    const readableProjectIds = projectsWithAccess
+      .filter(({ grants }) => grants.includes("task:read"))
+      .map(({ project }) => project.id);
+    const taskCounts = includeTaskCompletion && readableProjectIds.length > 0
+      ? await db.$queryRaw<Array<{ projectId: string; total: number; completed: number }>>`
+          SELECT "projectId", COUNT(*)::int AS total,
+            COUNT(*) FILTER (WHERE status = 'Done' OR "archivedAt" IS NOT NULL)::int AS completed
+          FROM "Task"
+          WHERE "projectId" IN (${Prisma.join(readableProjectIds)})
+          GROUP BY "projectId"
+        `
+      : [];
+    const taskCountsByProjectId = new Map(
+      taskCounts.map(({ projectId, total, completed }) => [projectId, { total, completed }])
     );
 
-    return projects.map((project) => {
-      if (project.ownerId === normalizedActorUserId) {
-        return {
-          ...project,
-          memberships: [],
-        };
-      }
+    return projectsWithAccess.map(({ project, membership, grants }) => {
+      const canReadTasks = grants.includes("task:read");
+      const taskCompletion = includeTaskCompletion && canReadTasks
+        ? taskCountsByProjectId.get(project.id) ?? { total: 0, completed: 0 }
+        : undefined;
 
-      const collaboratorRole = roleByProjectId.get(project.id);
-      const membership = memberships.find((entry) => entry.projectId === project.id);
-      const grants = effectiveProjectCapabilities(collaboratorRole ?? "viewer", membership?.capabilities);
       return {
         ...project,
-        memberships: collaboratorRole ? [{ role: collaboratorRole }] : [],
-        _count: { tasks: grants.includes("task:read") ? project._count.tasks : 0, resources: grants.includes("context:read") ? project._count.resources : 0 },
+        memberships: membership ? [{ role: membership.role }] : [],
+        _count: {
+          tasks: taskCompletion?.total ?? (canReadTasks ? project._count.tasks : 0),
+          resources: grants.includes("context:read") ? project._count.resources : 0,
+        },
+        ...(taskCompletion ? { taskCompletion } : {}),
       };
     });
-  }) as Promise<ProjectWithCountsRecord[]>;
+  });
 }
 
 export type ProjectWithCounts = Awaited<

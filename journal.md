@@ -1,5 +1,15 @@
 # Development Journal
 
+## 2026-12-08 - ND-1007: compact project list
+
+- Replaced the Projects card grid with searchable rows based on the epic
+  list. Rows show completion and project metadata, link to the dashboard,
+  and provide owners with edit and delete actions.
+- Counted Done and archived tasks in one grouped read for projects with
+  task read access. Verified completion, search, mobile layout, and project
+  management in Chromium with both the local and restricted database roles.
+- Passed the PostgreSQL tenant-isolation matrix.
+
 # 2026-11-12 - PR #688: reconcile upload and thread merges
 
 - Merged main at `917a642`, preserving both journal histories and both adjacent

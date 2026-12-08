@@ -4,7 +4,7 @@ import { AutoDismissingAlert } from "@/components/auto-dismissing-alert";
 import { CreateProjectDialog } from "@/components/create-project-dialog";
 
 import { createProjectAction } from "./actions";
-import { ProjectsGrid, ProjectsGridSkeleton } from "./projects-grid";
+import { ProjectList, ProjectListSkeleton } from "./project-list";
 
 export const dynamic = "force-dynamic";
 
@@ -47,13 +47,11 @@ export default async function ProjectsPage({
   const error = readQueryValue(resolvedSearchParams?.error);
 
   return (
-    <main className="container py-10 sm:py-16">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-        <div className="space-y-2">
+    <main className="container py-4 sm:py-10">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h1 className="text-3xl font-semibold tracking-tight">Projects</h1>
-          <p className="text-sm text-muted-foreground">
-            Plan, track, and deliver work in one place.
-          </p>
+          <CreateProjectDialog action={createProjectAction} />
         </div>
 
         {status && STATUS_MESSAGES[status] ? (
@@ -69,12 +67,8 @@ export default async function ProjectsPage({
           </div>
         ) : null}
 
-        <div className="flex">
-          <CreateProjectDialog action={createProjectAction} />
-        </div>
-
-        <Suspense fallback={<ProjectsGridSkeleton />}>
-          <ProjectsGrid />
+        <Suspense fallback={<ProjectListSkeleton />}>
+          <ProjectList />
         </Suspense>
       </div>
     </main>

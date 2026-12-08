@@ -21,6 +21,9 @@ Implemented today:
 - Branded 404 page for unknown URLs and unavailable pages, with a Go to projects
   recovery link, responsive layouts, and light/dark theme support
 - Project CRUD
+- The Projects page lists projects in compact, searchable rows with completion,
+  resource counts, access roles, and update dates. Completion counts Done and
+  archived tasks, and is visible only to members with task read access.
 - Project Todos combines meeting actions and personal todos in one list. Add
   a todo for yourself with just text; edit, complete/reopen, or delete your own
   items. Personal todos show **Only you** and are hidden from other members,

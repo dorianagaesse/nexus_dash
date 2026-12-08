@@ -21,6 +21,7 @@ interface ConfirmDialogProps {
   isConfirming?: boolean;
   onConfirm: () => void | Promise<void>;
   onCancel: () => void;
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 export function ConfirmDialog({
@@ -32,6 +33,7 @@ export function ConfirmDialog({
   isConfirming = false,
   onConfirm,
   onCancel,
+  onCloseAutoFocus,
 }: ConfirmDialogProps) {
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -49,6 +51,7 @@ export function ConfirmDialog({
         className="z-[150] w-full max-w-md"
         dismissible={!isConfirming}
         overlayClassName="z-[140]"
+        onCloseAutoFocus={onCloseAutoFocus}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           cancelButtonRef.current?.focus();
