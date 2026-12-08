@@ -550,13 +550,15 @@ test.describe("critical UI smoke flows", () => {
           expect(box!.x).toBeGreaterThanOrEqual(0);
           expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
         }
-        const viewportMetrics = await page.evaluate(() => ({
-          clientWidth: document.documentElement.clientWidth,
-          scrollWidth: document.documentElement.scrollWidth,
-        }));
-        expect(viewportMetrics.scrollWidth).toBeLessThanOrEqual(
-          viewportMetrics.clientWidth
-        );
+        await expect
+          .poll(() =>
+            page.evaluate(
+              () =>
+                document.documentElement.scrollWidth -
+                document.documentElement.clientWidth
+            )
+          )
+          .toBeLessThanOrEqual(0);
       }
     }
     await page.evaluate(() => document.documentElement.classList.remove("dark"));

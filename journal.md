@@ -5,6 +5,8 @@
 - The Playwright smoke check sampled the editor and zoom controls separately
   during dialog entry, so the two measurements could come from different frames.
   The meeting-note test now requests reduced motion and retains its layout bounds.
+- The mobile check waits for responsive layout after resize and still requires
+  the document to fit the viewport.
 
 # 2026-12-08 - PR #720: reconcile skeleton loading with main
 
