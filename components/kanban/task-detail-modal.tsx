@@ -73,6 +73,7 @@ import {
 } from "@/components/ui/mention-autocomplete";
 import type { MentionDisplayUser } from "@/components/ui/mention-hover-card";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { Skeleton, SkeletonStatus } from "@/components/ui/skeleton";
 import { getEpicColorFromName } from "@/lib/epic";
 import { cn } from "@/lib/utils";
 import { useDismissibleMenu } from "@/lib/hooks/use-dismissible-menu";
@@ -343,33 +344,35 @@ export function TaskDetailModal({
       reactionsAbortControllerRef.current = abortController;
       const revision = reactionContext.revision;
 
-      try {
-        // Deferred: batched endpoint (TASK-127) to avoid N+1 on tasks with many comments
-        const reactionPromises = comments.filter((comment) => !comment.id.startsWith("optimistic-comment-")).map(async (comment) => {
-          try {
-            const response = await fetch(
-              `/api/projects/${projectId}/tasks/${selectedTaskId}/comments/${comment.id}/reactions`,
-              { cache: "no-store", signal: abortController.signal }
-            );
-            if (!response.ok) return null;
-            const payload = (await response.json()) as { reactions: TaskCommentReaction[] };
-            return { commentId: comment.id, reactions: payload.reactions };
-          } catch {
-            return null;
-          }
-        });
+      const persistedComments = comments.filter(
+        (comment) => !comment.id.startsWith("optimistic-comment-")
+      );
+      if (persistedComments.length === 0) {
+        setTaskCommentReactions(new Map());
+        return;
+      }
 
-        const results = await Promise.all(reactionPromises);
+      try {
+        // One batched read per thread load; per-comment reads scaled with the
+        // number of comments and saturated RLS transactions on activity bursts.
+        const response = await fetch(
+          `/api/projects/${projectId}/tasks/${selectedTaskId}/comments/reactions`,
+          { cache: "no-store", signal: abortController.signal }
+        );
+        if (!response.ok) return;
+        const payload = (await response.json()) as {
+          reactionsByComment: Record<string, TaskCommentReaction[]>;
+        };
         if (abortController.signal.aborted || !reactionContext.active || revision !== reactionContext.revision) return;
-        setTaskCommentReactions((previous) => {
-          const next = new Map(previous);
-          for (const result of results) {
-            if (result) next.set(result.commentId, result.reactions);
+        setTaskCommentReactions(() => {
+          const next = new Map<string, TaskCommentReaction[]>();
+          for (const comment of persistedComments) {
+            next.set(comment.id, payload.reactionsByComment[comment.id] ?? []);
           }
           return next;
         });
       } catch {
-        // individual fetch errors are handled per-comment
+        // Aborts and network errors leave the previous map intact.
       }
     },
     [isOpen, projectId, selectedTaskId]
@@ -1805,7 +1808,26 @@ function TaskReadOnlyContent({
           </div>
 
           {isLoadingTaskComments && taskComments.length === 0 ? (
-            <p className="text-xs text-muted-foreground">Loading comments...</p>
+            <>
+              <div aria-hidden className="space-y-2.5">
+                {Array.from({ length: 2 }).map((_, index) => (
+                  <div
+                    key={index}
+                    className="rounded-xl border border-border/50 bg-background/80 px-3 py-2"
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <Skeleton className="mt-0.5 h-8 w-8 shrink-0 rounded-full" />
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <Skeleton className="h-3 w-32" />
+                        <Skeleton className="h-3 w-full" />
+                        <Skeleton className="h-3 w-2/3" />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <SkeletonStatus label="Loading comments..." />
+            </>
           ) : taskComments.length > 0 ? (
             <div className="space-y-2.5">
               {taskComments.map((comment) => (

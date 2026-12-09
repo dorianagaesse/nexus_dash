@@ -8,6 +8,7 @@ import {
   PROJECT_SECTION_HEADER_CLASS,
 } from "@/components/project-dashboard/project-section-chrome";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   listProjectKanbanTasks,
   type ProjectCollaboratorIdentitySummary,
@@ -175,9 +176,9 @@ export function KanbanBoardSkeleton() {
       </CardHeader>
       <CardContent className="grid gap-3 py-5 md:grid-cols-4">
         {Array.from({ length: 4 }).map((_, index) => (
-          <div
+          <Skeleton
             key={index}
-            className="h-40 animate-pulse rounded-xl border border-dashed border-muted-foreground/30 bg-muted/40"
+            className="h-40 rounded-xl border border-dashed border-muted-foreground/30 bg-muted/40"
           />
         ))}
       </CardContent>

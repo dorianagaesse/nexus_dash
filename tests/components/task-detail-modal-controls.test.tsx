@@ -185,7 +185,7 @@ describe("TaskDetailModal header controls", () => {
       "fetch",
       vi.fn().mockResolvedValue({
         ok: true,
-        json: vi.fn().mockResolvedValue({ reactions: [] }),
+        json: vi.fn().mockResolvedValue({ reactions: [], reactionsByComment: {} }),
       })
     );
   });

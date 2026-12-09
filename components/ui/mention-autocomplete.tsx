@@ -11,6 +11,7 @@ import {
 import { createPortal } from "react-dom";
 
 import { AgentAvatar } from "@/components/ui/agent-avatar";
+import { Skeleton, SkeletonStatus } from "@/components/ui/skeleton";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { buildAgentMentionToken, getActiveMentionTrigger } from "@/lib/mention";
 import { cn } from "@/lib/utils";
@@ -324,9 +325,17 @@ export function MentionAutocomplete({
         style={{ maxHeight: panelLayout.maxHeight }}
       >
         {isLoading && (
-          <div className="flex items-center justify-center px-3 py-4 text-sm text-muted-foreground">
-            Loading...
-          </div>
+          <>
+            <div aria-hidden className="space-y-1 px-2 py-2">
+              {Array.from({ length: 3 }).map((_, index) => (
+                <div key={index} className="flex items-center gap-2 px-1 py-1.5">
+                  <Skeleton className="h-6 w-6 shrink-0 rounded-full" />
+                  <Skeleton className="h-3.5 w-32" />
+                </div>
+              ))}
+            </div>
+            <SkeletonStatus label="Loading..." />
+          </>
         )}
 
         {error && !isLoading && (

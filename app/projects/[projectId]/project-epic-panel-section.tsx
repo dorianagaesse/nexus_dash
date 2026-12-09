@@ -10,6 +10,7 @@ import {
   type ProjectEpicPanelEpic,
 } from "@/components/project-epic-panel";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { logServerError } from "@/lib/observability/logger";
 import { listProjectEpics } from "@/lib/services/project-epic-service";
 import { serializeProjectEpicResponse } from "@/lib/services/project-epic-response";
@@ -62,8 +63,8 @@ export function ProjectEpicPanelSkeleton() {
         </CardTitle>
       </CardHeader>
       <CardContent className={`space-y-3 ${PROJECT_SECTION_CONTENT_CLASS}`}>
-        <div className="h-28 w-full animate-pulse rounded-2xl bg-muted" />
-        <div className="h-28 w-full animate-pulse rounded-2xl bg-muted" />
+        <Skeleton className="h-28 w-full rounded-2xl" />
+        <Skeleton className="h-28 w-full rounded-2xl" />
       </CardContent>
     </Card>
   );
