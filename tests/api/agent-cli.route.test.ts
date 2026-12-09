@@ -45,6 +45,7 @@ import {
   POST as postApprove,
 } from "@/app/api/auth/agent/cli/approve/route";
 import { GET as getCliTarball } from "@/app/api/cli/nd.tgz/route";
+import { GET as getCliSkill } from "@/app/api/cli/skill/route";
 import { ND_CLI_VERSION, ND_CLI_VERSION_HEADER } from "@/lib/cli/nd-cli-version";
 
 describe("CLI pairing and tarball API routes", () => {
@@ -151,5 +152,17 @@ describe("CLI pairing and tarball API routes", () => {
     expect(archive).toContain('"@nexusdash/nd-cli"');
     expect(archive).toContain("package/bin/nd.mjs");
     expect(archive).toContain("package/src/cli.mjs");
+    expect(archive).toContain("package/skill/SKILL.md");
+    expect(archive).toContain("package/src/commands/skill.mjs");
+  });
+
+  test("GET /api/cli/skill serves the bundled global nexusdash SKILL.md with CLI version header", async () => {
+    const response = await getCliSkill();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
+    expect(response.headers.get(ND_CLI_VERSION_HEADER)).toBe(ND_CLI_VERSION);
+    const markdown = await response.text();
+    expect(markdown).toContain("name: nexusdash");
+    expect(markdown).toContain("nd skill install");
   });
 });

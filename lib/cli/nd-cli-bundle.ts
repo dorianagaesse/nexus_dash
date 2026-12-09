@@ -9,6 +9,7 @@ export const CLI_PACKAGE_FILES: ReadonlyArray<{
   { relativePath: "package.json" },
   { relativePath: "README.md" },
   { relativePath: "bin/nd.mjs", executable: true },
+  { relativePath: "skill/SKILL.md" },
   { relativePath: "src/cli.mjs" },
   { relativePath: "src/args.mjs" },
   { relativePath: "src/files.mjs" },
@@ -25,6 +26,7 @@ export const CLI_PACKAGE_FILES: ReadonlyArray<{
   { relativePath: "src/commands/misc.mjs" },
   { relativePath: "src/commands/notes.mjs" },
   { relativePath: "src/commands/roadmap.mjs" },
+  { relativePath: "src/commands/skill.mjs" },
 ];
 
 function writeOctal(
@@ -68,6 +70,21 @@ function createTarHeader(
 }
 
 let cachedBundle: Buffer | null = null;
+let cachedSkillMarkdown: string | null = null;
+
+export async function readNdCliSkillMarkdown(): Promise<string> {
+  if (cachedSkillMarkdown && process.env.NODE_ENV === "production") {
+    return cachedSkillMarkdown;
+  }
+  const content = await readFile(
+    path.join(process.cwd(), "packages", "nd-cli", "skill", "SKILL.md"),
+    "utf8"
+  );
+  if (process.env.NODE_ENV === "production") {
+    cachedSkillMarkdown = content;
+  }
+  return content;
+}
 
 export async function buildNdCliTarball(): Promise<Buffer> {
   if (cachedBundle && process.env.NODE_ENV === "production") {
