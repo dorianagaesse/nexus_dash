@@ -8,7 +8,6 @@ import {
   Hash,
   Leaf,
   Lightbulb,
-  Loader2,
   Search,
   Smile,
   SmilePlus,
@@ -19,6 +18,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { Button } from "@/components/ui/button";
+import { Skeleton, SkeletonStatus } from "@/components/ui/skeleton";
 import {
   buildNextRecentEmojis,
   type EmojiCatalog,
@@ -327,10 +327,17 @@ export function EmojiPickerButton({
                 </div>
 
                 {isLoadingCatalog ? (
-                  <div className="flex min-h-[180px] items-center justify-center gap-2 rounded-xl border border-dashed border-border/70 bg-muted/20 px-4 py-8 text-sm text-muted-foreground">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Loading emojis...
-                  </div>
+                  <>
+                    <div
+                      aria-hidden
+                      className="grid min-h-[180px] grid-cols-9 gap-1"
+                    >
+                      {Array.from({ length: 27 }).map((_, index) => (
+                        <Skeleton key={index} className="h-8 w-8 rounded-full" />
+                      ))}
+                    </div>
+                    <SkeletonStatus label="Loading emojis..." />
+                  </>
                 ) : catalogError ? (
                   <div className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
                     {catalogError}

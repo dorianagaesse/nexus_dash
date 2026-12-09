@@ -9,6 +9,7 @@ export function useKanbanTaskSearch(input: {
 }) {
   const normalizedQuery = input.query.trim();
   const [searchTaskIds, setSearchTaskIds] = useState<Set<string> | null>(null);
+  const [resolvedQuery, setResolvedQuery] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [retryVersion, setRetryVersion] = useState(0);
@@ -39,6 +40,7 @@ export function useKanbanTaskSearch(input: {
           const payload = (await response.json()) as { taskIds: string[] };
           if (!abortController.signal.aborted) {
             setSearchTaskIds(new Set(payload.taskIds));
+            setResolvedQuery(normalizedQuery);
           }
         } catch (searchError) {
           if (abortController.signal.aborted) {
@@ -80,6 +82,9 @@ export function useKanbanTaskSearch(input: {
     normalizedQuery,
     searchTaskIds: normalizedQuery ? searchTaskIds : null,
     isLoading,
+    // Revalidation after a task change keeps the previous matches on screen;
+    // only a query without results yet is worth replacing with placeholders.
+    isAwaitingResults: isLoading && resolvedQuery !== normalizedQuery,
     error,
     retry,
   };

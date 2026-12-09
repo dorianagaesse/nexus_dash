@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 
+import { Skeleton, SkeletonStatus } from "@/components/ui/skeleton";
+
 export function DashboardStatCard({
   icon: Icon,
   label,
@@ -9,6 +11,7 @@ export function DashboardStatCard({
   accentClassName,
   valueClassName,
   labelTrailing,
+  isLoading = false,
 }: {
   icon: LucideIcon;
   label: string;
@@ -17,6 +20,7 @@ export function DashboardStatCard({
   accentClassName?: string;
   valueClassName?: string;
   labelTrailing?: ReactNode;
+  isLoading?: boolean;
 }) {
   return (
     <div
@@ -29,11 +33,18 @@ export function DashboardStatCard({
         </div>
         {labelTrailing}
       </div>
-      <p
-        className={`truncate whitespace-nowrap text-lg font-semibold tracking-tight text-foreground sm:text-xl xl:text-lg 2xl:text-xl ${valueClassName ?? ""}`}
-      >
-        {value}
-      </p>
+      {isLoading ? (
+        <>
+          <Skeleton className="h-6 w-24" aria-hidden />
+          <SkeletonStatus label={`Loading ${label}`} />
+        </>
+      ) : (
+        <p
+          className={`truncate whitespace-nowrap text-lg font-semibold tracking-tight text-foreground sm:text-xl xl:text-lg 2xl:text-xl ${valueClassName ?? ""}`}
+        >
+          {value}
+        </p>
+      )}
     </div>
   );
 }

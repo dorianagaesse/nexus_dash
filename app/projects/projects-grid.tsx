@@ -7,6 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Skeleton, SkeletonStatus } from "@/components/ui/skeleton";
 import { getSessionUserIdFromServer } from "@/lib/auth/session-user";
 import { listProjectsWithCounts } from "@/lib/services/project-service";
 
@@ -61,28 +62,29 @@ export function ProjectsGridSkeleton() {
         <Card key={index}>
           <CardHeader className="space-y-3">
             <div className="flex gap-2">
-              <div className="h-5 w-20 animate-pulse rounded-full bg-muted" />
-              <div className="h-5 w-24 animate-pulse rounded-full bg-muted" />
+              <Skeleton className="h-5 w-20 rounded-full" />
+              <Skeleton className="h-5 w-24 rounded-full" />
             </div>
-            <div className="h-6 w-2/3 animate-pulse rounded bg-muted" />
-            <div className="h-4 w-1/2 animate-pulse rounded bg-muted" />
+            <Skeleton className="h-6 w-2/3 rounded" />
+            <Skeleton className="h-4 w-1/2 rounded" />
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="h-9 w-36 animate-pulse rounded-md bg-muted" />
+            <Skeleton className="h-9 w-36" />
             <div className="grid gap-3">
               <div className="grid gap-2">
-                <div className="h-4 w-16 animate-pulse rounded bg-muted" />
-                <div className="h-10 w-full animate-pulse rounded-md bg-muted" />
+                <Skeleton className="h-4 w-16 rounded" />
+                <Skeleton className="h-10 w-full" />
               </div>
               <div className="grid gap-2">
-                <div className="h-4 w-24 animate-pulse rounded bg-muted" />
-                <div className="h-20 w-full animate-pulse rounded-md bg-muted" />
+                <Skeleton className="h-4 w-24 rounded" />
+                <Skeleton className="h-20 w-full" />
               </div>
             </div>
-            <div className="h-9 w-28 animate-pulse rounded-md bg-muted" />
+            <Skeleton className="h-9 w-28" />
           </CardContent>
         </Card>
       ))}
+      <SkeletonStatus label="Loading projects" />
     </div>
   );
 }
