@@ -24,10 +24,12 @@ Implemented today:
 - The Projects page lists projects in compact, searchable rows with completion,
   resource counts, access roles, and update dates. Completion counts Done and
   archived tasks, and is visible only to members with task read access.
-  Choose an optional emoji in the create or edit form, or change it in
-  **Project settings**. Project icons use the same emoji artwork as the picker
-  across devices. The folder icon appears when no emoji is set or its image
-  cannot load. Artwork comes from [Twemoji (CC BY 4.0)](https://github.com/jdecked/twemoji/tree/v17.0.3)
+  Owners can click the folder or emoji above a project name to change the icon.
+  The create and edit forms and **Project settings** use the same control.
+  Choose **Use folder** in the picker to restore the default. Project icons
+  use the same emoji artwork as the picker across devices. The folder icon
+  appears when no emoji is set or its image cannot load. Artwork comes from
+  [Twemoji (CC BY 4.0)](https://github.com/jdecked/twemoji/tree/v17.0.3)
   and [Google Noto Emoji (Apache 2.0)](https://github.com/googlefonts/noto-emoji/tree/v2026-09-24-unicode18_0).
 - Project Todos combines meeting actions and personal todos in one list. Add
   a todo for yourself with just text; edit, complete/reopen, or delete your own

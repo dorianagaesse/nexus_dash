@@ -30,7 +30,7 @@ describe("ProjectListClient", () => {
     root = createRoot(container);
     await act(async () => {
       root.render(
-        <ProjectListClient projects={[project]} onUpdateProject={vi.fn()} onDeleteProject={vi.fn()} />
+        <ProjectListClient projects={[project]} onUpdateProject={vi.fn()} onUpdateIcon={vi.fn()} onDeleteProject={vi.fn()} />
       );
     });
   }
@@ -80,14 +80,14 @@ describe("ProjectListClient", () => {
 
   test("falls back to the folder when a saved emoji image fails to load", async () => {
     await renderProject({ ...sampleProject, icon: "🚀" });
-    const project = container.querySelector("h2")?.closest("a");
-    const emoji = project?.querySelector("img");
+    const icon = container.querySelector('button[aria-label="Project icon for Launch Platform"]');
+    const emoji = icon?.querySelector("img");
     expect(emoji?.getAttribute("src")).toMatch(/\/1f680\.svg$/);
 
     await act(async () => emoji?.dispatchEvent(new Event("error")));
 
-    expect(project?.querySelector("img")).toBeNull();
-    expect(project?.querySelector("svg.lucide-folder-kanban")).not.toBeNull();
+    expect(icon?.querySelector("img")).toBeNull();
+    expect(icon?.querySelector("svg.lucide-folder-kanban")).not.toBeNull();
   });
 
   test("enables the primary Save changes button when the draft changes", async () => {

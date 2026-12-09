@@ -45,6 +45,8 @@ export function ProjectDashboardOwnerGeneralPanel({
           </p>
         </div>
 
+        <ProjectIconField icon={iconDraft} onChange={onIconDraftChange} disabled={isSavingProject} />
+
         <div className="grid gap-2">
           <label htmlFor="project-settings-name" className="text-sm font-medium">
             Project name
@@ -58,8 +60,6 @@ export function ProjectDashboardOwnerGeneralPanel({
             className="h-10 rounded-md border border-input bg-background px-3 text-sm"
           />
         </div>
-
-        <ProjectIconField icon={iconDraft} onChange={onIconDraftChange} disabled={isSavingProject} />
 
         <div className="grid gap-2">
           <label htmlFor="project-settings-description" className="text-sm font-medium">

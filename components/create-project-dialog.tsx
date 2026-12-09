@@ -45,6 +45,9 @@ export function CreateProjectDialog({ action }: CreateProjectDialogProps) {
                 className="grid gap-4"
                 onSubmit={() => setIsOpen(false)}
               >
+                <input type="hidden" name="icon" value={icon ?? ""} />
+                <ProjectIconField icon={icon} onChange={setIcon} />
+
                 <div className="grid gap-2">
                   <label htmlFor="create-name" className="text-sm font-medium">
                     Name
@@ -60,9 +63,6 @@ export function CreateProjectDialog({ action }: CreateProjectDialogProps) {
                     className="h-10 rounded-md border border-input bg-background px-3 text-sm"
                   />
                 </div>
-
-                <input type="hidden" name="icon" value={icon ?? ""} />
-                <ProjectIconField icon={icon} onChange={setIcon} />
 
                 <div className="grid gap-2">
                   <label htmlFor="create-description" className="text-sm font-medium">

@@ -9,6 +9,7 @@ import {
   createProject,
   deleteProject,
   updateProject,
+  updateProjectIcon,
 } from "@/lib/services/project-service";
 
 const PROJECTS_PATH = "/projects";
@@ -112,4 +113,18 @@ export async function deleteProjectAction(formData: FormData): Promise<void> {
 
   revalidatePath(PROJECTS_PATH);
   redirectWithStatus("deleted");
+}
+
+export async function updateProjectIconAction(projectId: string, icon: string | null): Promise<boolean> {
+  const actorUserId = await requireVerifiedSessionUserIdFromServer();
+
+  try {
+    await updateProjectIcon(actorUserId, projectId, icon);
+  } catch (error) {
+    logServerError("updateProjectIconAction", error);
+    return false;
+  }
+
+  revalidatePath(PROJECTS_PATH);
+  return true;
 }

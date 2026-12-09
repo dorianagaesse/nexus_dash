@@ -369,10 +369,32 @@ export async function updateProject(input: ProjectUpdateInput) {
   }
   const icon = await normalizeProjectIcon(input.icon);
 
+  return writeProjectUpdate(actorUserId, input.projectId, {
+    name,
+    description,
+    ...(icon === undefined ? {} : { icon }),
+  });
+}
+
+export async function updateProjectIcon(actorUserId: string, projectId: string, value: unknown) {
+  const normalizedActorUserId = normalizeActorUserId(actorUserId);
+  if (!normalizedActorUserId) throw new Error("unauthorized");
+
+  const icon = await normalizeProjectIcon(value);
+  if (icon === undefined) throw new Error("invalid-project-icon");
+
+  return writeProjectUpdate(normalizedActorUserId, projectId, { icon });
+}
+
+async function writeProjectUpdate(
+  actorUserId: string,
+  projectId: string,
+  data: Pick<Prisma.ProjectUpdateInput, "name" | "description" | "icon">
+) {
   return withActorRlsContext(actorUserId, async (db) => {
     const access = await requireProjectRole({
       actorUserId,
-      projectId: input.projectId,
+      projectId,
       minimumRole: "owner",
       db,
     });
@@ -381,12 +403,8 @@ export async function updateProject(input: ProjectUpdateInput) {
     }
 
     return db.project.update({
-      where: { id: input.projectId },
-      data: {
-        name,
-        description,
-        ...(icon === undefined ? {} : { icon }),
-      },
+      where: { id: projectId },
+      data,
     });
   });
 }

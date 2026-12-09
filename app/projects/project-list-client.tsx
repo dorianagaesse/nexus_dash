@@ -35,6 +35,7 @@ interface ProjectListItem {
 
 interface ProjectListActions {
   onUpdateProject: (formData: FormData) => Promise<void>;
+  onUpdateIcon: (projectId: string, icon: string | null) => Promise<boolean>;
   onDeleteProject: (formData: FormData) => Promise<void>;
 }
 
@@ -44,6 +45,7 @@ const desktopColumns =
 export function ProjectListClient({
   projects,
   onUpdateProject,
+  onUpdateIcon,
   onDeleteProject,
 }: ProjectListActions & { projects: ProjectListItem[] }) {
   const [query, setQuery] = useState("");
@@ -100,6 +102,7 @@ export function ProjectListClient({
                 key={project.id}
                 project={project}
                 onUpdateProject={onUpdateProject}
+                onUpdateIcon={onUpdateIcon}
                 onDeleteProject={onDeleteProject}
               />
             ))}
@@ -113,8 +116,22 @@ export function ProjectListClient({
 function ProjectRow({
   project,
   onUpdateProject,
+  onUpdateIcon,
   onDeleteProject,
 }: ProjectListActions & { project: ProjectListItem }) {
+  const [isSavingIcon, startIconUpdate] = useTransition();
+  const [iconError, setIconError] = useState(false);
+
+  function handleIconChange(icon: string | null) {
+    setIconError(false);
+    if (icon === project.icon) return;
+
+    startIconUpdate(async () => {
+      const saved = await onUpdateIcon(project.id, icon).catch(() => false);
+      setIconError(!saved);
+    });
+  }
+
   return (
     <li
       className={cn(
@@ -122,16 +139,33 @@ function ProjectRow({
         desktopColumns
       )}
     >
-      <Link
-        href={`/projects/${project.id}`}
-        aria-labelledby={`project-title-${project.id}`}
+      <div
         className={cn(
-          "group/link flex min-h-11 min-w-0 items-center gap-2.5 rounded-sm py-1.5 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring @3xl:col-span-1",
+          "flex min-w-0 flex-col items-start @3xl:col-span-1",
           project.role !== "owner" && "col-span-2"
         )}
       >
-        <ProjectIcon icon={project.icon} />
-        <div className="min-w-0">
+        {project.role === "owner" ? (
+          <ProjectIconField
+            icon={project.icon}
+            label={`Project icon for ${project.name}`}
+            inline={false}
+            disabled={isSavingIcon}
+            onChange={handleIconChange}
+          />
+        ) : (
+          <span className="flex size-11 items-center justify-center">
+            <ProjectIcon icon={project.icon} className="size-6" />
+          </span>
+        )}
+        {iconError ? (
+          <p role="alert" className="mt-1 text-xs text-destructive">Could not save icon. Try again.</p>
+        ) : null}
+        <Link
+          href={`/projects/${project.id}`}
+          aria-labelledby={`project-title-${project.id}`}
+          className="group/link flex min-h-8 max-w-full flex-col justify-center rounded-sm py-1 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(pointer:coarse)]:min-h-11"
+        >
           <h2
             id={`project-title-${project.id}`}
             className="flex items-start gap-1.5 text-sm font-semibold leading-5 group-hover/link:underline"
@@ -144,8 +178,8 @@ function ProjectRow({
               {project.description}
             </p>
           ) : null}
-        </div>
-      </Link>
+        </Link>
+      </div>
 
       <div className="col-span-2 row-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums @3xl:contents">
         <ProjectCompletion name={project.name} completion={project.taskCompletion} />
@@ -168,7 +202,7 @@ function ProjectRow({
       </div>
 
       {project.role === "owner" ? (
-        <div className="col-start-2 row-start-1 flex items-center justify-end gap-1 @3xl:col-start-auto @3xl:row-start-auto">
+        <div className="col-start-2 row-start-1 flex items-center justify-end gap-1 self-start @3xl:col-start-auto @3xl:row-start-auto @3xl:self-auto">
           <ProjectActions
             project={project}
             onUpdateProject={onUpdateProject}
@@ -223,7 +257,7 @@ function ProjectActions({
   project,
   onUpdateProject,
   onDeleteProject,
-}: ProjectListActions & { project: ProjectListItem }) {
+}: Pick<ProjectListActions, "onUpdateProject" | "onDeleteProject"> & { project: ProjectListItem }) {
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isDeleting, startDelete] = useTransition();
@@ -316,6 +350,7 @@ function ProjectEditForm({
     <form action={onSave} className="grid gap-4">
       <input type="hidden" name="projectId" value={project.id} />
       {icon !== project.icon ? <input type="hidden" name="icon" value={icon ?? ""} /> : null}
+      <ProjectIconField icon={icon} onChange={setIcon} />
       <div className="grid gap-2">
         <label htmlFor={`name-${project.id}`} className="text-sm font-medium">
           Name
@@ -331,7 +366,6 @@ function ProjectEditForm({
           className="h-11 rounded-md border border-input bg-background px-3 text-sm"
         />
       </div>
-      <ProjectIconField icon={icon} onChange={setIcon} />
       <div className="grid gap-2">
         <label htmlFor={`description-${project.id}`} className="text-sm font-medium">
           Description

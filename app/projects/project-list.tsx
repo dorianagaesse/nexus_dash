@@ -3,7 +3,7 @@ import { FolderKanban } from "lucide-react";
 import { getSessionUserIdFromServer } from "@/lib/auth/session-user";
 import { listProjectsWithCounts } from "@/lib/services/project-service";
 
-import { deleteProjectAction, updateProjectAction } from "./actions";
+import { deleteProjectAction, updateProjectAction, updateProjectIconAction } from "./actions";
 import { ProjectListClient } from "./project-list-client";
 
 const updatedAtFormat = new Intl.DateTimeFormat("en", {
@@ -45,6 +45,7 @@ export async function ProjectList() {
         taskCompletion: project.taskCompletion ?? null,
       }))}
       onUpdateProject={updateProjectAction}
+      onUpdateIcon={updateProjectIconAction}
       onDeleteProject={deleteProjectAction}
     />
   );
