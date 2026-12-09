@@ -278,4 +278,21 @@ describe("AgentIdentitiesPanel device grants", () => {
     expect(deviceForm.textContent).not.toContain("Reserved capabilities");
   });
 
+  test("promotes standalone nd CLI and global skill above legacy device pairing", async () => {
+    const summaries = Array.from(container.querySelectorAll("details > summary")).map((el) =>
+      el.textContent?.trim()
+    );
+    const cliIndex = summaries.findIndex((text) =>
+      text?.includes("Connect standalone nd CLI & agent skill")
+    );
+    const deviceIndex = summaries.findIndex((text) => text === "Authorize a device");
+    expect(cliIndex).toBeGreaterThanOrEqual(0);
+    expect(deviceIndex).toBeGreaterThan(cliIndex);
+
+    const cliDetails = container.querySelectorAll("details")[cliIndex]!;
+    expect(cliDetails.hasAttribute("open")).toBe(true);
+    expect(cliDetails.textContent).toContain("nd skill install");
+    expect(cliDetails.querySelector('a[href$="/api/cli/skill"]')).not.toBeNull();
+  });
+
 });
