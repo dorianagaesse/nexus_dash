@@ -3,7 +3,60 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
+import { buildAgentOpenApiDocument } from "@/lib/agent-onboarding";
 import { runCli } from "../../packages/nd-cli/src/cli.mjs";
+
+const PROJECT_PATH_PREFIX = "/api/projects/{projectId}";
+const HTTP_METHODS = ["get", "post", "patch", "put", "delete"] as const;
+
+interface OpenApiOperationPattern {
+  signature: string;
+  method: string;
+  matcher: RegExp;
+}
+
+function escapeRegexLiteral(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function extractLiveProjectOpenApiOperations(): OpenApiOperationPattern[] {
+  const document = buildAgentOpenApiDocument("https://nexus-dash.example");
+  const operations: OpenApiOperationPattern[] = [];
+
+  for (const [rawPath, pathItem] of Object.entries(document.paths)) {
+    if (
+      rawPath !== PROJECT_PATH_PREFIX &&
+      !rawPath.startsWith(`${PROJECT_PATH_PREFIX}/`)
+    ) {
+      continue;
+    }
+    const relativeTemplate =
+      rawPath === PROJECT_PATH_PREFIX
+        ? "/"
+        : rawPath.slice(PROJECT_PATH_PREFIX.length);
+    const normalizedTemplate = relativeTemplate.replace(/\{[^/}]+\}/g, "{param}");
+    const regexSource = relativeTemplate
+      .split("/")
+      .map((segment) =>
+        /^\{[^/}]+\}$/.test(segment) ? "[^/]+" : escapeRegexLiteral(segment)
+      )
+      .join("/");
+    const matcher = new RegExp(`^${regexSource}$`);
+
+    for (const methodKey of HTTP_METHODS) {
+      if (methodKey in pathItem && pathItem[methodKey as keyof typeof pathItem]) {
+        const method = methodKey.toUpperCase();
+        operations.push({
+          signature: `${method} ${normalizedTemplate}`,
+          method,
+          matcher,
+        });
+      }
+    }
+  }
+
+  return operations;
+}
 
 function createMemoryVault() {
   const map = new Map<string, string>();
@@ -497,8 +550,6 @@ describe("nd CLI project API coverage", () => {
       ["attachment", "download", "ND-950", "att1", "--out", downloadOut],
       ["attention", "mentions", "--artifact-type", "task_comment", "--limit", "5"],
       ["attention", "assignments", "--state", "active", "--order", "desc"],
-      ["api", "GET", "tasks"],
-      ["api", "POST", "tasks", "--body", '{"title":"Raw task"}'],
     ];
 
     for (const command of commands) {
@@ -510,76 +561,46 @@ describe("nd CLI project API coverage", () => {
       );
     }
 
-    const expectedOperations = [
-      "GET /",
-      "GET /actors/search",
-      "GET /tasks",
-      "POST /tasks",
-      "GET /tasks/search",
-      "POST /tasks/bulk",
-      "GET /epics",
-      "POST /epics",
-      "PATCH /epics/e1",
-      "DELETE /epics/e1",
-      "POST /epics/e1/archive",
-      "DELETE /epics/e1/archive",
-      "GET /roadmap",
-      "POST /roadmap",
-      "PATCH /roadmap/phases/p1",
-      "DELETE /roadmap/phases/p1",
-      "POST /roadmap/phases/p1/events",
-      "PATCH /roadmap/events/ev1",
-      "DELETE /roadmap/events/ev1",
-      "POST /roadmap/phases/reorder",
-      "POST /roadmap/events/reorder",
-      "POST /roadmap/events/move",
-      "POST /meeting-notes",
-      "GET /meeting-notes",
-      "GET /meeting-notes/n1",
-      "PATCH /meeting-notes/n1",
-      "DELETE /meeting-notes/n1",
-      "PATCH /meeting-notes/n1/actions/a1",
-      "GET /tasks/task-950",
-      "PATCH /tasks/task-950",
-      "DELETE /tasks/task-950",
-      "POST /tasks/task-950/status",
-      "GET /tasks/task-950/comments",
-      "POST /tasks/task-950/comments",
-      "PATCH /tasks/task-950/comments/c1",
-      "GET /tasks/task-950/comments/c1/reactions",
-      "POST /tasks/task-950/comments/c1/reactions",
-      "DELETE /tasks/task-950/comments/c1/reactions/r1",
-      "POST /tasks/reorder",
-      "POST /tasks/task-950/archive",
-      "DELETE /tasks/task-950/archive",
-      "POST /tasks/task-950/attachments",
-      "POST /tasks/task-950/attachments/upload-url",
-      "POST /tasks/task-950/attachments/direct",
-      "POST /tasks/task-950/attachments/direct/cleanup",
-      "DELETE /tasks/task-950/attachments/att1",
-      "GET /tasks/task-950/attachments/att1/download",
-      "GET /context-cards",
-      "POST /context-cards",
-      "GET /context-cards/c1",
-      "PATCH /context-cards/c1",
-      "DELETE /context-cards/c1",
-      "POST /context-cards/c1/attachments/upload-url",
-      "POST /context-cards/c1/attachments/direct",
-      "POST /context-cards/c1/attachments/direct/cleanup",
-      "DELETE /context-cards/c1/attachments/ca1",
-      "GET /context-cards/c1/attachments/ca1/download",
-      "GET /agent-attention/mentions",
-      "GET /agent-attention/assignments",
-    ];
-    const covered = new Set(calls.map((call) => `${call.method} ${call.path}`));
-    expect(expectedOperations).toHaveLength(59);
-    expect(expectedOperations.filter((op) => !covered.has(op))).toEqual([]);
+    const firstClassCalls = [...calls];
+    const openApiOperations = extractLiveProjectOpenApiOperations();
+    expect(openApiOperations.length).toBeGreaterThanOrEqual(59);
+
+    const missingFromCli = openApiOperations
+      .filter(
+        (operation) =>
+          !firstClassCalls.some(
+            (call) =>
+              call.method === operation.method && operation.matcher.test(call.path)
+          )
+      )
+      .map((operation) => operation.signature);
+    expect(missingFromCli).toEqual([]);
+
     // Comment deletion is supported by the API and the CLI but is not yet
-    // listed in the OpenAPI document, so it is expected coverage beyond the spec.
-    const undocumentedOperations = ["DELETE /tasks/task-950/comments/c1"];
-    expect([...covered].sort()).toEqual(
-      [...expectedOperations, ...undocumentedOperations].sort()
+    // listed in the OpenAPI document, so allow it explicitly alongside live spec ops.
+    const undocumentedOperations = [
+      { method: "DELETE", matcher: /^\/tasks\/[^/]+\/comments\/[^/]+$/ },
+    ];
+    const unexpectedCalls = firstClassCalls.filter(
+      (call) =>
+        !openApiOperations.some(
+          (op) => op.method === call.method && op.matcher.test(call.path)
+        ) &&
+        !undocumentedOperations.some(
+          (op) => op.method === call.method && op.matcher.test(call.path)
+        )
     );
+    expect(unexpectedCalls).toEqual([]);
+
+    // Also verify the raw `nd api` escape hatch separately (never counted toward first-class coverage).
+    for (const rawCommand of [
+      ["api", "GET", "tasks"],
+      ["api", "POST", "tasks", "--body", '{"title":"Raw task"}'],
+    ]) {
+      lines.length = 0;
+      const exitCode = await run(rawCommand);
+      expect(exitCode, `nd ${rawCommand.join(" ")}`).toBe(0);
+    }
 
     // Query parameters are forwarded verbatim.
     expect(calls.find((call) => call.path === "/tasks" && call.method === "GET")?.search).toContain(

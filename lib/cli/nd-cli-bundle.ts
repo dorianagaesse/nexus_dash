@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 
-const CLI_PACKAGE_FILES: ReadonlyArray<{
+export const CLI_PACKAGE_FILES: ReadonlyArray<{
   relativePath: string;
   executable?: boolean;
 }> = [
@@ -17,6 +17,7 @@ const CLI_PACKAGE_FILES: ReadonlyArray<{
   { relativePath: "src/runtime.mjs" },
   { relativePath: "src/task-ref.mjs" },
   { relativePath: "src/vault.mjs" },
+  { relativePath: "src/version.mjs" },
   { relativePath: "src/commands/attachments.mjs" },
   { relativePath: "src/commands/attention.mjs" },
   { relativePath: "src/commands/cards.mjs" },

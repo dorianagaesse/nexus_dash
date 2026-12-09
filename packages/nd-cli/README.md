@@ -50,7 +50,7 @@ Every command accepts `--profile NAME` and `--json` where output is meaningful.
 | Attention | `nd attention mentions`, `nd attention assignments` |
 | Raw API | `nd api <METHOD> <path> [--body JSON \| --body-file FILE]` |
 
-First-class commands cover all 59 documented project-scoped operations in the agent API v1 OpenAPI document (plus task comment deletion, which the API supports but the document does not yet list). `nd api` forwards any other method and path under the project scope, so no endpoint is out of reach. Run `nd <command> --help` for per-command flags.
+First-class commands cover all 59 documented project-scoped operations in the agent API v1 OpenAPI document (plus task comment deletion, which the API supports but the document does not yet list). `nd api` forwards any other method and path under the project scope, so no endpoint is out of reach. Run `nd <command> --help` for per-command flags, or `nd --version` to check the installed version (`nd` also warns once on `stderr` when the server advertises a newer CLI release via `x-nexusdash-cli-version`).
 
 ## Identity selection granularity
 

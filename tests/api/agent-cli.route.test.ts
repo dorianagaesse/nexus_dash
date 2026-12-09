@@ -45,6 +45,7 @@ import {
   POST as postApprove,
 } from "@/app/api/auth/agent/cli/approve/route";
 import { GET as getCliTarball } from "@/app/api/cli/nd.tgz/route";
+import { ND_CLI_VERSION, ND_CLI_VERSION_HEADER } from "@/lib/cli/nd-cli-version";
 
 describe("CLI pairing and tarball API routes", () => {
   beforeEach(() => {
@@ -142,6 +143,7 @@ describe("CLI pairing and tarball API routes", () => {
     const response = await getCliTarball();
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("application/gzip");
+    expect(response.headers.get(ND_CLI_VERSION_HEADER)).toBe(ND_CLI_VERSION);
     const archive = gunzipSync(Buffer.from(await response.arrayBuffer())).toString(
       "utf8"
     );

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ND_CLI_VERSION, ND_CLI_VERSION_HEADER } from "@/lib/cli/nd-cli-version";
 import { REQUEST_RETURN_TO_HEADER } from "@/lib/navigation/return-to";
 
 const REQUEST_ID_MAX_LENGTH = 128;
@@ -44,6 +45,9 @@ export function proxy(request: NextRequest): NextResponse {
   });
 
   response.headers.set("x-request-id", requestId);
+  if (request.nextUrl.pathname.startsWith("/api/")) {
+    response.headers.set(ND_CLI_VERSION_HEADER, ND_CLI_VERSION);
+  }
   return response;
 }
 

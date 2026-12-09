@@ -24,6 +24,7 @@ import { runNotesCommand } from "./commands/notes.mjs";
 import { runCardsCommand } from "./commands/cards.mjs";
 import { runAttachmentsCommand } from "./commands/attachments.mjs";
 import { runAttentionCommand } from "./commands/attention.mjs";
+import { CLI_VERSION } from "./version.mjs";
 
 const MAIN_HELP = `nd - Standalone NexusDash CLI
 
@@ -32,6 +33,7 @@ Operator setup:
   nd status [--profile NAME] [--json]
   nd profiles [--json]
   nd logout [--profile NAME]
+  nd --version
 
 Tasks (run from any coding client):
   nd tasks search <query> [--limit N] [--json] [--profile NAME]
@@ -75,6 +77,17 @@ Identity selection granularity:
 export async function runCli(argv, dependencies = {}) {
   const writeOut =
     dependencies.stdout ?? ((text) => process.stdout.write(`${text}\n`));
+  const writeErr =
+    dependencies.stderr ?? ((text) => process.stderr.write(`${text}\n`));
+  const cliVersion = dependencies.cliVersion ?? CLI_VERSION;
+  let staleCliWarned = false;
+  const onStaleCliVersion = (notice) => {
+    if (staleCliWarned) {
+      return;
+    }
+    staleCliWarned = true;
+    writeErr(notice);
+  };
   const vault =
     dependencies.vault ?? createCliVault({ homeDir: dependencies.homeDir });
   const fetchImpl = dependencies.fetchImpl ?? globalThis.fetch;
@@ -85,6 +98,8 @@ export async function runCli(argv, dependencies = {}) {
       vault,
       fetchImpl,
       homeDir: dependencies.homeDir,
+      cliVersion,
+      onStaleCliVersion,
     });
   const downloadFor = (profile) => (req) =>
     projectApiDownload({
@@ -93,6 +108,8 @@ export async function runCli(argv, dependencies = {}) {
       vault,
       fetchImpl,
       homeDir: dependencies.homeDir,
+      cliVersion,
+      onStaleCliVersion,
     });
   const context = {
     writeOut,
@@ -103,6 +120,11 @@ export async function runCli(argv, dependencies = {}) {
 
   if (!argv.length || argv[0] === "--help" || argv[0] === "-h" || argv[0] === "help") {
     writeOut(MAIN_HELP.trimEnd());
+    return 0;
+  }
+
+  if (argv[0] === "--version" || argv[0] === "-v" || argv[0] === "version") {
+    writeOut(`nd v${cliVersion}`);
     return 0;
   }
 
@@ -136,6 +158,8 @@ export async function runCli(argv, dependencies = {}) {
       homeDir: dependencies.homeDir,
       pollIntervalMs: dependencies.pollIntervalMs,
       timeoutMs: dependencies.timeoutMs,
+      cliVersion,
+      onStaleCliVersion,
       onPrompt: ({ profile, userCode, authorizeUrl, existingIdentityName }) => {
         if (!flags.json) {
           if (existingIdentityName) {
@@ -188,6 +212,8 @@ export async function runCli(argv, dependencies = {}) {
       vault,
       fetchImpl,
       forceRenew: true,
+      cliVersion,
+      onStaleCliVersion,
     });
     const live = session.liveStatus;
     const summary = {

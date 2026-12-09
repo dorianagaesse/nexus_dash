@@ -13,8 +13,28 @@ import {
   writeProfile,
 } from "./profiles.mjs";
 
+import {
+  CLI_VERSION,
+  ND_CLI_VERSION_HEADER,
+  formatStaleCliNotice,
+  isNewerCliVersion,
+} from "./version.mjs";
+
 const sha256Hex = (value) =>
   createHash("sha256").update(value).digest("hex");
+
+function notifyIfServerCliNewer(headers, origin, options) {
+  if (!options?.onStaleCliVersion) {
+    return;
+  }
+  const serverVersion = headers?.get?.(ND_CLI_VERSION_HEADER);
+  const localVersion = options.cliVersion ?? CLI_VERSION;
+  if (isNewerCliVersion(serverVersion, localVersion)) {
+    options.onStaleCliVersion(
+      formatStaleCliNotice(serverVersion, origin, localVersion)
+    );
+  }
+}
 
 export function buildProjectApiUrl(origin, projectId, relativeOrFullPath) {
   if (typeof relativeOrFullPath !== "string") {
@@ -78,7 +98,12 @@ async function callJsonEndpoint(fetchImpl, url, body, timeoutMs = 15_000) {
   } catch {
     payload = {};
   }
-  return { ok: response.ok, status: response.status, data: payload };
+  return {
+    ok: response.ok,
+    status: response.status,
+    data: payload,
+    headers: response.headers,
+  };
 }
 
 function buildReconnectMessage(profile, identityName, reason = "expired or was revoked") {
@@ -128,6 +153,7 @@ export async function loginWithBrowser(options) {
       ...(requestedIdentityId ? { identityId: requestedIdentityId } : {}),
     }
   );
+  notifyIfServerCliNewer(begin.headers, origin, options);
 
   if (!begin.ok) {
     throw new Error(
@@ -329,6 +355,7 @@ export async function ensureRuntimeBearer(options) {
       proof,
       sessionId: cached.sessionId,
     });
+    notifyIfServerCliNewer(renewed.headers, profileMeta.origin, options);
 
     if (!renewed.ok) {
       if ([401, 403, 404].includes(renewed.status)) {
@@ -358,6 +385,7 @@ export async function ensureRuntimeBearer(options) {
     proof,
     client: `nd CLI (${profileMeta.profile})`.slice(0, 80),
   });
+  notifyIfServerCliNewer(started.headers, profileMeta.origin, options);
 
   if (!started.ok) {
     if ([401, 403, 404].includes(started.status)) {
@@ -400,6 +428,8 @@ async function prepareProjectRequest(options) {
     vault: options.vault,
     fetchImpl,
     now: options.now,
+    cliVersion: options.cliVersion,
+    onStaleCliVersion: options.onStaleCliVersion,
   });
   return { profileMeta, target, fetchImpl, session };
 }
@@ -458,6 +488,7 @@ export async function projectApiRequest(options) {
         : { body: JSON.stringify(options.body) }),
     signal: AbortSignal.timeout(30_000),
   });
+  notifyIfServerCliNewer(response.headers, profileMeta.origin, options);
 
   if (response.status >= 300 && response.status < 400) {
     throw new Error("Unexpected redirect rejected for bound project API request");
@@ -495,6 +526,7 @@ export async function projectApiDownload(options) {
     },
     signal: AbortSignal.timeout(60_000),
   });
+  notifyIfServerCliNewer(response.headers, profileMeta.origin, options);
 
   if (response.status >= 300 && response.status < 400) {
     const location = response.headers.get("location");

@@ -1,15 +1,18 @@
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { promisify } from "node:util";
+import { gunzipSync } from "node:zlib";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { buildNdCliTarball } from "@/lib/cli/nd-cli-bundle";
+import { CLI_PACKAGE_FILES, buildNdCliTarball } from "@/lib/cli/nd-cli-bundle";
+import { ND_CLI_VERSION, ND_CLI_VERSION_HEADER } from "@/lib/cli/nd-cli-version";
 import { runCli } from "../../packages/nd-cli/src/cli.mjs";
-import { readProfile } from "../../packages/nd-cli/src/profiles.mjs";
+import { grantVaultKey, readProfile, writeProfile } from "../../packages/nd-cli/src/profiles.mjs";
 import { createCliVault } from "../../packages/nd-cli/src/vault.mjs";
+import { CLI_VERSION, isNewerCliVersion } from "../../packages/nd-cli/src/version.mjs";
 
 const execFileAsync = promisify(execFile);
 
@@ -489,5 +492,154 @@ describe("standalone nd CLI", () => {
       stdout: (line: string) => oscarOut.push(line),
     });
     expect(oscarOut.join("\n")).toContain("as Oscar (oscar)");
+  });
+
+  test("tarball bundle manifest covers every file in packages/nd-cli and matches package version", async () => {
+    const cliRoot = join(process.cwd(), "packages", "nd-cli");
+    const diskFiles: string[] = [];
+
+    async function walk(dir: string) {
+      const entries = await readdir(dir, { withFileTypes: true });
+      for (const entry of entries) {
+        if (entry.name === "node_modules" || entry.name === ".DS_Store") {
+          continue;
+        }
+        const fullPath = join(dir, entry.name);
+        if (entry.isDirectory()) {
+          await walk(fullPath);
+        } else {
+          diskFiles.push(relative(cliRoot, fullPath).replaceAll("\\", "/"));
+        }
+      }
+    }
+
+    await walk(cliRoot);
+    const manifestFiles = CLI_PACKAGE_FILES.map((entry) => entry.relativePath);
+    expect([...manifestFiles].sort()).toEqual([...diskFiles].sort());
+
+    const tarball = await buildNdCliTarball();
+    const tarBuffer = gunzipSync(tarball);
+    const archivePaths: string[] = [];
+    let offset = 0;
+    while (offset + 512 <= tarBuffer.length) {
+      const header = tarBuffer.subarray(offset, offset + 512);
+      if (header.every((byte) => byte === 0)) {
+        break;
+      }
+      const name = header.subarray(0, 100).toString("utf8").replace(/\0.*$/, "");
+      const sizeOctal = header.subarray(124, 136).toString("ascii").replace(/\0.*$/, "").trim();
+      const size = Number.parseInt(sizeOctal || "0", 8);
+      archivePaths.push(name);
+      offset += 512 + Math.ceil(size / 512) * 512;
+    }
+
+    expect(archivePaths.sort()).toEqual(
+      manifestFiles.map((file) => `package/${file}`).sort()
+    );
+
+    const pkg = JSON.parse(await readFile(join(cliRoot, "package.json"), "utf8"));
+    expect(ND_CLI_VERSION).toBe(pkg.version);
+    expect(CLI_VERSION).toBe(pkg.version);
+  });
+
+  test("prints CLI version and warns once on stderr when server ships a newer nd version", async () => {
+    const versionOut: string[] = [];
+    expect(
+      await runCli(["--version"], {
+        stdout: (line: string) => versionOut.push(line),
+      })
+    ).toBe(0);
+    expect(versionOut).toEqual([`nd v${CLI_VERSION}`]);
+
+    expect(isNewerCliVersion("0.2.0", "0.1.0")).toBe(true);
+    expect(isNewerCliVersion("1.0.0", "0.9.9")).toBe(true);
+    expect(isNewerCliVersion("0.1.0", "0.1.0")).toBe(false);
+    expect(isNewerCliVersion("0.0.9", "0.1.0")).toBe(false);
+    expect(isNewerCliVersion("not-a-semver", "0.1.0")).toBe(false);
+
+    const homeDir = await makeTempDir("nd950-version-warn-");
+    const vault = createMemoryVault();
+    const profileMeta = {
+      profile: "default",
+      origin: "https://nexus-dash.app",
+      projectId: "proj-1",
+      projectName: "NexusDash",
+      identityId: "oscar",
+      identityName: "Oscar",
+      deviceId: "dev-1",
+      deviceName: "Laptop",
+      scopes: ["task:read"],
+      canMoveTasksToDone: false,
+    };
+    await writeProfile(profileMeta, { homeDir });
+    await vault.write(grantVaultKey(profileMeta), "secret-proof");
+
+    let advertisedServerVersion = "0.2.0";
+    const fetchMock = vi.fn(async (input: URL | string) => {
+      const url = new URL(String(input));
+      const headers = { [ND_CLI_VERSION_HEADER]: advertisedServerVersion };
+      if (url.pathname === "/api/auth/agent/runtime") {
+        return Response.json(
+          {
+            accessToken: "bearer-1",
+            accessTokenExpiresAt: new Date(Date.now() + 300_000).toISOString(),
+            sessionId: "sess-1",
+            sessionExpiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+            projectId: "proj-1",
+            identityId: "oscar",
+            identityName: "Oscar",
+            deviceId: "dev-1",
+          },
+          { headers }
+        );
+      }
+      if (url.pathname === "/api/projects/proj-1/tasks/search") {
+        return Response.json({ taskIds: ["task-1"], totalMatches: 1, truncated: false }, { headers });
+      }
+      if (url.pathname === "/api/projects/proj-1/tasks") {
+        return Response.json(
+          {
+            tasks: [
+              { id: "task-1", reference: "ND-950", title: "CLI", status: "In Progress", labels: [] },
+            ],
+          },
+          { headers }
+        );
+      }
+      throw new Error(`Unhandled URL: ${url}`);
+    });
+
+    // Multi-request command (`tasks search` hits runtime + search + tasks) warns ONCE on stderr, keeping --json stdout clean.
+    const out: string[] = [];
+    const err: string[] = [];
+    expect(
+      await runCli(["tasks", "search", "ND-950", "--json"], {
+        homeDir,
+        vault,
+        fetchImpl: fetchMock,
+        cliVersion: "0.1.0",
+        stdout: (line: string) => out.push(line),
+        stderr: (line: string) => err.push(line),
+      })
+    ).toBe(0);
+    expect(() => JSON.parse(out.join("\n"))).not.toThrow();
+    expect(err).toHaveLength(1);
+    expect(err[0]).toContain("nd v0.2.0 (installed: v0.1.0)");
+    expect(err[0]).toContain("npm install -g https://nexus-dash.app/api/cli/nd.tgz");
+
+    // Matching version produces zero stderr warnings.
+    advertisedServerVersion = "0.1.0";
+    err.length = 0;
+    expect(
+      await runCli(["tasks", "search", "ND-950", "--json"], {
+        homeDir,
+        vault,
+        fetchImpl: fetchMock,
+        cliVersion: "0.1.0",
+        stdout: () => {},
+        stderr: (line: string) => err.push(line),
+      })
+    ).toBe(0);
+    expect(err).toEqual([]);
   });
 });
