@@ -367,9 +367,10 @@ test.describe("critical UI smoke flows", () => {
       .filter({ hasText: "1 overdue todo" });
     await expect(overdueMeetingCard.getByText("1 overdue todo")).toBeVisible();
 
-    const meetingTodoTrigger = page.getByRole("button", {
-      name: "Todos, 1 open, 1 overdue",
-    });
+    // The trigger moves into the body portal when the meeting panel hydrates.
+    const meetingTodoTrigger = page
+      .getByRole("button", { name: "Todos, 1 open, 1 overdue" })
+      .and(page.locator("body > button"));
     await expect(meetingTodoTrigger).toBeVisible();
     await meetingTodoTrigger.click();
     const meetingTodoDialog = page.getByRole("dialog", {
