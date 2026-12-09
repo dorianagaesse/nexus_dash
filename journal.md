@@ -2,9 +2,9 @@
 
 ## 2026-12-09 - ND-1007: edit project icons directly
 
-- Moved project icons above their names and made the icon open the emoji
-  picker for owners. The same icon control sits above the name field in
-  the create and edit forms and Project settings.
+- Made the project icon open the emoji picker for owners. The icon sits
+  beside the project name in the list and above the name field in the create
+  and edit forms and Project settings.
 - The list saves icon changes independently of other project settings.
 - Verified keyboard selection, the folder reset, and project metadata
   preservation in Chromium against the restricted database role.

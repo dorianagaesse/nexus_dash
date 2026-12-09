@@ -141,7 +141,7 @@ function ProjectRow({
     >
       <div
         className={cn(
-          "flex min-w-0 flex-col items-start @3xl:col-span-1",
+          "grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 @3xl:col-span-1",
           project.role !== "owner" && "col-span-2"
         )}
       >
@@ -158,9 +158,6 @@ function ProjectRow({
             <ProjectIcon icon={project.icon} className="size-6" />
           </span>
         )}
-        {iconError ? (
-          <p role="alert" className="mt-1 text-xs text-destructive">Could not save icon. Try again.</p>
-        ) : null}
         <Link
           href={`/projects/${project.id}`}
           aria-labelledby={`project-title-${project.id}`}
@@ -179,6 +176,9 @@ function ProjectRow({
             </p>
           ) : null}
         </Link>
+        {iconError ? (
+          <p role="alert" className="col-span-2 mt-1 text-xs text-destructive">Could not save icon. Try again.</p>
+        ) : null}
       </div>
 
       <div className="col-span-2 row-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums @3xl:contents">

@@ -133,9 +133,12 @@ test("owners can choose, replace, and remove a project emoji", async ({ page }) 
   await page.goto("/projects");
   await page.getByRole("button", { name: "Create project", exact: true }).click();
   const create = page.getByRole("dialog", { name: "New project" });
-  await create.getByRole("textbox", { name: "Name", exact: true }).fill(name);
+  const createName = create.getByRole("textbox", { name: "Name", exact: true });
+  await createName.fill(name);
   const createIcon = create.getByRole("button", { name: "Project icon" });
   await expect(createIcon.locator("svg.lucide-folder-kanban")).toBeVisible();
+  const createIconBox = (await createIcon.boundingBox())!;
+  expect(createIconBox.y + createIconBox.height).toBeLessThan((await createName.boundingBox())!.y);
   await createIcon.click();
   const emojiSearch = page.getByRole("searchbox", { name: "Search emoji" });
   await expect(emojiSearch).toBeFocused();
@@ -151,8 +154,14 @@ test("owners can choose, replace, and remove a project emoji", async ({ page }) 
   await page.reload();
   await expectEmojiImage(rowIcon, "1f680");
 
-  await page.setViewportSize({ width: 390, height: 844 });
-  expect((await rowIcon.boundingBox())!.y).toBeLessThan((await project.boundingBox())!.y);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const iconBox = (await rowIcon.boundingBox())!;
+    const nameBox = (await project.boundingBox())!;
+    expect(iconBox.x + iconBox.width).toBeLessThan(nameBox.x);
+    expect(iconBox.y).toBeLessThan(nameBox.y + nameBox.height);
+    expect(nameBox.y).toBeLessThan(iconBox.y + iconBox.height);
+  }
   await rowIcon.click();
   await page.getByRole("button", { name: "Use folder" }).click();
   await expect(rowIcon.locator("svg.lucide-folder-kanban")).toBeVisible();
@@ -174,7 +183,11 @@ test("owners can choose, replace, and remove a project emoji", async ({ page }) 
   await page.getByRole("button", { name: `Edit project ${name}` }).click();
   const edit = page.getByRole("dialog", { name: "Edit project" });
   await expect(edit.getByRole("status")).toHaveText("Selected emoji ✨");
-  await edit.getByRole("button", { name: "Project icon" }).click();
+  const editIcon = edit.getByRole("button", { name: "Project icon" });
+  const editIconBox = (await editIcon.boundingBox())!;
+  const editName = edit.getByRole("textbox", { name: "Name", exact: true });
+  expect(editIconBox.y + editIconBox.height).toBeLessThan((await editName.boundingBox())!.y);
+  await editIcon.click();
   await emojiSearch.fill(":seedling:");
   await page.getByRole("button", { name: /Insert :seedling:/ }).click();
   await edit.getByRole("button", { name: "Save changes" }).click();

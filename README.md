@@ -24,8 +24,8 @@ Implemented today:
 - The Projects page lists projects in compact, searchable rows with completion,
   resource counts, access roles, and update dates. Completion counts Done and
   archived tasks, and is visible only to members with task read access.
-  Owners can click the folder or emoji above a project name to change the icon.
-  The create and edit forms and **Project settings** use the same control.
+  Owners can click the folder or emoji beside a project name to change the icon.
+  The create and edit forms and **Project settings** show the icon above the name field.
   Choose **Use folder** in the picker to restore the default. Project icons
   use the same emoji artwork as the picker across devices. The folder icon
   appears when no emoji is set or its image cannot load. Artwork comes from
