@@ -1,5 +1,10 @@
 # Development Journal
 
+## 2026-12-09 - ND-1008: reconcile PR #723 with main
+
+- Merged main at `0c519897` and preserved both histories in the journal.
+  Application files merged automatically.
+
 # 2026-12-09 - PR #720: stabilize meeting-note layout check
 
 - The Playwright smoke check sampled the editor and zoom controls separately
@@ -14,6 +19,22 @@
 
 - Merged main at `0c3419aa`; only `journal.md` conflicted, so both histories are
   preserved. Application files merged automatically.
+
+## 2026-12-08 - ND-1008: bound the project context card list
+
+- Kept the wider-screen grid and capped its height so long lists scroll inside
+  the panel. Phones show a single swipeable row with a preview of the next
+  card. A single card fills the available width on phones.
+- Made card previews keyboard operable and restored focus to the title after
+  dismissal. Added Playwright regression coverage for desktop overflow,
+  keyboard focus, mobile overflow, and single-card sizing.
+- Checked the rendered panel at 320, 390, 768, and 1440 pixels in Chromium.
+  Emulated touch at phone widths verified both horizontal card scrolling and
+  vertical dashboard scrolling from the card area.
+- Lint, RLS inventory, production build, and coverage passed on Node 24.22.3.
+  The unit/API suite passed 2,616 tests with 5 skips. The local Chromium suite
+  passed 175 tests with 4 skips, including the existing context preview and
+  multi-editor save checks.
 
 # 2026-12-05 - ND-936: skeleton loading
 
