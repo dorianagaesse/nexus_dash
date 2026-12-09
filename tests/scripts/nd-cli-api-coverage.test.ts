@@ -610,9 +610,12 @@ describe("nd CLI project API coverage", () => {
     expect(calls.find((call) => call.path === "/agent-attention/assignments")?.search).toContain(
       "state=active"
     );
-    // Multipart uploads leave the boundary to fetch.
+    // Multipart uploads include required kind="file" + file entry and leave boundary to fetch.
     const uploadCall = calls.find((call) => call.path === "/tasks/task-950/attachments");
     expect(uploadCall?.body).toBeInstanceOf(FormData);
+    const uploadForm = uploadCall?.body as FormData;
+    expect(uploadForm.get("kind")).toBe("file");
+    expect(uploadForm.get("file")).toBeInstanceOf(File);
     // Downloads never forward the project bearer to the signed URL.
     const downloadRequests = fetchMock.mock.calls.filter(
       ([input]) => new URL(String(input)).hostname === "files.example"

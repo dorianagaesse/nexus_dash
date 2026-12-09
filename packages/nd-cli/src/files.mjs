@@ -38,6 +38,7 @@ export async function buildAttachmentForm(filePath, options = {}) {
   const fileName = options.name?.trim() || basename(filePath);
   const mimeType = options.mimeType?.trim() || guessMimeType(fileName);
   const form = new FormData();
+  form.append("kind", "file");
   form.append("file", new Blob([bytes], { type: mimeType }), fileName);
   return { form, sizeBytes: bytes.length, fileName, mimeType };
 }
