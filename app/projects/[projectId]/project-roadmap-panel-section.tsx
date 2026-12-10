@@ -10,6 +10,7 @@ import {
   type ProjectRoadmapPanelPhase,
 } from "@/components/project-roadmap-panel";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { logServerError } from "@/lib/observability/logger";
 import { listProjectRoadmapPhases } from "@/lib/services/project-roadmap-service";
 
@@ -58,10 +59,10 @@ export function ProjectRoadmapPanelSkeleton() {
         </CardTitle>
       </CardHeader>
       <CardContent className={`space-y-4 ${PROJECT_SECTION_CONTENT_CLASS}`}>
-        <div className="hidden h-52 animate-pulse rounded-3xl bg-muted/70 lg:block" />
+        <Skeleton className="hidden h-52 rounded-3xl bg-muted/70 lg:block" />
         <div className="grid gap-3 lg:hidden">
-          <div className="h-32 animate-pulse rounded-2xl bg-muted/70" />
-          <div className="h-32 animate-pulse rounded-2xl bg-muted/70" />
+          <Skeleton className="h-32 rounded-2xl bg-muted/70" />
+          <Skeleton className="h-32 rounded-2xl bg-muted/70" />
         </div>
       </CardContent>
     </Card>

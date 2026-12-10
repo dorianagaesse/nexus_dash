@@ -270,6 +270,9 @@ test.describe("critical UI smoke flows", () => {
   });
 
   test("meeting notes preparation, output, and search flow", async ({ page }) => {
+    // Measure the editor and its zoom controls after opting out of dialog motion.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+
     const projectName = uniqueProjectName("smoke-meeting");
     const meetingTitle = uniqueProjectName("meeting-note");
     const overdueMeetingTitle = uniqueProjectName("overdue-meeting");
@@ -364,9 +367,10 @@ test.describe("critical UI smoke flows", () => {
       .filter({ hasText: "1 overdue todo" });
     await expect(overdueMeetingCard.getByText("1 overdue todo")).toBeVisible();
 
-    const meetingTodoTrigger = page.getByRole("button", {
-      name: "Todos, 1 open, 1 overdue",
-    });
+    // The trigger moves into the body portal when the meeting panel hydrates.
+    const meetingTodoTrigger = page
+      .getByRole("button", { name: "Todos, 1 open, 1 overdue" })
+      .and(page.locator("body > button"));
     await expect(meetingTodoTrigger).toBeVisible();
     await meetingTodoTrigger.click();
     const meetingTodoDialog = page.getByRole("dialog", {
@@ -547,13 +551,15 @@ test.describe("critical UI smoke flows", () => {
           expect(box!.x).toBeGreaterThanOrEqual(0);
           expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
         }
-        const viewportMetrics = await page.evaluate(() => ({
-          clientWidth: document.documentElement.clientWidth,
-          scrollWidth: document.documentElement.scrollWidth,
-        }));
-        expect(viewportMetrics.scrollWidth).toBeLessThanOrEqual(
-          viewportMetrics.clientWidth
-        );
+        await expect
+          .poll(() =>
+            page.evaluate(
+              () =>
+                document.documentElement.scrollWidth -
+                document.documentElement.clientWidth
+            )
+          )
+          .toBeLessThanOrEqual(0);
       }
     }
     await page.evaluate(() => document.documentElement.classList.remove("dark"));

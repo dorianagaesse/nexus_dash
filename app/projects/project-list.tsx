@@ -50,26 +50,3 @@ export async function ProjectList() {
     />
   );
 }
-
-export function ProjectListSkeleton() {
-  return (
-    <div role="status" className="space-y-3">
-      <span className="sr-only">Loading projects</span>
-      <div aria-hidden="true" className="space-y-3 motion-safe:animate-pulse">
-        <div className="h-11 max-w-sm rounded-md border border-input bg-muted/50" />
-        <div className="divide-y divide-border/60 rounded-lg border border-border/60 bg-card">
-          {Array.from({ length: 4 }, (_, index) => (
-            <div key={index} className="flex min-h-[4.75rem] items-center gap-4 px-3">
-              <div className="size-8 shrink-0 rounded-md bg-muted" />
-              <div className="flex-1 space-y-2">
-                <div className="h-4 w-2/5 rounded bg-muted" />
-                <div className="h-3 w-3/5 rounded bg-muted" />
-              </div>
-              <div className="hidden h-4 w-24 rounded bg-muted sm:block" />
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}

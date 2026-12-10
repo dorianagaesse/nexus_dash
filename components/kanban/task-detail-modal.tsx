@@ -73,6 +73,7 @@ import {
 } from "@/components/ui/mention-autocomplete";
 import type { MentionDisplayUser } from "@/components/ui/mention-hover-card";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { Skeleton, SkeletonStatus } from "@/components/ui/skeleton";
 import { getEpicColorFromName } from "@/lib/epic";
 import { cn } from "@/lib/utils";
 import { useDismissibleMenu } from "@/lib/hooks/use-dismissible-menu";
@@ -1807,7 +1808,26 @@ function TaskReadOnlyContent({
           </div>
 
           {isLoadingTaskComments && taskComments.length === 0 ? (
-            <p className="text-xs text-muted-foreground">Loading comments...</p>
+            <>
+              <div aria-hidden className="space-y-2.5">
+                {Array.from({ length: 2 }).map((_, index) => (
+                  <div
+                    key={index}
+                    className="rounded-xl border border-border/50 bg-background/80 px-3 py-2"
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <Skeleton className="mt-0.5 h-8 w-8 shrink-0 rounded-full" />
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <Skeleton className="h-3 w-32" />
+                        <Skeleton className="h-3 w-full" />
+                        <Skeleton className="h-3 w-2/3" />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <SkeletonStatus label="Loading comments..." />
+            </>
           ) : taskComments.length > 0 ? (
             <div className="space-y-2.5">
               {taskComments.map((comment) => (

@@ -4,7 +4,8 @@ import { AutoDismissingAlert } from "@/components/auto-dismissing-alert";
 import { CreateProjectDialog } from "@/components/create-project-dialog";
 
 import { createProjectAction } from "./actions";
-import { ProjectList, ProjectListSkeleton } from "./project-list";
+import { ProjectList } from "./project-list";
+import { ProjectListSkeleton } from "./project-list-skeleton";
 
 export const dynamic = "force-dynamic";
 

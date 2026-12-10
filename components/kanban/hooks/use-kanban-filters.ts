@@ -69,6 +69,7 @@ export function useKanbanFilters({
     normalizedQuery: normalizedTaskSearchQuery,
     searchTaskIds: effectiveSearchTaskIds,
     isLoading: isTaskSearchLoading,
+    isAwaitingResults: isTaskSearchAwaitingResults,
     error: taskSearchError,
     retry: retryTaskSearch,
   } = useKanbanTaskSearch({
@@ -170,6 +171,7 @@ export function useKanbanFilters({
     visibleArchivedDoneTasks,
     hasActiveFilters,
     isTaskSearchLoading,
+    isTaskSearchAwaitingResults,
     taskSearchError,
     retryTaskSearch,
     toggleLabelFilter,

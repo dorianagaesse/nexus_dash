@@ -1,5 +1,12 @@
 # Development Journal
 
+## 2026-12-10 - ND-1007: reconcile PR #721 with main
+
+- Merged main at `4aa8a88c` and preserved both journal histories.
+- Applied the shared loading skeletons from ND-936 to the compact project list.
+- The production build and 12 focused Chromium tests passed, including the
+  project list, context-card scrolling, and project smoke flows.
+
 ## 2026-12-09 - ND-1007: edit project icons directly
 
 - Made the project icon open the emoji picker for owners. The icon sits
@@ -26,6 +33,62 @@
   catalog through Emoji 17.0, with Noto Emoji providing the nine Emoji 18.0
   additions.
 
+## 2026-12-09 - ND-1008: reconcile PR #723 with main
+
+- Merged main at `0c519897` and preserved both histories in the journal.
+  Application files merged automatically.
+
+# 2026-12-09 - PR #720: stabilize meeting-note layout check
+
+- The Playwright smoke check sampled the editor and zoom controls separately
+  during dialog entry, so the two measurements could come from different frames.
+  The meeting-note test now requests reduced motion and retains its layout bounds.
+- The mobile check waits for responsive layout after resize and still requires
+  the document to fit the viewport.
+- The Todos trigger is clicked after it moves to the body portal during hydration.
+  The full meeting-note flow passed eight consecutive local Chromium runs.
+
+# 2026-12-08 - PR #720: reconcile skeleton loading with main
+
+- Merged main at `0c3419aa`; only `journal.md` conflicted, so both histories are
+  preserved. Application files merged automatically.
+
+## 2026-12-08 - ND-1008: bound the project context card list
+
+- Kept the wider-screen grid and capped its height so long lists scroll inside
+  the panel. Phones show a single swipeable row with a preview of the next
+  card. A single card fills the available width on phones.
+- Made card previews keyboard operable and restored focus to the title after
+  dismissal. Added Playwright regression coverage for desktop overflow,
+  keyboard focus, mobile overflow, and single-card sizing.
+- Checked the rendered panel at 320, 390, 768, and 1440 pixels in Chromium.
+  Emulated touch at phone widths verified both horizontal card scrolling and
+  vertical dashboard scrolling from the card area.
+- Lint, RLS inventory, production build, and coverage passed on Node 24.22.3.
+  The unit/API suite passed 2,616 tests with 5 skips. The local Chromium suite
+  passed 175 tests with 4 skips, including the existing context preview and
+  multi-editor save checks.
+
+# 2026-12-05 - ND-936: skeleton loading
+
+- Added `components/ui/skeleton.tsx` with a shared `Skeleton` primitive and a
+  screen-reader `SkeletonStatus` label, and moved every hand-rolled
+  `animate-pulse` placeholder onto it.
+- Route loading states now cover the home page, My work, project invitations,
+  password recovery, email verification, the agent API docs, and the privacy
+  page. The existing project, project dashboard, todos, and account skeletons
+  keep their shapes.
+- Content-loading surfaces show skeletons instead of a spinner or "Loading..."
+  text: calendar events, the calendar summary stat, task comments,
+  contributors, agent credentials, mention autocomplete, the emoji picker, and
+  Kanban task search. Action feedback (Saving, Uploading, Refreshing) is
+  unchanged.
+- Kanban task search now pulses the lane cards while the query resolves instead
+  of spinning inside the search input, and holds the archived Done group until
+  the matches arrive.
+- Lint, RLS inventory, 2,618 unit tests (4 skipped), coverage thresholds, and
+  the production build pass locally. Local Playwright could not run because the
+  Docker engine would not start on this machine; the full suite runs in CI.
 # 2026-11-29 - ND-963: batch task-comment reaction reads
 
 - Production `/projects/[id]` served Next.js's static 500 page during an agent
