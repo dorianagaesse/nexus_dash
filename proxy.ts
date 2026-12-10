@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ND_CLI_VERSION, ND_CLI_VERSION_HEADER } from "@/lib/cli/nd-cli-version";
 import { REQUEST_RETURN_TO_HEADER } from "@/lib/navigation/return-to";
 
 const REQUEST_ID_MAX_LENGTH = 128;
@@ -27,7 +28,10 @@ export function proxy(request: NextRequest): NextResponse {
   requestHeaders.set("x-request-id", requestId);
   // Derive this on the server; never trust a caller-supplied return destination.
   requestHeaders.delete(REQUEST_RETURN_TO_HEADER);
-  if (request.nextUrl.pathname.startsWith("/projects")) {
+  if (
+    request.nextUrl.pathname.startsWith("/projects") ||
+    request.nextUrl.pathname.startsWith("/cli/authorize")
+  ) {
     requestHeaders.set(
       REQUEST_RETURN_TO_HEADER,
       `${request.nextUrl.pathname}${request.nextUrl.search}`
@@ -41,9 +45,12 @@ export function proxy(request: NextRequest): NextResponse {
   });
 
   response.headers.set("x-request-id", requestId);
+  if (request.nextUrl.pathname.startsWith("/api/")) {
+    response.headers.set(ND_CLI_VERSION_HEADER, ND_CLI_VERSION);
+  }
   return response;
 }
 
 export const config = {
-  matcher: ["/api/:path*", "/projects/:path*"],
+  matcher: ["/api/:path*", "/projects/:path*", "/cli/authorize", "/cli/authorize/:path*"],
 };
