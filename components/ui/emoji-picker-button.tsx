@@ -14,7 +14,7 @@ import {
   Trophy,
   Plane,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,10 @@ import { cn } from "@/lib/utils";
 
 interface EmojiPickerButtonProps {
   onSelectEmoji: (emoji: string) => void;
+  label?: string;
+  trigger?: ReactNode;
+  defaultOption?: { label: string; onSelect: () => void };
+  inline?: boolean;
   disabled?: boolean;
   className?: string;
   presentation?: "default" | "field";
@@ -67,6 +71,10 @@ const CATEGORY_ICONS = {
 
 export function EmojiPickerButton({
   onSelectEmoji,
+  label,
+  trigger,
+  defaultOption,
+  inline = false,
   disabled = false,
   className,
   presentation = "default",
@@ -83,9 +91,11 @@ export function EmojiPickerButton({
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const hasCustomTrigger = trigger !== undefined;
+  const isPanelVisible = isOpen && (inline || panelLayout !== null);
 
   useEffect(() => {
-    if (typeof window === "undefined") {
+    if (!isOpen) {
       return;
     }
 
@@ -100,7 +110,7 @@ export function EmojiPickerButton({
     } catch (error) {
       console.error("[EmojiPickerButton.loadRecents]", error);
     }
-  }, []);
+  }, [isOpen]);
 
   useEffect(() => {
     onOpenChange?.(isOpen);
@@ -132,18 +142,15 @@ export function EmojiPickerButton({
     if (!isOpen) {
       setSearchQuery("");
       setPanelLayout(null);
-      return;
     }
-
-    const nextFrame = window.requestAnimationFrame(() => {
-      searchInputRef.current?.focus();
-    });
-
-    return () => window.cancelAnimationFrame(nextFrame);
   }, [isOpen]);
 
   useEffect(() => {
-    if (!isOpen) {
+    if (isPanelVisible) searchInputRef.current?.focus();
+  }, [isPanelVisible]);
+
+  useEffect(() => {
+    if (!isOpen || inline) {
       return;
     }
 
@@ -159,7 +166,7 @@ export function EmojiPickerButton({
         viewportWidth < 640 ? MOBILE_PANEL_WIDTH : DESKTOP_PANEL_WIDTH;
       const width = Math.min(preferredWidth, viewportWidth - VIEWPORT_MARGIN * 2);
       const left = Math.min(
-        Math.max(triggerRect.right - width, VIEWPORT_MARGIN),
+        Math.max(hasCustomTrigger ? triggerRect.left : triggerRect.right - width, VIEWPORT_MARGIN),
         viewportWidth - width - VIEWPORT_MARGIN
       );
 
@@ -198,7 +205,7 @@ export function EmojiPickerButton({
       window.removeEventListener("resize", updatePanelLayout);
       window.removeEventListener("scroll", updatePanelLayout, true);
     };
-  }, [isOpen]);
+  }, [hasCustomTrigger, inline, isOpen]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -220,6 +227,9 @@ export function EmojiPickerButton({
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setIsOpen(false);
+        if (hasCustomTrigger && panelRef.current?.contains(document.activeElement)) {
+          buttonRef.current?.focus();
+        }
       }
     };
 
@@ -230,7 +240,7 @@ export function EmojiPickerButton({
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleEscape);
     };
-  }, [isOpen]);
+  }, [hasCustomTrigger, isOpen]);
 
   useEffect(() => {
     if (catalog && !catalog.groups.some((group) => group.id === activeGroupId)) {
@@ -255,9 +265,14 @@ export function EmojiPickerButton({
     [catalog, searchQuery]
   );
 
+  const closeAfterSelection = () => {
+    setIsOpen(false);
+    if (inline || hasCustomTrigger) buttonRef.current?.focus();
+  };
+
   const handleSelectEmoji = (emoji: string) => {
     onSelectEmoji(emoji);
-    setIsOpen(false);
+    closeAfterSelection();
     setRecentEmojis((previous) => {
       const nextRecents = buildNextRecentEmojis(previous, emoji);
 
@@ -275,6 +290,7 @@ export function EmojiPickerButton({
 
   const isFieldPresentation = presentation === "field";
   const hasSearchQuery = searchQuery.trim().length > 0;
+  const renderPanel = (panel: ReactNode) => inline ? panel : createPortal(panel, document.body);
 
   return (
     <>
@@ -286,27 +302,38 @@ export function EmojiPickerButton({
           variant={isOpen ? "secondary" : "outline"}
           className={cn(
             "text-muted-foreground",
-            isFieldPresentation
+            hasCustomTrigger
+              ? "size-11 p-0"
+              : isFieldPresentation
               ? "h-7 w-7 rounded-full border-border/70 bg-background/90 shadow-sm backdrop-blur"
               : "h-8 px-2.5 text-xs"
           )}
           onClick={() => setIsOpen((previous) => !previous)}
-          aria-label="Insert emoji"
+          aria-label={label ?? "Insert emoji"}
           aria-expanded={isOpen}
           disabled={disabled}
         >
-          <SmilePlus className="h-3.5 w-3.5" />
-          {isFieldPresentation ? <span className="sr-only">Emoji</span> : "Emoji"}
+          {trigger ?? (
+            <>
+              <SmilePlus className="h-3.5 w-3.5" />
+              {isFieldPresentation ? <span className="sr-only">Emoji</span> : label ?? "Emoji"}
+            </>
+          )}
         </Button>
       </div>
 
-      {isOpen && panelLayout && typeof document !== "undefined"
-        ? createPortal(
+      {isPanelVisible && typeof document !== "undefined"
+        ? renderPanel(
             <div
               ref={panelRef}
               data-overlay-popover="true"
-              className="pointer-events-auto fixed z-[120] overflow-hidden rounded-2xl border border-border/70 bg-background/96 shadow-2xl backdrop-blur"
-              style={{
+              className={cn(
+                "overflow-hidden rounded-2xl border border-border/70 bg-background",
+                inline
+                  ? "order-last max-h-72 basis-full"
+                  : "pointer-events-auto fixed z-[120] bg-background/96 shadow-2xl backdrop-blur"
+              )}
+              style={inline || !panelLayout ? undefined : {
                 left: panelLayout.left,
                 top: panelLayout.top,
                 width: panelLayout.width,
@@ -321,10 +348,26 @@ export function EmojiPickerButton({
                     type="search"
                     value={searchQuery}
                     onChange={(event) => setSearchQuery(event.target.value)}
+                    aria-label="Search emoji"
                     placeholder="Search emoji or :shortcode:"
                     className="h-10 w-full rounded-full border border-border/70 bg-muted/30 pl-9 pr-3 text-sm outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/40"
                   />
                 </div>
+
+                {defaultOption ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="shrink-0 self-start"
+                    onClick={() => {
+                      defaultOption.onSelect();
+                      closeAfterSelection();
+                    }}
+                  >
+                    {defaultOption.label}
+                  </Button>
+                ) : null}
 
                 {isLoadingCatalog ? (
                   <>
@@ -354,7 +397,8 @@ export function EmojiPickerButton({
                             key={group.id}
                             type="button"
                             className={cn(
-                              "flex h-8 w-8 items-center justify-center rounded-full border transition",
+                              "flex h-8 items-center justify-center rounded-full border transition",
+                              inline ? "w-full" : "w-8",
                               activeGroup?.id === group.id
                                 ? "border-primary/40 bg-primary/12"
                                 : "border-transparent bg-transparent hover:border-border/70 hover:bg-accent"
@@ -419,8 +463,7 @@ export function EmojiPickerButton({
                   </>
                 ) : null}
               </div>
-            </div>,
-            document.body
+            </div>
           )
         : null}
     </>
@@ -444,10 +487,10 @@ function EmojiGrid({ entries, onSelectEmoji }: EmojiGridProps) {
           aria-label={`Insert ${entry.hoverLabel} (${entry.name})`}
           title={entry.hoverLabel}
         >
-          {/* External twemoji assets keep the picker consistent across OS emoji fonts. */}
+          {/* External artwork keeps the picker consistent across OS emoji fonts. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={getEmojiAssetUrl(entry)}
+            src={getEmojiAssetUrl(entry.emoji)}
             alt=""
             aria-hidden="true"
             className="h-6 w-6"

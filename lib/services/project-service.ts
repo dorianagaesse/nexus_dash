@@ -6,6 +6,7 @@ export { listProjectKanbanTasks, getProjectKanbanTaskById, type TaskListAssignee
 import { Prisma, ProjectMembershipRole } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
+import { loadEmojiCatalog } from "@/lib/emoji";
 import { RESOURCE_TYPE_CONTEXT_CARD } from "@/lib/resource-type";
 import {
   buildProjectPrincipalWhere,
@@ -100,6 +101,7 @@ type ProjectSummaryRecord = Prisma.ProjectGetPayload<{
     id: true;
     name: true;
     description: true;
+    icon: true;
     ownerId: true;
     updatedAt: true;
     memberships: {
@@ -129,6 +131,7 @@ interface ProjectWithCountsRecord {
   id: string;
   name: string;
   description: string | null;
+  icon: string | null;
   ownerId: string;
   updatedAt: Date;
   memberships: Array<{
@@ -138,6 +141,7 @@ interface ProjectWithCountsRecord {
     tasks: number;
     resources: number;
   };
+  taskCompletion?: { total: number; completed: number };
 }
 
 export interface ProjectCollaboratorIdentitySummary extends TaskPersonSummary {
@@ -148,6 +152,7 @@ interface ProjectUpsertInput {
   actorUserId: string;
   name: string;
   description: string | null;
+  icon?: unknown;
 }
 
 interface ProjectUpdateInput extends ProjectUpsertInput {
@@ -181,6 +186,18 @@ function normalizeProjectDescription(
   return normalizedDescription.length > 0 ? normalizedDescription : null;
 }
 
+async function normalizeProjectIcon(value: unknown): Promise<string | null | undefined> {
+  if (value === undefined || value === null) return value;
+  if (typeof value !== "string") throw new Error("invalid-project-icon");
+
+  const icon = value.trim();
+  if (!icon) return null;
+  if (!(await loadEmojiCatalog()).entryByEmoji.has(icon)) {
+    throw new Error("invalid-project-icon");
+  }
+  return icon;
+}
+
 function buildProjectCollaboratorIdentitySummary(input: {
   id: string;
   name: string | null;
@@ -211,7 +228,8 @@ async function ensureSyntheticTestUserExists(actorUserId: string, db: DbClient =
 }
 
 export async function listProjectsWithCounts(
-  actorUserId: string
+  actorUserId: string,
+  { includeTaskCompletion = false } = {}
 ): Promise<ProjectWithCountsRecord[]> {
   const normalizedActorUserId = normalizeActorUserId(actorUserId);
   if (!normalizedActorUserId) {
@@ -226,11 +244,12 @@ export async function listProjectsWithCounts(
         id: true,
         name: true,
         description: true,
+        icon: true,
         ownerId: true,
         updatedAt: true,
         _count: {
           select: {
-            tasks: true,
+            tasks: !includeTaskCompletion,
             resources: true,
           },
         },
@@ -258,28 +277,48 @@ export async function listProjectsWithCounts(
           })
         : [];
 
-    const roleByProjectId = new Map(
-      memberships.map((membership) => [membership.projectId, membership.role])
+    const membershipByProjectId = new Map(
+      memberships.map((membership) => [membership.projectId, membership])
+    );
+    const projectsWithAccess = projects.map((project) => {
+      const membership = membershipByProjectId.get(project.id);
+      const role = project.ownerId === normalizedActorUserId ? "owner" : membership?.role;
+      const grants = role ? effectiveProjectCapabilities(role, membership?.capabilities) : [];
+      return { project, membership, grants };
+    });
+    const readableProjectIds = projectsWithAccess
+      .filter(({ grants }) => grants.includes("task:read"))
+      .map(({ project }) => project.id);
+    const taskCounts = includeTaskCompletion && readableProjectIds.length > 0
+      ? await db.$queryRaw<Array<{ projectId: string; total: number; completed: number }>>`
+          SELECT "projectId", COUNT(*)::int AS total,
+            COUNT(*) FILTER (WHERE status = 'Done' OR "archivedAt" IS NOT NULL)::int AS completed
+          FROM "Task"
+          WHERE "projectId" IN (${Prisma.join(readableProjectIds)})
+          GROUP BY "projectId"
+        `
+      : [];
+    const taskCountsByProjectId = new Map(
+      taskCounts.map(({ projectId, total, completed }) => [projectId, { total, completed }])
     );
 
-    return projects.map((project) => {
-      if (project.ownerId === normalizedActorUserId) {
-        return {
-          ...project,
-          memberships: [],
-        };
-      }
+    return projectsWithAccess.map(({ project, membership, grants }) => {
+      const canReadTasks = grants.includes("task:read");
+      const taskCompletion = includeTaskCompletion && canReadTasks
+        ? taskCountsByProjectId.get(project.id) ?? { total: 0, completed: 0 }
+        : undefined;
 
-      const collaboratorRole = roleByProjectId.get(project.id);
-      const membership = memberships.find((entry) => entry.projectId === project.id);
-      const grants = effectiveProjectCapabilities(collaboratorRole ?? "viewer", membership?.capabilities);
       return {
         ...project,
-        memberships: collaboratorRole ? [{ role: collaboratorRole }] : [],
-        _count: { tasks: grants.includes("task:read") ? project._count.tasks : 0, resources: grants.includes("context:read") ? project._count.resources : 0 },
+        memberships: membership ? [{ role: membership.role }] : [],
+        _count: {
+          tasks: taskCompletion?.total ?? (canReadTasks ? project._count.tasks : 0),
+          resources: grants.includes("context:read") ? project._count.resources : 0,
+        },
+        ...(taskCompletion ? { taskCompletion } : {}),
       };
     });
-  }) as Promise<ProjectWithCountsRecord[]>;
+  });
 }
 
 export type ProjectWithCounts = Awaited<
@@ -296,6 +335,7 @@ export async function createProject(input: ProjectUpsertInput) {
   if (!name) {
     throw new Error("project-name-required");
   }
+  const icon = await normalizeProjectIcon(input.icon);
 
   return withActorRlsContext(actorUserId, async (db) => {
     await ensureSyntheticTestUserExists(actorUserId, db);
@@ -305,6 +345,7 @@ export async function createProject(input: ProjectUpsertInput) {
         ownerId: actorUserId,
         name,
         description,
+        ...(icon === undefined ? {} : { icon }),
         memberships: {
           create: {
             userId: actorUserId,
@@ -326,11 +367,34 @@ export async function updateProject(input: ProjectUpdateInput) {
   if (!name) {
     throw new Error("project-name-required");
   }
+  const icon = await normalizeProjectIcon(input.icon);
 
+  return writeProjectUpdate(actorUserId, input.projectId, {
+    name,
+    description,
+    ...(icon === undefined ? {} : { icon }),
+  });
+}
+
+export async function updateProjectIcon(actorUserId: string, projectId: string, value: unknown) {
+  const normalizedActorUserId = normalizeActorUserId(actorUserId);
+  if (!normalizedActorUserId) throw new Error("unauthorized");
+
+  const icon = await normalizeProjectIcon(value);
+  if (icon === undefined) throw new Error("invalid-project-icon");
+
+  return writeProjectUpdate(normalizedActorUserId, projectId, { icon });
+}
+
+async function writeProjectUpdate(
+  actorUserId: string,
+  projectId: string,
+  data: Pick<Prisma.ProjectUpdateInput, "name" | "description" | "icon">
+) {
   return withActorRlsContext(actorUserId, async (db) => {
     const access = await requireProjectRole({
       actorUserId,
-      projectId: input.projectId,
+      projectId,
       minimumRole: "owner",
       db,
     });
@@ -339,11 +403,8 @@ export async function updateProject(input: ProjectUpdateInput) {
     }
 
     return db.project.update({
-      where: { id: input.projectId },
-      data: {
-        name,
-        description,
-      },
+      where: { id: projectId },
+      data,
     });
   });
 }
@@ -419,6 +480,7 @@ export async function getProjectSummaryById(
           id: true,
           name: true,
           description: true,
+          icon: true,
           ownerId: true,
           updatedAt: true,
           memberships: {

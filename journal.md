@@ -1,5 +1,38 @@
 # Development Journal
 
+## 2026-12-10 - ND-1007: reconcile PR #721 with main
+
+- Merged main at `4aa8a88c` and preserved both journal histories.
+- Applied the shared loading skeletons from ND-936 to the compact project list.
+- The production build and 12 focused Chromium tests passed, including the
+  project list, context-card scrolling, and project smoke flows.
+
+## 2026-12-09 - ND-1007: edit project icons directly
+
+- Made the project icon open the emoji picker for owners. The icon sits
+  beside the project name in the list and above the name field in the create
+  and edit forms and Project settings.
+- The list saves icon changes independently of other project settings.
+- Verified keyboard selection, the folder reset, and project metadata
+  preservation in Chromium against the restricted database role.
+
+## 2026-12-08 - ND-1007: compact project list
+
+- Replaced the Projects card grid with searchable rows based on the epic
+  list. Rows show completion and project metadata, link to the dashboard,
+  and provide owners with edit and delete actions.
+- Counted Done and archived tasks in one grouped read for projects with
+  task read access. Verified completion, search, mobile layout, and project
+  management in Chromium with both the local and restricted database roles.
+- Passed the PostgreSQL tenant-isolation matrix.
+- Added optional project emoji icons to creation, list editing, and Project
+  settings. Existing projects use the folder icon until an owner chooses an
+  emoji. Verified the nullable migration, tenant-isolation matrix, and
+  Chromium create, replace, clear, and reload flows on desktop and mobile.
+- Switched project icons to the picker's artwork. Twemoji covers the existing
+  catalog through Emoji 17.0, with Noto Emoji providing the nine Emoji 18.0
+  additions.
+
 ## 2026-12-09 - ND-1008: reconcile PR #723 with main
 
 - Merged main at `0c519897` and preserved both histories in the journal.

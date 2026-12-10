@@ -58,6 +58,7 @@ interface ProjectDashboardOwnerActionsProps {
   projectId: string;
   projectName: string;
   projectDescription: string | null;
+  projectIcon: string | null;
 }
 
 interface LatestAgentCredentialSecret extends ProjectAgentCredentialIssuedSecret {
@@ -91,6 +92,7 @@ export function ProjectDashboardOwnerActions({
   projectId,
   projectName,
   projectDescription,
+  projectIcon,
 }: ProjectDashboardOwnerActionsProps) {
   const router = useRouter();
   const { pushToast } = useToast();
@@ -102,6 +104,7 @@ export function ProjectDashboardOwnerActions({
   const [legacyCredentialsOpen, setLegacyCredentialsOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState(projectName);
   const [descriptionDraft, setDescriptionDraft] = useState(projectDescription ?? "");
+  const [iconDraft, setIconDraft] = useState(projectIcon);
   const [isSavingProject, setIsSavingProject] = useState(false);
   const [projectError, setProjectError] = useState<string | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -157,14 +160,19 @@ export function ProjectDashboardOwnerActions({
   }, [projectDescription]);
 
   useEffect(() => {
+    setIconDraft(projectIcon);
+  }, [projectIcon]);
+
+  useEffect(() => {
     setSidebarActionsTarget(document.getElementById("project-sidebar-actions"));
   }, []);
 
   const hasProjectChanges = useMemo(
     () =>
       nameDraft.trim() !== projectName.trim() ||
-      descriptionDraft.trim() !== (projectDescription ?? "").trim(),
-    [descriptionDraft, nameDraft, projectDescription, projectName]
+      descriptionDraft.trim() !== (projectDescription ?? "").trim() ||
+      iconDraft !== projectIcon,
+    [descriptionDraft, iconDraft, nameDraft, projectDescription, projectIcon, projectName]
   );
 
   const closeModal = () => {
@@ -401,6 +409,7 @@ export function ProjectDashboardOwnerActions({
         body: JSON.stringify({
           name: nameDraft.trim(),
           description: descriptionDraft.trim(),
+          ...(iconDraft === projectIcon ? {} : { icon: iconDraft }),
         }),
       });
       const payload = (await response.json().catch(() => null)) as
@@ -465,6 +474,7 @@ export function ProjectDashboardOwnerActions({
   const handleResetProject = () => {
     setNameDraft(projectName);
     setDescriptionDraft(projectDescription ?? "");
+    setIconDraft(projectIcon);
     setProjectError(null);
   };
 
@@ -1302,11 +1312,13 @@ export function ProjectDashboardOwnerActions({
                     <ProjectDashboardOwnerGeneralPanel
                       nameDraft={nameDraft}
                       descriptionDraft={descriptionDraft}
+                      iconDraft={iconDraft}
                       hasProjectChanges={hasProjectChanges}
                       isSavingProject={isSavingProject}
                       projectError={projectError}
                       onNameDraftChange={setNameDraft}
                       onDescriptionDraftChange={setDescriptionDraft}
+                      onIconDraftChange={setIconDraft}
                       onSaveProject={() => void handleSaveProject()}
                       onResetProject={handleResetProject}
                       onOpenDeleteDialog={() => setIsDeleteDialogOpen(true)}

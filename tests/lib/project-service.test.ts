@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Prisma } from "@prisma/client";
 
 const prismaMock = vi.hoisted(() => ({
+  $queryRaw: vi.fn(),
   task: {
     findFirst: vi.fn(),
     updateMany: vi.fn(),
@@ -150,6 +151,7 @@ describe("project-service", () => {
         id: true,
         name: true,
         description: true,
+        icon: true,
         ownerId: true,
         updatedAt: true,
         memberships: {
@@ -724,6 +726,37 @@ describe("project-service", () => {
     });
   });
 
+  test("batches completion counts only for projects with task read access", async () => {
+    const base = {
+      name: "Project",
+      description: null,
+      updatedAt: new Date(),
+      _count: { resources: 1 },
+    };
+    prismaMock.project.findMany.mockResolvedValueOnce([
+      { ...base, id: "owned", ownerId: actorUserId },
+      { ...base, id: "readable", ownerId: "user-2" },
+      { ...base, id: "restricted", ownerId: "user-2" },
+    ]);
+    prismaMock.projectMembership.findMany.mockResolvedValueOnce([
+      { projectId: "readable", role: "viewer", capabilities: ["task:read"] },
+      { projectId: "restricted", role: "editor", capabilities: ["context:read"] },
+    ]);
+    prismaMock.$queryRaw.mockResolvedValueOnce([
+      { projectId: "owned", total: 3, completed: 2 },
+    ]);
+
+    const projects = await listProjectsWithCounts(actorUserId, { includeTaskCompletion: true });
+
+    expect(prismaMock.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(prismaMock.$queryRaw.mock.calls[0][1].values).toEqual(["owned", "readable"]);
+    expect(projects.map(({ taskCompletion, _count }) => [taskCompletion, _count.tasks])).toEqual([
+      [{ total: 3, completed: 2 }, 3],
+      [{ total: 0, completed: 0 }, 0],
+      [undefined, 0],
+    ]);
+  });
+
   test("lists projects with owner and collaborator roles without nested membership reads", async () => {
     prismaMock.project.findMany.mockResolvedValueOnce([
       {
@@ -799,6 +832,7 @@ describe("project-service", () => {
         id: true,
         name: true,
         description: true,
+        icon: true,
         ownerId: true,
         updatedAt: true,
         _count: {
