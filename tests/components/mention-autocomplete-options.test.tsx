@@ -298,4 +298,316 @@ describe("MentionAutocomplete actor options", () => {
       id: "credential-1",
     });
   });
+
+  test("autocompletes the first mention in the list with Tab and prevents default focus movement", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: vi.fn().mockResolvedValue({
+          actors: [
+            {
+              kind: "human",
+              id: "user-1",
+              displayName: "Alice",
+              usernameTag: "alice#1234",
+              avatarSeed: "alice-seed",
+              projectRole: "editor",
+              isOwner: false,
+            },
+            {
+              kind: "human",
+              id: "user-2",
+              displayName: "Bob",
+              usernameTag: "bob#5678",
+              avatarSeed: "bob-seed",
+              projectRole: "editor",
+              isOwner: false,
+            },
+          ],
+        }),
+      })
+    );
+    const onSelect = vi.fn();
+
+    act(() => {
+      root.render(
+        <MentionAutocomplete
+          projectId="project-1"
+          query="a"
+          position={{ top: 20, left: 20 }}
+          onSelect={onSelect}
+          onClose={vi.fn()}
+        />
+      );
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(160);
+    });
+
+    const tabEvent = new KeyboardEvent("keydown", {
+      key: "Tab",
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      window.dispatchEvent(tabEvent);
+    });
+
+    expect(tabEvent.defaultPrevented).toBe(true);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onSelect.mock.calls[0][0]).toMatchObject({
+      kind: "human",
+      id: "user-1",
+      usernameTag: "alice#1234",
+    });
+  });
+
+  test("autocompletes the highlighted mention after ArrowDown + Tab", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: vi.fn().mockResolvedValue({
+          actors: [
+            {
+              kind: "human",
+              id: "user-1",
+              displayName: "Alice",
+              usernameTag: "alice#1234",
+              avatarSeed: "alice-seed",
+              projectRole: "editor",
+              isOwner: false,
+            },
+            {
+              kind: "agent",
+              id: "credential-1",
+              displayName: "Release bot",
+              usernameTag: null,
+              avatarSeed: null,
+              projectRole: null,
+              isOwner: false,
+            },
+          ],
+        }),
+      })
+    );
+    const onSelect = vi.fn();
+
+    act(() => {
+      root.render(
+        <MentionAutocomplete
+          projectId="project-1"
+          query=""
+          position={{ top: 20, left: 20 }}
+          onSelect={onSelect}
+          onClose={vi.fn()}
+          agentMentionsEnabled
+        />
+      );
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(160);
+    });
+
+    act(() => {
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "ArrowDown",
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+    });
+
+    const tabEvent = new KeyboardEvent("keydown", {
+      key: "Tab",
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      window.dispatchEvent(tabEvent);
+    });
+
+    expect(tabEvent.defaultPrevented).toBe(true);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onSelect.mock.calls[0][0]).toMatchObject({
+      kind: "agent",
+      id: "credential-1",
+      displayName: "Release bot",
+    });
+  });
+
+  test("defaults active selection to the first selectable mention when earlier rows are inert", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: vi.fn().mockResolvedValue({
+          actors: [
+            {
+              kind: "human",
+              id: "user-inert",
+              displayName: "NoTag",
+              usernameTag: null,
+              avatarSeed: null,
+              projectRole: "viewer",
+              isOwner: false,
+            },
+            {
+              kind: "human",
+              id: "user-1",
+              displayName: "Alice",
+              usernameTag: "alice#1234",
+              avatarSeed: "alice-seed",
+              projectRole: "editor",
+              isOwner: false,
+            },
+          ],
+        }),
+      })
+    );
+    const onSelect = vi.fn();
+
+    act(() => {
+      root.render(
+        <MentionAutocomplete
+          projectId="project-1"
+          query=""
+          position={{ top: 20, left: 20 }}
+          onSelect={onSelect}
+          onClose={vi.fn()}
+        />
+      );
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(160);
+    });
+
+    const tabEvent = new KeyboardEvent("keydown", {
+      key: "Tab",
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      window.dispatchEvent(tabEvent);
+    });
+
+    expect(tabEvent.defaultPrevented).toBe(true);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onSelect.mock.calls[0][0]).toMatchObject({
+      kind: "human",
+      id: "user-1",
+      usernameTag: "alice#1234",
+    });
+  });
+
+  test("ignores Shift+Tab and does not trap Tab when no selectable mention is loaded", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: vi.fn().mockResolvedValue({
+          actors: [
+            {
+              kind: "human",
+              id: "user-1",
+              displayName: "Alice",
+              usernameTag: "alice#1234",
+              avatarSeed: "alice-seed",
+              projectRole: "editor",
+              isOwner: false,
+            },
+          ],
+        }),
+      })
+    );
+    const onSelect = vi.fn();
+
+    act(() => {
+      root.render(
+        <MentionAutocomplete
+          projectId="project-1"
+          query=""
+          position={{ top: 20, left: 20 }}
+          onSelect={onSelect}
+          onClose={vi.fn()}
+        />
+      );
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(160);
+    });
+
+    const shiftTabEvent = new KeyboardEvent("keydown", {
+      key: "Tab",
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      window.dispatchEvent(shiftTabEvent);
+    });
+
+    expect(shiftTabEvent.defaultPrevented).toBe(false);
+    expect(onSelect).not.toHaveBeenCalled();
+
+    // Update query to trigger debounce before results for the new query arrive.
+    act(() => {
+      root.render(
+        <MentionAutocomplete
+          projectId="project-1"
+          query="bob"
+          position={{ top: 20, left: 20 }}
+          onSelect={onSelect}
+          onClose={vi.fn()}
+        />
+      );
+    });
+
+    const staleTabEvent = new KeyboardEvent("keydown", {
+      key: "Tab",
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      window.dispatchEvent(staleTabEvent);
+    });
+
+    expect(staleTabEvent.defaultPrevented).toBe(false);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  test("does not trap Tab when all results are inert", async () => {
+    stubActorSearch("Release {bot}");
+    const onSelect = vi.fn();
+
+    act(() => {
+      root.render(
+        <MentionAutocomplete
+          projectId="project-1"
+          query="rel"
+          position={{ top: 20, left: 20 }}
+          onSelect={onSelect}
+          onClose={vi.fn()}
+          agentMentionsEnabled
+        />
+      );
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(160);
+    });
+
+    const tabEvent = new KeyboardEvent("keydown", {
+      key: "Tab",
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      window.dispatchEvent(tabEvent);
+    });
+
+    expect(tabEvent.defaultPrevented).toBe(false);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
 });
