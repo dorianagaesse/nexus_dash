@@ -633,7 +633,7 @@ export function TaskDetailModal({
               </nav>
             ) : null}
             {!isEditing ? (
-              <div className="flex min-h-0 flex-1 flex-col overflow-hidden sm:block sm:overflow-y-auto [scrollbar-color:rgba(148,163,184,0.52)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[rgba(148,163,184,0.52)]">
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
                 <TaskReadOnlyContent
                   canEdit={canEdit}
                   selectedTask={selectedTask}
@@ -1876,7 +1876,10 @@ function TaskReadOnlyContent({
 
   return (
     <>
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden px-4 py-4 sm:overflow-visible sm:px-6 sm:pb-0 sm:pt-5">
+      <div
+        data-testid="task-modal-scroll-body"
+        className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden px-4 py-4 sm:px-6 sm:pb-5 sm:pt-5 [scrollbar-color:rgba(148,163,184,0.52)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[rgba(148,163,184,0.52)]"
+      >
         <div
           ref={detailsTopRef}
           data-testid="task-details-panel"
@@ -2228,7 +2231,7 @@ function TaskReadOnlyContent({
       {canEdit ? (
         <div
           data-testid="task-comment-composer-dock"
-          className="shrink-0 space-y-2 border-t border-border/60 bg-card/95 px-4 py-2.5 backdrop-blur supports-[backdrop-filter]:bg-card/90 sm:mt-3 sm:border-t-0 sm:bg-transparent sm:px-6 sm:pb-6 sm:pt-0 sm:backdrop-blur-none"
+          className="shrink-0 space-y-2 border-t border-border/60 bg-card/95 px-4 py-2.5 backdrop-blur supports-[backdrop-filter]:bg-card/90 sm:px-6 sm:py-3"
         >
             <label htmlFor="task-comment-input" className="sr-only">
               Task comment
@@ -2249,7 +2252,7 @@ function TaskReadOnlyContent({
                 agentMentionsEnabled
                 onMentionSelect={handleCommentMentionSelect}
                 className="space-y-0"
-                editorClassName="min-h-11 max-h-28 overflow-y-auto border-0 focus-visible:border-transparent sm:max-h-none"
+                editorClassName="min-h-11 max-h-28 overflow-y-auto border-0 focus-visible:border-transparent sm:max-h-36"
                 onPasteFiles={onAddCommentAttachments}
                 editorCornerActions={
                   <>

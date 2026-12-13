@@ -141,4 +141,79 @@ test.describe("ND-1038 mobile task modal, comments, and board UX", () => {
       await prisma.user.delete({ where: { id: ownerId } });
     }
   });
+
+  test("keeps the comment composer and Add comment button always visible on desktop while scrolling long tasks", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const ownerId = await signInAsVerifiedUser(page);
+    const projectName = uniqueProjectName("nd1038-desktop-dock");
+
+    const project = await prisma.project.create({
+      data: {
+        name: projectName,
+        description: "Desktop docked comment composer fixture.",
+        ownerId,
+        memberships: { create: { userId: ownerId, role: "owner" } },
+      },
+      select: { id: true },
+    });
+
+    try {
+      const longDescription = Array.from(
+        { length: 16 },
+        (_, i) =>
+          `<p>Long desktop task specification paragraph ${i + 1} to ensure the modal body overflows vertically on a 900px screen.</p>`
+      ).join("");
+
+      const task = await prisma.task.create({
+        data: {
+          title: "Desktop always-visible comment composer",
+          description: longDescription,
+          status: "Backlog",
+          position: 0,
+          projectId: project.id,
+          createdByUserId: ownerId,
+          updatedByUserId: ownerId,
+        },
+        select: { id: true, title: true },
+      });
+
+      await prisma.taskComment.createMany({
+        data: Array.from({ length: 8 }, (_, index) => ({
+          taskId: task.id,
+          authorUserId: ownerId,
+          content: `<p>Desktop thread comment #${index + 1} adding more scrollable height.</p>`,
+        })),
+      });
+
+      await page.goto(`/projects/${project.id}?taskId=${task.id}`);
+      await expect(page.getByRole("dialog", { name: task.title })).toBeVisible();
+
+      const scrollBody = page.getByTestId("task-modal-scroll-body");
+      const commentInput = page.locator("#task-comment-input");
+      const addCommentButton = page.getByRole("button", { name: "Add comment" });
+
+      // Confirm the task details + comments overflow the scrollable area,
+      // while the docked comment composer and Add comment button stay inside the viewport.
+      const overflowMetrics = await scrollBody.evaluate((el) => ({
+        scrollHeight: el.scrollHeight,
+        clientHeight: el.clientHeight,
+      }));
+      expect(overflowMetrics.scrollHeight).toBeGreaterThan(overflowMetrics.clientHeight);
+
+      await expect(commentInput).toBeVisible();
+      await expect(addCommentButton).toBeVisible();
+      const inputBox = await commentInput.boundingBox();
+      const buttonBox = await addCommentButton.boundingBox();
+      expect(inputBox).not.toBeNull();
+      expect(buttonBox).not.toBeNull();
+      expect(inputBox!.y).toBeGreaterThanOrEqual(0);
+      expect(buttonBox!.y + buttonBox!.height).toBeLessThanOrEqual(900);
+    } finally {
+      await prisma.project.delete({ where: { id: project.id } });
+      await prisma.user.delete({ where: { id: ownerId } });
+    }
+  });
 });

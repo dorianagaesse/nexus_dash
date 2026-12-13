@@ -5,13 +5,13 @@
 - Switched `RichTextEditor` and task modal/create/filter/related-task inputs
   to `text-base sm:text-sm` (`16px` on `< 640px` viewports) so focusing the
   comment composer or task fields no longer triggers iOS Safari auto-zoom.
-- Reworked `TaskDetailModal` on mobile (`< sm`) with a full-viewport sheet,
-  visual-viewport keyboard height tracking, a one-tap `Details` / `Comments (N)`
-  section jump bar (keeping both sections visible), a scrollable body, and a
-  bottom-docked comment composer with an always-visible `Add comment` button
-  (decoupled from activity metadata; the full-width `Close` footer stays
-  visible at rest and yields only while a mobile virtual keyboard shrinks the
-  viewport).
+- Reworked `TaskDetailModal` with a bottom-docked comment composer and
+  always-visible `Add comment` button on both mobile and desktop (keeping the
+  details + comments body independently scrollable above the dock), plus a
+  full-viewport mobile sheet, visual-viewport keyboard height tracking, and a
+  one-tap mobile `Details` / `Comments (N)` section jump bar (decoupled from
+  activity metadata; the full-width `Close` footer stays visible at rest and
+  yields only while a mobile virtual keyboard shrinks the viewport).
 - Converted `TaskOptionsMenu` submenus (`Move to`, `Epic`, `Assignee`) to
   inline accordions on mobile so they stay inside the viewport, and updated
   `MentionAutocomplete` to flip upward when space below the caret is tight.

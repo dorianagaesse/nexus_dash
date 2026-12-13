@@ -175,13 +175,7 @@ function expectSettledControl(locator: Locator) {
   });
 }
 
-// Idle and hover fills sit on the same side of the palette, so the luminance
-// poll above cannot tell them apart. Wait for the fill to leave its idle value
-// and then for the color transition to finish before sampling.
-async function hoverSettledStyles(locator: Locator, idleBackground: string) {
-  await expect
-    .poll(async () => (await readControlStyles(locator)).background)
-    .not.toBe(idleBackground);
+async function settledControlStyles(locator: Locator) {
   await expect
     .poll(async () => {
       const first = (await readControlStyles(locator)).background;
@@ -191,6 +185,16 @@ async function hoverSettledStyles(locator: Locator, idleBackground: string) {
     })
     .toBe(true);
   return readControlStyles(locator);
+}
+
+// Idle and hover fills sit on the same side of the palette, so the luminance
+// poll above cannot tell them apart. Wait for the fill to leave its idle value
+// and then for the color transition to finish before sampling.
+async function hoverSettledStyles(locator: Locator, idleBackground: string) {
+  await expect
+    .poll(async () => (await readControlStyles(locator)).background)
+    .not.toBe(idleBackground);
+  return settledControlStyles(locator);
 }
 
 async function readBox(locator: Locator) {
@@ -371,9 +375,10 @@ test.describe("ND-484 task modal footer actions", () => {
       // View flow: hovering Close only shifts the fill (primary at 90%); the
       // inverted stance, label, and rounded corners stay put.
       await openTaskModal(page, card);
+      await page.mouse.move(2, 2);
       const close = modalButton(page, "Close");
       await expectFilledPrimary(close, theme);
-      const closeIdle = await readControlStyles(close);
+      const closeIdle = await settledControlStyles(close);
       await close.hover();
       const closeHovered = await hoverSettledStyles(close, closeIdle.background);
       expect(closeHovered.background).not.toBe(closeIdle.background);

@@ -1304,6 +1304,9 @@ describe("TaskDetailModal comments", () => {
       });
 
       const commentInput = document.querySelector<HTMLElement>("#task-comment-input");
+      const scrollBody = document.querySelector<HTMLElement>(
+        '[data-testid="task-modal-scroll-body"]'
+      );
       const composerDock = document.querySelector<HTMLElement>(
         '[data-testid="task-comment-composer-dock"]'
       );
@@ -1313,7 +1316,12 @@ describe("TaskDetailModal comments", () => {
 
       expect(classNameTokens(commentInput)).toContain("text-base");
       expect(classNameTokens(commentInput)).toContain("sm:text-sm");
+      expect(classNameTokens(scrollBody)).toContain("overflow-y-auto");
+      expect(classNameTokens(scrollBody)).not.toContain("sm:overflow-visible");
       expect(composerDock).not.toBeNull();
+      expect(classNameTokens(composerDock)).toContain("shrink-0");
+      expect(classNameTokens(composerDock)).toContain("border-t");
+      expect(classNameTokens(composerDock)).not.toContain("sm:border-t-0");
       expect(addCommentButton).toBeDefined();
       // Activity metadata must not sit inside the composer dock pushing Add comment off-screen.
       expect(composerDock?.textContent).not.toContain("Created by");
