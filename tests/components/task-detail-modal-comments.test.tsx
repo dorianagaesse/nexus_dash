@@ -1224,4 +1224,98 @@ describe("TaskDetailModal comments", () => {
       });
     });
   });
+
+  describe("mobile task navigation and comment composer UX (ND-1038)", () => {
+    test("switches between Details and Comments tabs on mobile and resets tab when task changes", async () => {
+      const { root } = createTestRenderer();
+      const sampleComment: TaskComment = {
+        id: "comment-mobile-1",
+        content: "<p>Mobile thread comment</p>",
+        createdAt: "2026-10-04T09:00:00.000Z",
+        updatedAt: null,
+        author: {
+          ...ownerSummary,
+          kind: "user",
+        },
+        reactions: [],
+      };
+
+      await renderWithRoot(root, [sampleComment], {
+        canEdit: true,
+        newTaskComment: "Ready to post",
+      });
+
+      const detailsTab = document.querySelector<HTMLButtonElement>(
+        '[data-testid="task-mobile-tab-details"]'
+      );
+      const commentsTab = document.querySelector<HTMLButtonElement>(
+        '[data-testid="task-mobile-tab-comments"]'
+      );
+      const detailsPanel = document.querySelector<HTMLElement>(
+        '[data-testid="task-details-panel"]'
+      );
+      const commentsPanel = document.querySelector<HTMLElement>(
+        '[data-testid="task-comments-panel"]'
+      );
+
+      expect(detailsTab?.getAttribute("aria-selected")).toBe("true");
+      expect(commentsTab?.getAttribute("aria-selected")).toBe("false");
+      expect(classNameTokens(commentsPanel)).toContain("hidden");
+      expect(classNameTokens(commentsPanel)).toContain("sm:block");
+
+      await act(async () => {
+        commentsTab?.click();
+      });
+
+      expect(detailsTab?.getAttribute("aria-selected")).toBe("false");
+      expect(commentsTab?.getAttribute("aria-selected")).toBe("true");
+      expect(classNameTokens(detailsPanel)).toContain("hidden");
+      expect(classNameTokens(commentsPanel)).toContain("flex");
+
+      // Switching to another task resets mobile tab back to Details.
+      await renderWithRoot(root, [], {
+        canEdit: true,
+        selectedTask: { ...baseTask, id: "task-2", title: "Second task", commentCount: 0 },
+      });
+
+      expect(
+        document
+          .querySelector<HTMLButtonElement>('[data-testid="task-mobile-tab-details"]')
+          ?.getAttribute("aria-selected")
+      ).toBe("true");
+
+      await act(async () => {
+        root.unmount();
+      });
+    });
+
+    test("uses 16px mobile text sizing on the comment input and docks Add comment directly with the composer", async () => {
+      const { root } = createTestRenderer();
+
+      await renderWithRoot(root, [], {
+        canEdit: true,
+        newTaskComment: "Check mobile composer",
+      });
+
+      const commentInput = document.querySelector<HTMLElement>("#task-comment-input");
+      const composerDock = document.querySelector<HTMLElement>(
+        '[data-testid="task-comment-composer-dock"]'
+      );
+      const addCommentButton = Array.from(
+        composerDock?.querySelectorAll("button") ?? []
+      ).find((button) => button.textContent?.trim() === "Add comment");
+
+      expect(classNameTokens(commentInput)).toContain("text-base");
+      expect(classNameTokens(commentInput)).toContain("sm:text-sm");
+      expect(composerDock).not.toBeNull();
+      expect(addCommentButton).toBeDefined();
+      // Activity metadata must not sit inside the composer dock pushing Add comment off-screen.
+      expect(composerDock?.textContent).not.toContain("Created by");
+      expect(composerDock?.textContent).not.toContain("Last updated by");
+
+      await act(async () => {
+        root.unmount();
+      });
+    });
+  });
 });

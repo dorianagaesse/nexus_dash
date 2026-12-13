@@ -3269,7 +3269,7 @@ export function RichTextEditor({
           data-placeholder={placeholder ?? "Write here..."}
           style={editorStyle}
           className={cn(
-            "min-h-[140px] w-full max-w-full overflow-x-hidden rounded-md border border-input bg-background px-3 py-2 pr-14 text-sm text-foreground transition-colors",
+            "min-h-[140px] w-full max-w-full overflow-x-hidden rounded-md border border-input bg-background px-3 py-2 pr-14 text-base text-foreground transition-colors sm:text-sm",
             editorControls && "pb-16",
             editorCornerActions && "pr-20",
             "focus-visible:outline-none focus-visible:border-ring/60",

@@ -519,7 +519,7 @@ export function CreateTaskDialog({
                           wrapperClassName={`rounded-md border border-input bg-background ${
                             FORM_FOCUS_BORDER_SHELL_CLASS
                           }`}
-                          className="h-10 rounded-md border-0 bg-transparent px-3 text-sm outline-none"
+                          className="h-10 rounded-md border-0 bg-transparent px-3 text-base outline-none sm:text-sm"
                           placeholder="Implement drag sorting"
                         />
                         {titleCharCount >= TASK_TITLE_LIMIT_HINT_THRESHOLD ? (
@@ -571,7 +571,7 @@ export function CreateTaskDialog({
                               }}
                               maxLength={60}
                               wrapperClassName="min-w-[120px] flex-1 sm:min-w-[160px]"
-                              className="h-8 min-w-[120px] flex-1 bg-transparent px-1 text-sm outline-none sm:min-w-[160px]"
+                              className="h-8 min-w-[120px] flex-1 bg-transparent px-1 text-base outline-none sm:min-w-[160px] sm:text-sm"
                               placeholder={
                                 labels.length >= MAX_TASK_LABELS
                                   ? "Label limit reached"
@@ -751,7 +751,7 @@ export function CreateTaskDialog({
                             className={`rounded-md border border-input bg-background ring-0 ${
                               FORM_FOCUS_BORDER_SHELL_CLASS
                             }`}
-                            inputClassName="text-sm"
+                            inputClassName="text-base sm:text-sm"
                           />
                         ) : null}
 

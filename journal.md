@@ -1,5 +1,22 @@
 # Development Journal
 
+## 2026-12-13 - ND-1038: mobile task modal, comment composer, and board UX
+
+- Switched `RichTextEditor` and task modal/create/filter/related-task inputs
+  to `text-base sm:text-sm` (`16px` on `< 640px` viewports) so focusing the
+  comment composer or task fields no longer triggers iOS Safari auto-zoom.
+- Reworked `TaskDetailModal` on mobile (`< sm`) with a full-viewport sheet,
+  visual-viewport keyboard height tracking, a `Details` / `Comments (N)`
+  segmented tab switcher, an independently scrollable comment thread, and a
+  bottom-docked comment composer with an always-visible `Add comment` button
+  (decoupled from activity metadata and the desktop-only `Close` footer).
+- Converted `TaskOptionsMenu` submenus (`Move to`, `Epic`, `Assignee`) to
+  inline accordions on mobile so they stay inside the viewport, and updated
+  `MentionAutocomplete` to flip upward when space below the caret is tight.
+- Added a one-tap horizontal Kanban lane pill switcher (`xl:hidden`) showing
+  all statuses and counts alongside the existing `<` / `>` arrow buttons.
+- Added component tests and a `390x844` mobile Chromium E2E spec.
+
 ## 2026-12-10 - ND-1007: reconcile PR #721 with main
 
 - Merged main at `4aa8a88c` and preserved both journal histories.
