@@ -1,7 +1,7 @@
 import { useProjectCapability } from "@/components/project-capability-provider";
 import { AgentCredentialDescriptiveLabels } from "@/components/agent-credential-descriptive-labels";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, ReactNode, RefObject } from "react";
 import {
   Archive,
   ArrowRightLeft,
@@ -318,22 +318,37 @@ export function TaskDetailModal({
   const [localCommentMentionSelections, setLocalCommentMentionSelections] = useState<TaskCommentMentionSelection[]>([]);
   const [localCommentAgentMentionSelections, setLocalCommentAgentMentionSelections] = useState<CommentAgentMentionDraft[]>([]);
   const selectedTaskId = selectedTask?.id ?? "";
-  const [mobileTabState, setMobileTabState] = useState<{
+  const [mobileSectionState, setMobileSectionState] = useState<{
     taskKey: string;
-    tab: "details" | "comments";
-  }>({ taskKey: "", tab: "details" });
+    section: "details" | "comments";
+  }>({ taskKey: "", section: "details" });
   const activeMobileTaskKey = isOpen ? selectedTaskId : "";
-  const mobileActiveTab =
-    mobileTabState.taskKey === activeMobileTaskKey
-      ? mobileTabState.tab
+  const mobileActiveSection =
+    mobileSectionState.taskKey === activeMobileTaskKey
+      ? mobileSectionState.section
       : "details";
-  const setMobileActiveTab = useCallback(
-    (tab: "details" | "comments") => {
-      setMobileTabState({ taskKey: activeMobileTaskKey, tab });
+  const detailsTopRef = useRef<HTMLDivElement | null>(null);
+  const commentsHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const jumpToMobileSection = useCallback(
+    (section: "details" | "comments") => {
+      setMobileSectionState({ taskKey: activeMobileTaskKey, section });
+      const target =
+        section === "comments" ? commentsHeadingRef.current : detailsTopRef.current;
+      if (target && typeof target.scrollIntoView === "function") {
+        const prefersReducedMotion =
+          typeof window !== "undefined" &&
+          typeof window.matchMedia === "function" &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        target.scrollIntoView({
+          behavior: prefersReducedMotion ? "auto" : "smooth",
+          block: "start",
+        });
+      }
     },
     [activeMobileTaskKey]
   );
-  const mobileViewportStyle = useMobileVisualViewportStyle(isOpen);
+  const { style: mobileViewportStyle, isKeyboardOpen: isMobileKeyboardOpen } =
+    useMobileVisualViewportState(isOpen);
   const [taskCommentReactions, setTaskCommentReactions] = useState<Map<string, TaskCommentReaction[]>>(new Map());
   const reactionsAbortControllerRef = useRef<AbortController | null>(null);
   const reactionContextRef = useRef({
@@ -578,21 +593,19 @@ export function TaskDetailModal({
               </div>
             </CardHeader>
             {!isEditing ? (
-              <div
-                role="tablist"
+              <nav
                 aria-label="Task sections"
                 data-testid="task-mobile-tabs"
-                className="grid shrink-0 grid-cols-2 gap-1.5 border-y border-border/60 bg-muted/25 px-4 py-2 sm:hidden"
+                className="grid shrink-0 grid-cols-2 gap-1.5 border-y border-border/60 bg-muted/25 px-4 py-1.5 sm:hidden"
               >
                 <button
                   type="button"
-                  role="tab"
-                  aria-selected={mobileActiveTab === "details"}
+                  aria-current={mobileActiveSection === "details" ? "true" : undefined}
                   data-testid="task-mobile-tab-details"
-                  onClick={() => setMobileActiveTab("details")}
+                  onClick={() => jumpToMobileSection("details")}
                   className={cn(
-                    "inline-flex min-h-10 touch-manipulation items-center justify-center rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    mobileActiveTab === "details"
+                    "inline-flex min-h-9 touch-manipulation items-center justify-center rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    mobileActiveSection === "details"
                       ? "bg-background text-foreground shadow-sm ring-1 ring-border/70"
                       : "text-muted-foreground hover:text-foreground"
                   )}
@@ -601,13 +614,12 @@ export function TaskDetailModal({
                 </button>
                 <button
                   type="button"
-                  role="tab"
-                  aria-selected={mobileActiveTab === "comments"}
+                  aria-current={mobileActiveSection === "comments" ? "true" : undefined}
                   data-testid="task-mobile-tab-comments"
-                  onClick={() => setMobileActiveTab("comments")}
+                  onClick={() => jumpToMobileSection("comments")}
                   className={cn(
-                    "inline-flex min-h-10 touch-manipulation items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    mobileActiveTab === "comments"
+                    "inline-flex min-h-9 touch-manipulation items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    mobileActiveSection === "comments"
                       ? "bg-background text-foreground shadow-sm ring-1 ring-border/70"
                       : "text-muted-foreground hover:text-foreground"
                   )}
@@ -618,7 +630,7 @@ export function TaskDetailModal({
                     {selectedTask.commentCount}
                   </span>
                 </button>
-              </div>
+              </nav>
             ) : null}
             {!isEditing ? (
               <div className="flex min-h-0 flex-1 flex-col overflow-hidden sm:block sm:overflow-y-auto [scrollbar-color:rgba(148,163,184,0.52)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[rgba(148,163,184,0.52)]">
@@ -653,8 +665,8 @@ export function TaskDetailModal({
                   handleAddReaction={handleAddReaction}
                   currentActorUserId={currentActorUserId}
                   onUpdateTaskComment={onUpdateTaskComment}
-                  mobileActiveTab={mobileActiveTab}
-                  onOpenMobileComments={() => setMobileActiveTab("comments")}
+                  detailsTopRef={detailsTopRef}
+                  commentsHeadingRef={commentsHeadingRef}
                 />
               </div>
             ) : (
@@ -710,8 +722,8 @@ export function TaskDetailModal({
             <CardFooter
               data-calendar-popover-footer-boundary="true"
               className={cn(
-                "shrink-0 border-t border-border/60 bg-card/95 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur supports-[backdrop-filter]:bg-card/90 sm:px-6 sm:pb-6 sm:pt-4",
-                !isEditing && !taskModalError && "hidden sm:flex"
+                "shrink-0 border-t border-border/60 bg-card/95 px-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur supports-[backdrop-filter]:bg-card/90 sm:pb-6 sm:pt-4",
+                !isEditing && isMobileKeyboardOpen && !taskModalError && "hidden sm:flex"
               )}
             >
               <div className="flex w-full flex-col gap-3">
@@ -773,10 +785,14 @@ export function TaskDetailModal({
 const MOBILE_BREAKPOINT_PX = 640;
 const KEYBOARD_SHRINK_THRESHOLD_PX = 60;
 
-function useMobileVisualViewportStyle(isOpen: boolean): CSSProperties | undefined {
-  const [viewportStyle, setViewportStyle] = useState<CSSProperties | undefined>(
-    undefined
-  );
+function useMobileVisualViewportState(isOpen: boolean): {
+  style: CSSProperties | undefined;
+  isKeyboardOpen: boolean;
+} {
+  const [viewportState, setViewportState] = useState<{
+    style: CSSProperties | undefined;
+    isKeyboardOpen: boolean;
+  }>({ style: undefined, isKeyboardOpen: false });
 
   useEffect(() => {
     if (!isOpen || typeof window === "undefined" || !window.visualViewport) {
@@ -786,7 +802,7 @@ function useMobileVisualViewportStyle(isOpen: boolean): CSSProperties | undefine
     const visualViewport = window.visualViewport;
     const syncViewport = () => {
       if (window.innerWidth >= MOBILE_BREAKPOINT_PX) {
-        setViewportStyle(undefined);
+        setViewportState({ style: undefined, isKeyboardOpen: false });
         return;
       }
 
@@ -794,16 +810,19 @@ function useMobileVisualViewportStyle(isOpen: boolean): CSSProperties | undefine
       if (heightDelta > KEYBOARD_SHRINK_THRESHOLD_PX) {
         const nextHeight = Math.max(240, Math.round(visualViewport.height));
         const nextTop = Math.max(0, Math.round(visualViewport.offsetTop));
-        setViewportStyle({
-          height: `${nextHeight}px`,
-          maxHeight: `${nextHeight}px`,
-          top: `${nextTop}px`,
-          bottom: "auto",
+        setViewportState({
+          style: {
+            height: `${nextHeight}px`,
+            maxHeight: `${nextHeight}px`,
+            top: `${nextTop}px`,
+            bottom: "auto",
+          },
+          isKeyboardOpen: true,
         });
         return;
       }
 
-      setViewportStyle(undefined);
+      setViewportState({ style: undefined, isKeyboardOpen: false });
     };
 
     syncViewport();
@@ -818,7 +837,7 @@ function useMobileVisualViewportStyle(isOpen: boolean): CSSProperties | undefine
     };
   }, [isOpen]);
 
-  return isOpen ? viewportStyle : undefined;
+  return isOpen ? viewportState : { style: undefined, isKeyboardOpen: false };
 }
 
 function getDeadlineToneClasses(urgency: TaskDeadlineUrgency): string {
@@ -1639,8 +1658,8 @@ function TaskReadOnlyContent({
   handleAddReaction,
   currentActorUserId,
   onUpdateTaskComment,
-  mobileActiveTab,
-  onOpenMobileComments,
+  detailsTopRef,
+  commentsHeadingRef,
 }: {
   canEdit: boolean;
   selectedTask: KanbanTask;
@@ -1680,8 +1699,8 @@ function TaskReadOnlyContent({
     content: string,
     agentMentionSelections?: TaskCommentAgentMentionSelection[]
   ) => void | Promise<void>;
-  mobileActiveTab: "details" | "comments";
-  onOpenMobileComments: () => void;
+  detailsTopRef: RefObject<HTMLDivElement | null>;
+  commentsHeadingRef: RefObject<HTMLHeadingElement | null>;
 }) {
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editingCommentContent, setEditingCommentContent] = useState("");
@@ -1857,13 +1876,12 @@ function TaskReadOnlyContent({
 
   return (
     <>
-      <div
-        data-testid="task-details-panel"
-        className={cn(
-          "min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:overflow-visible sm:px-6 sm:pb-0 sm:pt-5",
-          mobileActiveTab === "comments" && "hidden sm:block"
-        )}
-      >
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden px-4 py-4 sm:overflow-visible sm:px-6 sm:pb-0 sm:pt-5">
+        <div
+          ref={detailsTopRef}
+          data-testid="task-details-panel"
+          className="space-y-4 scroll-mt-4"
+        >
         <TaskDeadlineBadge
           deadlineDate={selectedTask.deadlineDate}
           status={selectedTask.status}
@@ -1974,39 +1992,22 @@ function TaskReadOnlyContent({
             timestamp={selectedTask.updatedAt}
           />
         </div>
-        <div className="pt-1 sm:hidden">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onOpenMobileComments}
-            className="min-h-11 w-full justify-between"
-          >
-            <span className="inline-flex items-center gap-2">
-              <MessageSquare className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-              <span>
-                {canEdit ? "View & add comments" : "View comments"}
-              </span>
-            </span>
-            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-              <span>{selectedTask.commentCount}</span>
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </span>
-          </Button>
         </div>
-      </div>
-      <section
-        aria-labelledby="task-comments-heading"
-        data-testid="task-comments-panel"
-        className={cn(
-          "min-h-0 flex-1 flex-col overflow-hidden sm:block sm:overflow-visible sm:px-6 sm:pb-6 sm:pt-4",
-          mobileActiveTab === "comments" ? "flex" : "hidden sm:block"
-        )}
-      >
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overflow-x-hidden px-4 py-3 sm:overflow-visible sm:px-0 sm:py-0">
+        <section
+          aria-labelledby="task-comments-heading"
+          data-testid="task-comments-panel"
+          className="space-y-3 pt-2 sm:pt-4"
+        >
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <MessageSquare className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-              <h3 id="task-comments-heading" className="text-sm font-medium">Comments</h3>
+              <h3
+                ref={commentsHeadingRef}
+                id="task-comments-heading"
+                className="scroll-mt-4 text-sm font-medium"
+              >
+                Comments
+              </h3>
             </div>
             <span className="text-xs text-muted-foreground">
               {selectedTask.commentCount} comment{selectedTask.commentCount === 1 ? "" : "s"}
@@ -2221,13 +2222,14 @@ function TaskReadOnlyContent({
             <p className="text-xs text-destructive">{taskCommentsError}</p>
           ) : null}
           {canEdit ? <RecoveryDraftNotice draft={commentRecovery} onDiscard={onDiscardCommentRecovery} /> : null}
-        </div>
+        </section>
+      </div>
 
-        {canEdit ? (
-          <div
-            data-testid="task-comment-composer-dock"
-            className="shrink-0 space-y-2 border-t border-border/60 bg-card/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur supports-[backdrop-filter]:bg-card/90 sm:mt-3 sm:border-t-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none"
-          >
+      {canEdit ? (
+        <div
+          data-testid="task-comment-composer-dock"
+          className="shrink-0 space-y-2 border-t border-border/60 bg-card/95 px-4 py-2.5 backdrop-blur supports-[backdrop-filter]:bg-card/90 sm:mt-3 sm:border-t-0 sm:bg-transparent sm:px-6 sm:pb-6 sm:pt-0 sm:backdrop-blur-none"
+        >
             <label htmlFor="task-comment-input" className="sr-only">
               Task comment
             </label>
@@ -2247,7 +2249,7 @@ function TaskReadOnlyContent({
                 agentMentionsEnabled
                 onMentionSelect={handleCommentMentionSelect}
                 className="space-y-0"
-                editorClassName="min-h-11 max-h-32 overflow-y-auto border-0 focus-visible:border-transparent sm:max-h-none"
+                editorClassName="min-h-11 max-h-28 overflow-y-auto border-0 focus-visible:border-transparent sm:max-h-none"
                 onPasteFiles={onAddCommentAttachments}
                 editorCornerActions={
                   <>
@@ -2343,8 +2345,7 @@ function TaskReadOnlyContent({
               </Button>
             </div>
           </div>
-        ) : null}
-      </section>
+      ) : null}
     </>
   );
 }

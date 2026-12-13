@@ -6,10 +6,12 @@
   to `text-base sm:text-sm` (`16px` on `< 640px` viewports) so focusing the
   comment composer or task fields no longer triggers iOS Safari auto-zoom.
 - Reworked `TaskDetailModal` on mobile (`< sm`) with a full-viewport sheet,
-  visual-viewport keyboard height tracking, a `Details` / `Comments (N)`
-  segmented tab switcher, an independently scrollable comment thread, and a
+  visual-viewport keyboard height tracking, a one-tap `Details` / `Comments (N)`
+  section jump bar (keeping both sections visible), a scrollable body, and a
   bottom-docked comment composer with an always-visible `Add comment` button
-  (decoupled from activity metadata and the desktop-only `Close` footer).
+  (decoupled from activity metadata; the full-width `Close` footer stays
+  visible at rest and yields only while a mobile virtual keyboard shrinks the
+  viewport).
 - Converted `TaskOptionsMenu` submenus (`Move to`, `Epic`, `Assignee`) to
   inline accordions on mobile so they stay inside the viewport, and updated
   `MentionAutocomplete` to flip upward when space below the caret is tight.

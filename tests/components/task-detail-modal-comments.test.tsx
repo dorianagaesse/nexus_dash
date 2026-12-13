@@ -1226,7 +1226,7 @@ describe("TaskDetailModal comments", () => {
   });
 
   describe("mobile task navigation and comment composer UX (ND-1038)", () => {
-    test("switches between Details and Comments tabs on mobile and resets tab when task changes", async () => {
+    test("keeps both Details and Comments visible while jumping between sections on mobile and resets active state on task change", async () => {
       const { root } = createTestRenderer();
       const sampleComment: TaskComment = {
         id: "comment-mobile-1",
@@ -1257,22 +1257,28 @@ describe("TaskDetailModal comments", () => {
       const commentsPanel = document.querySelector<HTMLElement>(
         '[data-testid="task-comments-panel"]'
       );
+      const commentsHeading = document.getElementById("task-comments-heading");
+      const scrollSpy = vi.fn();
+      if (commentsHeading) {
+        commentsHeading.scrollIntoView = scrollSpy;
+      }
 
-      expect(detailsTab?.getAttribute("aria-selected")).toBe("true");
-      expect(commentsTab?.getAttribute("aria-selected")).toBe("false");
-      expect(classNameTokens(commentsPanel)).toContain("hidden");
-      expect(classNameTokens(commentsPanel)).toContain("sm:block");
+      expect(detailsTab?.getAttribute("aria-current")).toBe("true");
+      expect(commentsTab?.getAttribute("aria-current")).toBeNull();
+      expect(classNameTokens(detailsPanel)).not.toContain("hidden");
+      expect(classNameTokens(commentsPanel)).not.toContain("hidden");
 
       await act(async () => {
         commentsTab?.click();
       });
 
-      expect(detailsTab?.getAttribute("aria-selected")).toBe("false");
-      expect(commentsTab?.getAttribute("aria-selected")).toBe("true");
-      expect(classNameTokens(detailsPanel)).toContain("hidden");
-      expect(classNameTokens(commentsPanel)).toContain("flex");
+      expect(detailsTab?.getAttribute("aria-current")).toBeNull();
+      expect(commentsTab?.getAttribute("aria-current")).toBe("true");
+      expect(scrollSpy).toHaveBeenCalledTimes(1);
+      expect(classNameTokens(detailsPanel)).not.toContain("hidden");
+      expect(classNameTokens(commentsPanel)).not.toContain("hidden");
 
-      // Switching to another task resets mobile tab back to Details.
+      // Switching to another task resets mobile active section back to Details.
       await renderWithRoot(root, [], {
         canEdit: true,
         selectedTask: { ...baseTask, id: "task-2", title: "Second task", commentCount: 0 },
@@ -1281,7 +1287,7 @@ describe("TaskDetailModal comments", () => {
       expect(
         document
           .querySelector<HTMLButtonElement>('[data-testid="task-mobile-tab-details"]')
-          ?.getAttribute("aria-selected")
+          ?.getAttribute("aria-current")
       ).toBe("true");
 
       await act(async () => {
