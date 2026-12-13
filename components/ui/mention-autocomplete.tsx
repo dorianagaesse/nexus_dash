@@ -108,6 +108,7 @@ export function MentionAutocomplete({
   agentMentionsEnabled = false,
 }: MentionAutocompleteProps) {
   const [members, setMembers] = useState<MentionAutocompleteMember[]>([]);
+  const [loadedQuery, setLoadedQuery] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -119,6 +120,7 @@ export function MentionAutocomplete({
   useEffect(() => {
     if (!position) {
       setMembers([]);
+      setLoadedQuery(null);
       setError(null);
       return;
     }
@@ -144,8 +146,13 @@ export function MentionAutocomplete({
         }
 
         const data = await response.json();
-        setMembers(data.actors ?? []);
-        setActiveIndex(0);
+        const actors: MentionAutocompleteMember[] = data.actors ?? [];
+        const firstSelectableIndex = actors.findIndex((actor) =>
+          isMemberSelectable(actor, agentMentionsEnabled)
+        );
+        setMembers(actors);
+        setLoadedQuery(query);
+        setActiveIndex(firstSelectableIndex >= 0 ? firstSelectableIndex : 0);
       } catch (error) {
         if (error instanceof Error && error.name === "AbortError") {
           // Ignore abort errors
@@ -153,6 +160,7 @@ export function MentionAutocomplete({
         }
         setError("Could not load members");
         setMembers([]);
+        setLoadedQuery(null);
       } finally {
         setIsLoading(false);
       }
@@ -165,7 +173,7 @@ export function MentionAutocomplete({
         abortControllerRef.current.abort();
       }
     };
-  }, [projectId, query, position]);
+  }, [projectId, query, position, agentMentionsEnabled]);
 
   // Calculate panel position
   useEffect(() => {
@@ -234,6 +242,10 @@ export function MentionAutocomplete({
   // Keyboard navigation
   const handleKeyDown = useCallback(
     (event: KeyboardEvent) => {
+      if (event.isComposing) {
+        return;
+      }
+
       switch (event.key) {
         case "ArrowDown":
           if (!members.length) return;
@@ -250,7 +262,9 @@ export function MentionAutocomplete({
           );
           break;
         case "Enter": {
-          if (!members.length) return;
+          if (isLoading || error || loadedQuery !== query || !members.length) {
+            return;
+          }
           event.preventDefault();
           event.stopPropagation();
           const activeMember = members[activeIndex];
@@ -262,6 +276,29 @@ export function MentionAutocomplete({
           }
           break;
         }
+        case "Tab": {
+          if (
+            event.shiftKey ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.altKey
+          ) {
+            return;
+          }
+          if (isLoading || error || loadedQuery !== query || !members.length) {
+            return;
+          }
+          const activeMember = members[activeIndex];
+          if (
+            activeMember &&
+            isMemberSelectable(activeMember, agentMentionsEnabled)
+          ) {
+            event.preventDefault();
+            event.stopPropagation();
+            onSelect(activeMember);
+          }
+          break;
+        }
         case "Escape":
           event.preventDefault();
           event.stopPropagation();
@@ -269,7 +306,17 @@ export function MentionAutocomplete({
           break;
       }
     },
-    [members, activeIndex, onSelect, onClose, agentMentionsEnabled]
+    [
+      members,
+      activeIndex,
+      onSelect,
+      onClose,
+      agentMentionsEnabled,
+      isLoading,
+      error,
+      loadedQuery,
+      query,
+    ]
   );
 
   useEffect(() => {

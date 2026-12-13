@@ -1,5 +1,17 @@
 # Development Journal
 
+## 2026-12-13 - ND-1037: allow Tab key to autocomplete active @mention
+
+- Added plain-`Tab` autocomplete handling to `MentionAutocomplete`, selecting
+  the highlighted (or first selectable) human or agent suggestion once results
+  for the active query have loaded and keeping focus in the editor.
+- Initialized `activeIndex` to the first selectable actor on search completion
+  and tracked `loadedQuery` so stale results during debounce/loading are never
+  inserted by `Tab` or `Enter`, while `Shift+Tab`, modified `Tab`, and inert
+  lists preserve normal keyboard focus traversal.
+- Added component unit tests and a Chromium E2E spec covering `@*` + `Tab`
+  autocomplete in task comments.
+
 ## 2026-12-10 - ND-1007: reconcile PR #721 with main
 
 - Merged main at `4aa8a88c` and preserved both journal histories.
