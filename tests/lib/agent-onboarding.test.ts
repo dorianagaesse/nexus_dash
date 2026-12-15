@@ -598,6 +598,8 @@ describe("agent-onboarding contract", () => {
 test("comment mention schemas and examples support safe round-tripping", () => {
   const schemas = buildAgentOpenApiDocument("https://example.test").components.schemas;
   expect(schemas.TaskCommentCreateRequest.properties.mentionSelections.items.required).toEqual(["userId", "username", "discriminator"]);
+  expect(schemas.TaskCommentCreateResponse.required).toContain("notifiedUserIds");
+  expect(schemas.TaskCommentCreateResponse.properties.notifiedUserIds.items).toEqual({ type: "string" });
   expect(schemas.TaskCommentRecord.properties.agentMentions.items.required).toEqual(["credentialId", "label"]);
   expect(schemas.TaskCommentUpdateRequest.properties.agentMentionSelections.description).toContain("Omission or [] clears");
   expect(schemas.TaskCommentUpdateRequest.properties.content).not.toHaveProperty("maxLength");

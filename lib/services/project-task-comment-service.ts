@@ -259,7 +259,7 @@ function addMentionResolutionCandidate(input: {
   usernameTagToUser: Map<string, MentionedProjectMember>;
   usernameToUser: Map<string, MentionedProjectMember | null>;
 }) {
-  if (!input.user.username || !input.user.usernameDiscriminator) {
+  if (!input.user.username) {
     return;
   }
 
@@ -270,9 +270,10 @@ function addMentionResolutionCandidate(input: {
     discriminator: input.user.usernameDiscriminator,
   };
   const usernameKey = input.user.username.toLowerCase();
-  const usernameTagKey = `${usernameKey}#${input.user.usernameDiscriminator.toLowerCase()}`;
-
-  input.usernameTagToUser.set(usernameTagKey, userData);
+  if (input.user.usernameDiscriminator) {
+    const usernameTagKey = `${usernameKey}#${input.user.usernameDiscriminator.toLowerCase()}`;
+    input.usernameTagToUser.set(usernameTagKey, userData);
+  }
 
   if (!input.usernameToUser.has(usernameKey)) {
     input.usernameToUser.set(usernameKey, userData);
@@ -608,19 +609,23 @@ function buildPendingMentionNotifications(input: {
 async function dispatchMentionNotifications(
   actorUserId: string,
   pendingNotifications: PendingMentionNotification[]
-) {
+): Promise<string[]> {
+  const notifiedUserIds: string[] = [];
   for (const pendingNotification of pendingNotifications) {
     try {
-      await withActorRlsContext(actorUserId, async (db) => {
-        await createTaskCommentMentionNotification({
-          db,
-          ...pendingNotification,
-        });
-      });
+      const notified = await withActorRlsContext(
+        actorUserId,
+        (db) => createTaskCommentMentionNotification({ db, ...pendingNotification }),
+        { forceTransaction: true }
+      );
+      if (notified) {
+        notifiedUserIds.push(pendingNotification.recipientUserId);
+      }
     } catch (error) {
       logServerError("createTaskCommentForProject.mentionNotification", error);
     }
   }
+  return notifiedUserIds;
 }
 
 export async function listTaskCommentsForProject(input: {
@@ -738,7 +743,7 @@ export async function createTaskCommentForProject(input: {
   mentionSelections?: TaskCommentMentionSelection[];
   agentMentionSelections?: TaskCommentAgentMentionSelection[];
   agentAccess?: AgentProjectAccessContext;
-}): Promise<ServiceResult<{ comment: TaskCommentSummary }>> {
+}): Promise<ServiceResult<{ comment: TaskCommentSummary; notifiedUserIds: string[] }>> {
   const actorUserId = normalizeActorUserId(input.actorUserId);
   if (!actorUserId) {
     return createError(401, "unauthorized");
@@ -1009,7 +1014,7 @@ export async function createTaskCommentForProject(input: {
     return result;
   }
 
-  await dispatchMentionNotifications(
+  const notifiedUserIds = await dispatchMentionNotifications(
     actorUserId,
     result.data.pendingNotifications
   );
@@ -1018,6 +1023,7 @@ export async function createTaskCommentForProject(input: {
     ok: true,
     data: {
       comment: result.data.comment,
+      notifiedUserIds,
     },
   };
 }
