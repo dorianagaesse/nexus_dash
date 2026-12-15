@@ -420,6 +420,8 @@ export const AGENT_API_ENDPOINTS: ReadonlyArray<AgentApiEndpointDefinition> = [
       "Prefer reactions to existing comments for acknowledgments, agreement, thanks, or confirmation whenever they convey the full message, keeping comment counts low. Use text for new information, questions, blockers, decisions, or required pickup/completion evidence. Read reactions first: POST toggles the same emoji off or replaces your previous emoji.",
       "A comment may include up to 10 previously uploaded file attachment ids (images, PDF, text, Markdown, CSV, or JSON); content may be empty when at least one file is attached.",
       "Agent-authored comments display the current author name and descriptive labels across all linked comments. No agent suffix is appended; author.kind identifies agent authors. Rotation, revocation and key deletion retain the public identity. Previously orphaned comments use saved attribution.",
+      "A bare `@username` resolves when that account username is unique in the project, even if the account has no discriminator. For tagged accounts you can use the full `@username#1234` or submit mentionSelections with the visible username.",
+      "Check notifiedUserIds in the 201 response for the intended human user ID to confirm an in-app notification. Email delivery and recipient reads are separate.",
       "Tag project agents by inserting the exact `@{Credential Label}` token in content and listing the credentialId in agentMentionSelections; mismatched, revoked, expired, or out-of-project selections fail the whole request with task-comment-agent-mention-invalid.",
     ],
   },
@@ -894,6 +896,9 @@ export function buildAgentTaskCommentExample(): string {
     `  -H "Authorization: Bearer $${AGENT_BEARER_TOKEN_ENV_NAME}" \\`,
     '  -H "Content-Type: application/json" \\',
     '  -d \'{"content":"<p>Please review @alice#1234 and @{Release bot}.</p>","mentionSelections":[{"userId":"user_123","username":"alice","discriminator":"1234"}],"agentMentionSelections":[{"credentialId":"credential_123"}]}\'',
+    "",
+    "# For a known, unique project username without a discriminator, use @username in content.",
+    "# Check the recipient's ID in notifiedUserIds from the POST response to verify the in-app notification.",
     "",
     "# Read the full task thread; agentMentions contains { credentialId, label }",
     'curl "$NEXUSDASH_BASE_URL/api/projects/$NEXUSDASH_PROJECT_ID/tasks/$TASK_ID/comments" \\',
@@ -2275,10 +2280,16 @@ export function buildAgentOpenApiDocument(appOrigin?: string | null) {
         },
         TaskCommentCreateResponse: {
           type: "object",
-          required: ["comment"],
+          required: ["comment", "notifiedUserIds"],
           properties: {
             comment: {
               $ref: "#/components/schemas/TaskCommentRecord",
+            },
+            notifiedUserIds: {
+              type: "array",
+              items: { type: "string" },
+              uniqueItems: true,
+              description: "Human project user IDs with a confirmed in-app mention notification for this comment. Empty when no in-app notifications were confirmed. Email delivery and recipient reads are separate.",
             },
           },
         },

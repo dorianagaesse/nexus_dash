@@ -1,5 +1,15 @@
 # Development Journal
 
+## 2026-12-15 - Confirm human task-comment mentions
+
+- Live actor discovery showed the project owner had a username but no
+  discriminator. ND-561 recorded the account in a production backfill dry run.
+  The mention resolver skipped the account and comment creation only confirmed
+  that the comment was saved.
+- Bare mentions now resolve unique project usernames even when a member has no
+  discriminator. The comment creation response includes `notifiedUserIds` so
+  callers can verify that the recipient's in-app notification was saved.
+
 ## 2026-12-13 - ND-1037: allow Tab key to autocomplete active @mention
 
 - Added plain-`Tab` autocomplete handling to `MentionAutocomplete`, selecting
