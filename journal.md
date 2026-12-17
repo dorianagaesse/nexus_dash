@@ -1,5 +1,15 @@
 # Development Journal
 
+## 2026-12-15 - Confirm human task-comment mentions
+
+- Live actor discovery showed the project owner had a username but no
+  discriminator. ND-561 recorded the account in a production backfill dry run.
+  The mention resolver skipped the account and comment creation only confirmed
+  that the comment was saved.
+- Bare mentions now resolve unique project usernames even when a member has no
+  discriminator. The comment creation response includes `notifiedUserIds` so
+  callers can verify that the recipient's in-app notification was saved.
+
 ## 2026-12-13 - ND-1038: mobile task modal, comment composer, and board UX
 
 - Switched `RichTextEditor` and task modal/create/filter/related-task inputs
@@ -18,6 +28,18 @@
 - Added a one-tap horizontal Kanban lane pill switcher (`xl:hidden`) showing
   all statuses and counts alongside the existing `<` / `>` arrow buttons.
 - Added component tests and a `390x844` mobile Chromium E2E spec.
+
+## 2026-12-13 - ND-1037: allow Tab key to autocomplete active @mention
+
+- Added plain-`Tab` autocomplete handling to `MentionAutocomplete`, selecting
+  the highlighted (or first selectable) human or agent suggestion once results
+  for the active query have loaded and keeping focus in the editor.
+- Initialized `activeIndex` to the first selectable actor on search completion
+  and tracked `loadedQuery` so stale results during debounce/loading are never
+  inserted by `Tab` or `Enter`, while `Shift+Tab`, modified `Tab`, and inert
+  lists preserve normal keyboard focus traversal.
+- Added component unit tests and a Chromium E2E spec covering `@*` + `Tab`
+  autocomplete in task comments.
 
 ## 2026-12-10 - ND-1007: reconcile PR #721 with main
 

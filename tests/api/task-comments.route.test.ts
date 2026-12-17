@@ -26,6 +26,7 @@ const prismaMock = vi.hoisted(() => ({
     createMany: vi.fn(),
   },
   notification: {
+    findFirst: vi.fn(),
     findMany: vi.fn(),
     createMany: vi.fn(),
     updateMany: vi.fn(),
@@ -77,6 +78,7 @@ describe("task comments route", () => {
       ownerId: "test-user",
       memberships: [],
     });
+    prismaMock.notification.findFirst.mockResolvedValue(null);
     prismaMock.notification.findMany.mockResolvedValue([]);
     prismaMock.notification.createMany.mockResolvedValue({ count: 1 });
     prismaMock.notification.updateMany.mockResolvedValue({ count: 1 });
@@ -336,6 +338,7 @@ describe("task comments route", () => {
 
     expect(response.status).toBe(201);
     await expect(readJson(response)).resolves.toEqual({
+      notifiedUserIds: [],
       comment: {
         id: "comment-3",
         content: "Ready for review",
@@ -458,7 +461,20 @@ describe("task comments route", () => {
     });
   });
 
-  test("POST notifies credential owner when an agent mentions them", async () => {
+  test.each([
+    { mention: "@owner#0001", discriminator: "0001", notificationFails: false },
+    { mention: "@owner", discriminator: null, notificationFails: false },
+    { mention: "@owner", discriminator: null, notificationFails: true },
+  ])("POST reports a notification for $mention only after it persists (failure=$notificationFails)", async ({
+    mention,
+    discriminator,
+    notificationFails,
+  }) => {
+    const content = `I need ${mention} here.`;
+    if (notificationFails) {
+      prismaMock.notification.createMany.mockRejectedValueOnce(new Error("notification write failed"));
+    }
+
     apiGuardMock.requireApiPrincipal.mockResolvedValueOnce({
       ok: true,
       principal: {
@@ -497,13 +513,13 @@ describe("task comments route", () => {
         name: "Owner",
         email: "owner@example.com",
         username: "owner",
-        usernameDiscriminator: "0001",
+        usernameDiscriminator: discriminator,
       },
       memberships: [],
     });
     prismaMock.taskComment.create.mockResolvedValueOnce({
       id: "comment-agent-mention",
-      content: "I need @owner#0001 here.",
+      content,
       createdAt: new Date("2026-04-19T12:15:00.000Z"),
       authorAgentCredentialId: "credential-1",
       authorAgentCredentialLabel: "Build bot",
@@ -512,7 +528,7 @@ describe("task comments route", () => {
         name: "Owner",
         email: "owner@example.com",
         username: "owner",
-        usernameDiscriminator: "0001",
+        usernameDiscriminator: discriminator,
         avatarSeed: null,
       },
     });
@@ -524,7 +540,7 @@ describe("task comments route", () => {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
-            content: "I need @owner#0001 here.",
+            content,
           }),
         }
       ) as never,
@@ -533,6 +549,7 @@ describe("task comments route", () => {
 
     expect(response.status).toBe(201);
     await expect(readJson(response)).resolves.toMatchObject({
+      notifiedUserIds: notificationFails ? [] : ["owner-1"],
       comment: {
         author: {
           id: "credential-1",
@@ -545,7 +562,7 @@ describe("task comments route", () => {
           owner: {
             id: "owner-1",
             displayName: "owner",
-            usernameTag: "owner#0001",
+            usernameTag: discriminator ? `owner#${discriminator}` : null,
             avatarSeed: "owner-1",
           },
         },
@@ -633,7 +650,7 @@ describe("task comments route", () => {
     expect(prismaMock.notification.createMany).not.toHaveBeenCalled();
   });
 
-  test("POST does not notify discriminator-less ambiguous username mentions", async () => {
+  test.each(["0002", null])("POST does not notify ambiguous bare mentions (member discriminator=%s)", async (discriminator) => {
     prismaMock.task.findUnique.mockResolvedValueOnce({
       id: "task-1",
       title: "Ambiguous mention task",
@@ -657,7 +674,7 @@ describe("task comments route", () => {
             name: "Alice Member",
             email: "alice@example.com",
             username: "alice",
-            usernameDiscriminator: "0002",
+            usernameDiscriminator: discriminator,
           },
         },
       ],
@@ -693,6 +710,7 @@ describe("task comments route", () => {
     );
 
     expect(response.status).toBe(201);
+    await expect(readJson(response)).resolves.toMatchObject({ notifiedUserIds: [] });
     expect(prismaMock.notification.createMany).not.toHaveBeenCalled();
   });
 
