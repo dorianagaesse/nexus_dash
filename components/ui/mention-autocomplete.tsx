@@ -80,9 +80,12 @@ interface MentionAutocompleteProps {
 }
 
 interface PanelLayout {
-  top: number;
+  top?: number;
+  bottom?: number;
   left: number;
+  width: number;
   maxHeight: number;
+  placement: "below" | "above";
 }
 
 export interface MentionAutocompleteState {
@@ -98,6 +101,8 @@ const DESKTOP_PANEL_WIDTH = 280;
 const MOBILE_PANEL_WIDTH = 260;
 const MAX_PANEL_HEIGHT = 280;
 const MIN_PANEL_ITEMS = 4;
+const MIN_VISIBLE_PANEL_HEIGHT = 96;
+const ESTIMATED_CARET_LINE_HEIGHT = 24;
 
 export function MentionAutocomplete({
   projectId,
@@ -183,36 +188,63 @@ export function MentionAutocomplete({
     }
 
     const calculateLayout = () => {
-      const viewportWidth = window.innerWidth;
-      const viewportHeight = window.innerHeight;
+      const visualViewport = window.visualViewport;
+      const viewportWidth = visualViewport?.width ?? window.innerWidth;
+      const viewportHeight = visualViewport?.height ?? window.innerHeight;
+      const viewportTop = visualViewport?.offsetTop ?? 0;
+      const viewportBottom = viewportTop + viewportHeight;
+
+      const panelWidth = Math.min(
+        viewportWidth < 640 ? MOBILE_PANEL_WIDTH : DESKTOP_PANEL_WIDTH,
+        Math.max(180, viewportWidth - VIEWPORT_MARGIN * 2)
+      );
 
       let left = position.left;
-      let top = position.top + PANEL_GAP;
-
-      const panelWidth =
-        viewportWidth < 640 ? MOBILE_PANEL_WIDTH : DESKTOP_PANEL_WIDTH;
-
-      // Adjust if would overflow right edge
       if (left + panelWidth + VIEWPORT_MARGIN > viewportWidth) {
         left = viewportWidth - panelWidth - VIEWPORT_MARGIN;
       }
-
-      // Ensure minimum left
       if (left < VIEWPORT_MARGIN) {
         left = VIEWPORT_MARGIN;
       }
 
-      // Calculate max height based on available space below
-      const availableHeight = viewportHeight - top - VIEWPORT_MARGIN;
-      const desiredHeight = Math.max(
-        Math.min(MAX_PANEL_HEIGHT, availableHeight),
-        MIN_PANEL_ITEMS * 48 // Minimum height for ~4 items
+      const belowTop = position.top + PANEL_GAP;
+      const spaceBelow = viewportBottom - belowTop - VIEWPORT_MARGIN;
+      const aboveAnchorBottom =
+        position.top - ESTIMATED_CARET_LINE_HEIGHT - PANEL_GAP;
+      const spaceAbove = aboveAnchorBottom - (viewportTop + VIEWPORT_MARGIN);
+      const preferredMinHeight = MIN_PANEL_ITEMS * 48;
+
+      if (spaceBelow < preferredMinHeight && spaceAbove > spaceBelow) {
+        const maxHeight = Math.max(
+          Math.min(MAX_PANEL_HEIGHT, spaceAbove),
+          MIN_VISIBLE_PANEL_HEIGHT
+        );
+        const bottom = Math.max(
+          VIEWPORT_MARGIN,
+          window.innerHeight - aboveAnchorBottom
+        );
+
+        setPanelLayout({
+          bottom,
+          left,
+          width: panelWidth,
+          maxHeight,
+          placement: "above",
+        });
+        return;
+      }
+
+      const maxHeight = Math.max(
+        Math.min(MAX_PANEL_HEIGHT, spaceBelow),
+        Math.min(preferredMinHeight, Math.max(MIN_VISIBLE_PANEL_HEIGHT, spaceBelow))
       );
 
       setPanelLayout({
-        top,
+        top: Math.max(viewportTop + VIEWPORT_MARGIN, belowTop),
         left,
-        maxHeight: desiredHeight,
+        width: panelWidth,
+        maxHeight,
+        placement: "below",
       });
     };
 
@@ -231,11 +263,15 @@ export function MentionAutocomplete({
     };
 
     window.addEventListener("resize", handleResize);
+    window.visualViewport?.addEventListener("resize", handleResize);
+    window.visualViewport?.addEventListener("scroll", handleResize);
     return () => {
       if (resizeTimeout) {
         window.clearTimeout(resizeTimeout);
       }
       window.removeEventListener("resize", handleResize);
+      window.visualViewport?.removeEventListener("resize", handleResize);
+      window.visualViewport?.removeEventListener("scroll", handleResize);
     };
   }, [position]);
 
@@ -353,17 +389,17 @@ export function MentionAutocomplete({
       role="listbox"
       aria-label="Project people and agents"
       data-overlay-popover="true"
+      data-mention-placement={panelLayout.placement}
       className={cn(
         "pointer-events-auto fixed z-[120] overflow-hidden rounded-xl border border-border/70 bg-background/95 shadow-[0_10px_24px_-22px_rgba(15,23,42,0.45)] backdrop-blur-sm",
         "transition-all duration-150 ease-out"
       )}
       style={{
-        top: panelLayout.top,
+        ...(panelLayout.placement === "above"
+          ? { bottom: panelLayout.bottom }
+          : { top: panelLayout.top }),
         left: panelLayout.left,
-        width:
-          typeof window !== "undefined" && window.innerWidth < 640
-            ? MOBILE_PANEL_WIDTH
-            : DESKTOP_PANEL_WIDTH,
+        width: panelLayout.width,
         maxHeight: panelLayout.maxHeight,
       }}
     >

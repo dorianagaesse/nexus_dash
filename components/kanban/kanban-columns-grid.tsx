@@ -269,6 +269,47 @@ export const KanbanColumnsGrid = memo(function KanbanColumnsGrid({
         Showing {activeMobileStatus} list, {activeMobileTaskCount}{" "}
         {activeMobileTaskCount === 1 ? "task" : "tasks"}
       </p>
+      <div
+        role="tablist"
+        aria-label="Kanban lanes"
+        data-kanban-mobile-lane-tabs="true"
+        className="mb-3 flex max-w-full gap-1.5 overflow-x-auto overscroll-x-contain pb-0.5 [scrollbar-width:none] xl:hidden [&::-webkit-scrollbar]:hidden"
+      >
+        {TASK_STATUSES.map((status) => {
+          const isActive = status === activeMobileStatus;
+          const laneTaskCount =
+            columns[status].length +
+            (status === "Done" ? archivedDoneTasks.length : 0);
+
+          return (
+            <button
+              key={status}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              data-kanban-lane-tab={status}
+              onClick={() =>
+                setMobileLaneState({ activeStatus: status, focusDirection: null })
+              }
+              className={cn(
+                "inline-flex min-h-11 shrink-0 touch-manipulation items-center gap-2 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                isActive
+                  ? "border-primary/40 bg-primary/10 text-foreground shadow-sm"
+                  : "border-border/60 bg-background/80 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+              )}
+            >
+              <span
+                aria-hidden="true"
+                className={cn("h-2 w-2 shrink-0 rounded-full", COLUMN_CHROME[status].accent)}
+              />
+              <span>{status}</span>
+              <span className="rounded-full bg-background/80 px-1.5 py-0.5 text-[11px] tabular-nums text-muted-foreground">
+                {laneTaskCount}
+              </span>
+            </button>
+          );
+        })}
+      </div>
       {isAwaitingSearchResults ? <SkeletonStatus label="Searching tasks" /> : null}
       <div className="grid gap-4 xl:grid-cols-4" onKeyDown={handleGridKeyDown}>
         {TASK_STATUSES.map((status, index) => {

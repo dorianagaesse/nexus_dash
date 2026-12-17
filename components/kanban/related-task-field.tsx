@@ -300,7 +300,7 @@ export function RelatedTaskSelector({
               : undefined
           }
           className={cn(
-            "h-11 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm",
+            "h-11 w-full rounded-md border border-input bg-background pl-9 pr-3 text-base sm:text-sm",
             inputClassName
           )}
           disabled={disabled}

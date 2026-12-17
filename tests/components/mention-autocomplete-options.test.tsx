@@ -610,4 +610,37 @@ describe("MentionAutocomplete actor options", () => {
     expect(tabEvent.defaultPrevented).toBe(false);
     expect(onSelect).not.toHaveBeenCalled();
   });
+
+  test("flips the autocomplete popover above the caret when space below is constrained", async () => {
+    stubActorSearch();
+    Object.defineProperty(window, "innerHeight", {
+      configurable: true,
+      value: 667,
+    });
+    Object.defineProperty(window, "innerWidth", {
+      configurable: true,
+      value: 390,
+    });
+
+    act(() => {
+      root.render(
+        <MentionAutocomplete
+          projectId="project-1"
+          query="rel"
+          position={{ top: 600, left: 24 }}
+          onSelect={vi.fn()}
+          onClose={vi.fn()}
+          agentMentionsEnabled
+        />
+      );
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(160);
+    });
+
+    const popover = document.querySelector<HTMLElement>("[role='listbox']");
+    expect(popover?.dataset.mentionPlacement).toBe("above");
+    expect(popover?.style.bottom).not.toBe("");
+    expect(popover?.style.top).toBe("");
+  });
 });

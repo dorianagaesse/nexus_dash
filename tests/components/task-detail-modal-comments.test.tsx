@@ -1224,4 +1224,112 @@ describe("TaskDetailModal comments", () => {
       });
     });
   });
+
+  describe("mobile task navigation and comment composer UX (ND-1038)", () => {
+    test("keeps both Details and Comments visible while jumping between sections on mobile and resets active state on task change", async () => {
+      const { root } = createTestRenderer();
+      const sampleComment: TaskComment = {
+        id: "comment-mobile-1",
+        content: "<p>Mobile thread comment</p>",
+        createdAt: "2026-10-04T09:00:00.000Z",
+        updatedAt: null,
+        author: {
+          ...ownerSummary,
+          kind: "user",
+        },
+        reactions: [],
+      };
+
+      await renderWithRoot(root, [sampleComment], {
+        canEdit: true,
+        newTaskComment: "Ready to post",
+      });
+
+      const detailsTab = document.querySelector<HTMLButtonElement>(
+        '[data-testid="task-mobile-tab-details"]'
+      );
+      const commentsTab = document.querySelector<HTMLButtonElement>(
+        '[data-testid="task-mobile-tab-comments"]'
+      );
+      const detailsPanel = document.querySelector<HTMLElement>(
+        '[data-testid="task-details-panel"]'
+      );
+      const commentsPanel = document.querySelector<HTMLElement>(
+        '[data-testid="task-comments-panel"]'
+      );
+      const commentsHeading = document.getElementById("task-comments-heading");
+      const scrollSpy = vi.fn();
+      if (commentsHeading) {
+        commentsHeading.scrollIntoView = scrollSpy;
+      }
+
+      expect(detailsTab?.getAttribute("aria-current")).toBe("true");
+      expect(commentsTab?.getAttribute("aria-current")).toBeNull();
+      expect(classNameTokens(detailsPanel)).not.toContain("hidden");
+      expect(classNameTokens(commentsPanel)).not.toContain("hidden");
+
+      await act(async () => {
+        commentsTab?.click();
+      });
+
+      expect(detailsTab?.getAttribute("aria-current")).toBeNull();
+      expect(commentsTab?.getAttribute("aria-current")).toBe("true");
+      expect(scrollSpy).toHaveBeenCalledTimes(1);
+      expect(classNameTokens(detailsPanel)).not.toContain("hidden");
+      expect(classNameTokens(commentsPanel)).not.toContain("hidden");
+
+      // Switching to another task resets mobile active section back to Details.
+      await renderWithRoot(root, [], {
+        canEdit: true,
+        selectedTask: { ...baseTask, id: "task-2", title: "Second task", commentCount: 0 },
+      });
+
+      expect(
+        document
+          .querySelector<HTMLButtonElement>('[data-testid="task-mobile-tab-details"]')
+          ?.getAttribute("aria-current")
+      ).toBe("true");
+
+      await act(async () => {
+        root.unmount();
+      });
+    });
+
+    test("uses 16px mobile text sizing on the comment input and docks Add comment directly with the composer", async () => {
+      const { root } = createTestRenderer();
+
+      await renderWithRoot(root, [], {
+        canEdit: true,
+        newTaskComment: "Check mobile composer",
+      });
+
+      const commentInput = document.querySelector<HTMLElement>("#task-comment-input");
+      const scrollBody = document.querySelector<HTMLElement>(
+        '[data-testid="task-modal-scroll-body"]'
+      );
+      const composerDock = document.querySelector<HTMLElement>(
+        '[data-testid="task-comment-composer-dock"]'
+      );
+      const addCommentButton = Array.from(
+        composerDock?.querySelectorAll("button") ?? []
+      ).find((button) => button.textContent?.trim() === "Add comment");
+
+      expect(classNameTokens(commentInput)).toContain("text-base");
+      expect(classNameTokens(commentInput)).toContain("sm:text-sm");
+      expect(classNameTokens(scrollBody)).toContain("overflow-y-auto");
+      expect(classNameTokens(scrollBody)).not.toContain("sm:overflow-visible");
+      expect(composerDock).not.toBeNull();
+      expect(classNameTokens(composerDock)).toContain("shrink-0");
+      expect(classNameTokens(composerDock)).toContain("border-t");
+      expect(classNameTokens(composerDock)).not.toContain("sm:border-t-0");
+      expect(addCommentButton).toBeDefined();
+      // Activity metadata must not sit inside the composer dock pushing Add comment off-screen.
+      expect(composerDock?.textContent).not.toContain("Created by");
+      expect(composerDock?.textContent).not.toContain("Last updated by");
+
+      await act(async () => {
+        root.unmount();
+      });
+    });
+  });
 });

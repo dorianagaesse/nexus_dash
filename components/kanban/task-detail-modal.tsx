@@ -1,7 +1,7 @@
 import { useProjectCapability } from "@/components/project-capability-provider";
 import { AgentCredentialDescriptiveLabels } from "@/components/agent-credential-descriptive-labels";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode, RefObject } from "react";
 import {
   Archive,
   ArrowRightLeft,
@@ -318,6 +318,37 @@ export function TaskDetailModal({
   const [localCommentMentionSelections, setLocalCommentMentionSelections] = useState<TaskCommentMentionSelection[]>([]);
   const [localCommentAgentMentionSelections, setLocalCommentAgentMentionSelections] = useState<CommentAgentMentionDraft[]>([]);
   const selectedTaskId = selectedTask?.id ?? "";
+  const [mobileSectionState, setMobileSectionState] = useState<{
+    taskKey: string;
+    section: "details" | "comments";
+  }>({ taskKey: "", section: "details" });
+  const activeMobileTaskKey = isOpen ? selectedTaskId : "";
+  const mobileActiveSection =
+    mobileSectionState.taskKey === activeMobileTaskKey
+      ? mobileSectionState.section
+      : "details";
+  const detailsTopRef = useRef<HTMLDivElement | null>(null);
+  const commentsHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const jumpToMobileSection = useCallback(
+    (section: "details" | "comments") => {
+      setMobileSectionState({ taskKey: activeMobileTaskKey, section });
+      const target =
+        section === "comments" ? commentsHeadingRef.current : detailsTopRef.current;
+      if (target && typeof target.scrollIntoView === "function") {
+        const prefersReducedMotion =
+          typeof window !== "undefined" &&
+          typeof window.matchMedia === "function" &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        target.scrollIntoView({
+          behavior: prefersReducedMotion ? "auto" : "smooth",
+          block: "start",
+        });
+      }
+    },
+    [activeMobileTaskKey]
+  );
+  const { style: mobileViewportStyle, isKeyboardOpen: isMobileKeyboardOpen } =
+    useMobileVisualViewportState(isOpen);
   const [taskCommentReactions, setTaskCommentReactions] = useState<Map<string, TaskCommentReaction[]>>(new Map());
   const reactionsAbortControllerRef = useRef<AbortController | null>(null);
   const reactionContextRef = useRef({
@@ -447,12 +478,13 @@ export function TaskDetailModal({
           aria-describedby={undefined}
           data-calendar-popover-scope="true"
           dismissible={!isUpdatingTask && !isArchivingTask}
-          className="flex max-h-[100dvh] w-full max-w-2xl flex-col overflow-hidden sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl"
+          style={mobileViewportStyle}
+          className="flex h-[100dvh] max-h-[100dvh] w-full max-w-2xl flex-col overflow-hidden rounded-none sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl"
         >
             <DialogTitle className="sr-only">
               {isEditing ? `Edit ${selectedTask.title}` : selectedTask.title}
             </DialogTitle>
-            <CardHeader className="flex shrink-0 flex-col gap-3 space-y-0">
+            <CardHeader className="flex shrink-0 flex-col gap-2.5 space-y-0 px-4 pb-3 pt-3 sm:gap-3 sm:px-6 sm:pb-5 sm:pt-6">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <Badge
@@ -517,9 +549,9 @@ export function TaskDetailModal({
               </div>
               <div className="min-w-0 space-y-2">
                 {!isEditing ? (
-                  <div className="space-y-3 sm:flex sm:items-end sm:justify-between sm:gap-4 sm:space-y-0">
+                  <div className="space-y-2 sm:flex sm:items-end sm:justify-between sm:gap-4 sm:space-y-0">
                     <CardTitle
-                      className="min-w-0 flex-1 text-xl leading-tight"
+                      className="min-w-0 flex-1 text-lg leading-tight sm:text-xl"
                       onDoubleClick={() => {
                         if (!canEdit) {
                           return;
@@ -530,7 +562,7 @@ export function TaskDetailModal({
                     >
                       {selectedTask.title}
                     </CardTitle>
-                    <div className="flex flex-wrap items-start gap-3 sm:justify-end">
+                    <div className="flex flex-wrap items-start gap-2.5 sm:justify-end sm:gap-3">
                       {selectedTask.epic ? <TaskEpicBadge epic={selectedTask.epic} /> : null}
                       <TaskAssigneeBadge assignee={selectedTask.assignee} />
                     </div>
@@ -546,7 +578,7 @@ export function TaskDetailModal({
                         "rounded-md border border-input bg-background",
                         FORM_FOCUS_BORDER_SHELL_CLASS
                       )}
-                      className="h-10 w-full rounded-md border-0 bg-transparent px-3 text-sm outline-none"
+                      className="h-10 w-full rounded-md border-0 bg-transparent px-3 text-base outline-none sm:text-sm"
                     />
                     {editTitle.length >= TASK_TITLE_LIMIT_HINT_THRESHOLD ? (
                       <p
@@ -560,43 +592,85 @@ export function TaskDetailModal({
                 )}
               </div>
             </CardHeader>
-            <CardContent className="min-h-0 flex-1 overflow-y-auto [scrollbar-color:rgba(148,163,184,0.52)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[rgba(148,163,184,0.52)]">
-              {!isEditing ? (
-                <div className="h-full space-y-4 overflow-x-hidden pr-1">
-                  <TaskReadOnlyContent
-                    canEdit={canEdit}
-                    selectedTask={selectedTask}
-                    taskComments={taskComments}
-                    taskCommentsError={taskCommentsError}
-                    isLoadingTaskComments={isLoadingTaskComments}
-                    newTaskComment={newTaskComment}
-                    commentMentionSelections={commentMentionSelections ?? localCommentMentionSelections}
-                    commentAgentMentionSelections={commentAgentMentionSelections ?? localCommentAgentMentionSelections}
-                    onCommentMentionSelectionsChange={onCommentMentionSelectionsChange ?? setLocalCommentMentionSelections}
-                    onCommentAgentMentionSelectionsChange={onCommentAgentMentionSelectionsChange ?? setLocalCommentAgentMentionSelections}
-                    commentRecovery={commentRecovery}
-                    onDiscardCommentRecovery={onDiscardCommentRecovery}
-                    isSubmittingTaskComment={isSubmittingTaskComment}
-                    commentAttachments={commentAttachments}
-                    pendingCommentAttachmentUploads={pendingCommentAttachmentUploads}
-                    commentAttachmentInputKey={commentAttachmentInputKey}
-                    onPreviewAttachment={onPreviewAttachmentChange}
-                    onActivateEditMode={onActivateEditMode}
-                    onOpenRelatedTask={onOpenRelatedTask}
-                    projectId={projectId}
-                    mentionUsers={mentionUsers}
-                    onNewTaskCommentChange={onNewTaskCommentChange}
-                    onSubmitTaskComment={onSubmitTaskComment}
-                    onAddCommentAttachments={onAddCommentAttachments}
-                    onRemoveCommentAttachment={onRemoveCommentAttachment}
-                    taskCommentReactions={taskCommentReactions}
-                    toggleReaction={toggleReaction}
-                    handleAddReaction={handleAddReaction}
-                    currentActorUserId={currentActorUserId}
-                    onUpdateTaskComment={onUpdateTaskComment}
-                  />
-                </div>
-              ) : (
+            {!isEditing ? (
+              <nav
+                aria-label="Task sections"
+                data-testid="task-mobile-tabs"
+                className="grid shrink-0 grid-cols-2 gap-1.5 border-y border-border/60 bg-muted/25 px-4 py-1.5 sm:hidden"
+              >
+                <button
+                  type="button"
+                  aria-current={mobileActiveSection === "details" ? "true" : undefined}
+                  data-testid="task-mobile-tab-details"
+                  onClick={() => jumpToMobileSection("details")}
+                  className={cn(
+                    "inline-flex min-h-9 touch-manipulation items-center justify-center rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    mobileActiveSection === "details"
+                      ? "bg-background text-foreground shadow-sm ring-1 ring-border/70"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  Details
+                </button>
+                <button
+                  type="button"
+                  aria-current={mobileActiveSection === "comments" ? "true" : undefined}
+                  data-testid="task-mobile-tab-comments"
+                  onClick={() => jumpToMobileSection("comments")}
+                  className={cn(
+                    "inline-flex min-h-9 touch-manipulation items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    mobileActiveSection === "comments"
+                      ? "bg-background text-foreground shadow-sm ring-1 ring-border/70"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Comments</span>
+                  <span className="rounded-full bg-muted px-1.5 py-0.5 text-[11px] tabular-nums text-muted-foreground">
+                    {selectedTask.commentCount}
+                  </span>
+                </button>
+              </nav>
+            ) : null}
+            {!isEditing ? (
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                <TaskReadOnlyContent
+                  canEdit={canEdit}
+                  selectedTask={selectedTask}
+                  taskComments={taskComments}
+                  taskCommentsError={taskCommentsError}
+                  isLoadingTaskComments={isLoadingTaskComments}
+                  newTaskComment={newTaskComment}
+                  commentMentionSelections={commentMentionSelections ?? localCommentMentionSelections}
+                  commentAgentMentionSelections={commentAgentMentionSelections ?? localCommentAgentMentionSelections}
+                  onCommentMentionSelectionsChange={onCommentMentionSelectionsChange ?? setLocalCommentMentionSelections}
+                  onCommentAgentMentionSelectionsChange={onCommentAgentMentionSelectionsChange ?? setLocalCommentAgentMentionSelections}
+                  commentRecovery={commentRecovery}
+                  onDiscardCommentRecovery={onDiscardCommentRecovery}
+                  isSubmittingTaskComment={isSubmittingTaskComment}
+                  commentAttachments={commentAttachments}
+                  pendingCommentAttachmentUploads={pendingCommentAttachmentUploads}
+                  commentAttachmentInputKey={commentAttachmentInputKey}
+                  onPreviewAttachment={onPreviewAttachmentChange}
+                  onActivateEditMode={onActivateEditMode}
+                  onOpenRelatedTask={onOpenRelatedTask}
+                  projectId={projectId}
+                  mentionUsers={mentionUsers}
+                  onNewTaskCommentChange={onNewTaskCommentChange}
+                  onSubmitTaskComment={onSubmitTaskComment}
+                  onAddCommentAttachments={onAddCommentAttachments}
+                  onRemoveCommentAttachment={onRemoveCommentAttachment}
+                  taskCommentReactions={taskCommentReactions}
+                  toggleReaction={toggleReaction}
+                  handleAddReaction={handleAddReaction}
+                  currentActorUserId={currentActorUserId}
+                  onUpdateTaskComment={onUpdateTaskComment}
+                  detailsTopRef={detailsTopRef}
+                  commentsHeadingRef={commentsHeadingRef}
+                />
+              </div>
+            ) : (
+              <CardContent className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6 [scrollbar-color:rgba(148,163,184,0.52)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[rgba(148,163,184,0.52)]">
                 <TaskEditContent
                   selectedTask={selectedTask}
                   editLabels={editLabels}
@@ -643,11 +717,14 @@ export function TaskDetailModal({
                   onAddLinkAttachment={onAddLinkAttachment}
                   onSaveTask={onSaveTask}
                 />
-              )}
-            </CardContent>
+              </CardContent>
+            )}
             <CardFooter
               data-calendar-popover-footer-boundary="true"
-              className="shrink-0 border-t border-border/60 bg-card/95 px-6 pb-6 pt-4 backdrop-blur supports-[backdrop-filter]:bg-card/90"
+              className={cn(
+                "shrink-0 border-t border-border/60 bg-card/95 px-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur supports-[backdrop-filter]:bg-card/90 sm:pb-6 sm:pt-4",
+                !isEditing && isMobileKeyboardOpen && !taskModalError && "hidden sm:flex"
+              )}
             >
               <div className="flex w-full flex-col gap-3">
                 {taskModalError ? (
@@ -703,6 +780,64 @@ export function TaskDetailModal({
       />
     </>
   );
+}
+
+const MOBILE_BREAKPOINT_PX = 640;
+const KEYBOARD_SHRINK_THRESHOLD_PX = 60;
+
+function useMobileVisualViewportState(isOpen: boolean): {
+  style: CSSProperties | undefined;
+  isKeyboardOpen: boolean;
+} {
+  const [viewportState, setViewportState] = useState<{
+    style: CSSProperties | undefined;
+    isKeyboardOpen: boolean;
+  }>({ style: undefined, isKeyboardOpen: false });
+
+  useEffect(() => {
+    if (!isOpen || typeof window === "undefined" || !window.visualViewport) {
+      return;
+    }
+
+    const visualViewport = window.visualViewport;
+    const syncViewport = () => {
+      if (window.innerWidth >= MOBILE_BREAKPOINT_PX) {
+        setViewportState({ style: undefined, isKeyboardOpen: false });
+        return;
+      }
+
+      const heightDelta = window.innerHeight - visualViewport.height;
+      if (heightDelta > KEYBOARD_SHRINK_THRESHOLD_PX) {
+        const nextHeight = Math.max(240, Math.round(visualViewport.height));
+        const nextTop = Math.max(0, Math.round(visualViewport.offsetTop));
+        setViewportState({
+          style: {
+            height: `${nextHeight}px`,
+            maxHeight: `${nextHeight}px`,
+            top: `${nextTop}px`,
+            bottom: "auto",
+          },
+          isKeyboardOpen: true,
+        });
+        return;
+      }
+
+      setViewportState({ style: undefined, isKeyboardOpen: false });
+    };
+
+    syncViewport();
+    visualViewport.addEventListener("resize", syncViewport);
+    visualViewport.addEventListener("scroll", syncViewport);
+    window.addEventListener("resize", syncViewport);
+
+    return () => {
+      visualViewport.removeEventListener("resize", syncViewport);
+      visualViewport.removeEventListener("scroll", syncViewport);
+      window.removeEventListener("resize", syncViewport);
+    };
+  }, [isOpen]);
+
+  return isOpen ? viewportState : { style: undefined, isKeyboardOpen: false };
 }
 
 function getDeadlineToneClasses(urgency: TaskDeadlineUrgency): string {
@@ -1029,7 +1164,7 @@ function TaskOptionsMenu({
         <MoreHorizontal className="h-4 w-4" />
       </Button>
       {isMenuOpen ? (
-        <div className="absolute right-0 z-20 mt-1 w-40 rounded-md border border-border/70 bg-background p-1 shadow-md">
+        <div className="absolute right-0 z-20 mt-1 max-h-[min(70dvh,28rem)] w-60 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-md border border-border/70 bg-background p-1 shadow-md sm:max-h-none sm:w-44 sm:overflow-visible">
           <Button
             type="button"
             variant="ghost"
@@ -1061,17 +1196,22 @@ function TaskOptionsMenu({
                   <ArrowRightLeft className="h-4 w-4" />
                   Move to
                 </span>
-                <ChevronRight className="h-4 w-4" />
+                <ChevronRight
+                  className={cn(
+                    "h-4 w-4 transition-transform sm:rotate-0",
+                    activeSubmenu === "move" && "rotate-90"
+                  )}
+                />
               </Button>
               <div
                 id="task-options-submenu-move"
                 role="menu"
-                className={[
-                  "absolute right-full top-0 z-30 mr-1 w-36 rounded-md border border-border/70 bg-background p-1 shadow-md transition",
+                className={cn(
+                  "mt-1 ml-2 border-l border-border/60 pl-2 sm:absolute sm:right-full sm:top-0 sm:z-30 sm:ml-0 sm:mr-1 sm:mt-0 sm:w-36 sm:rounded-md sm:border sm:border-border/70 sm:bg-background sm:p-1 sm:shadow-md sm:transition",
                   activeSubmenu === "move"
-                    ? "visible pointer-events-auto opacity-100"
-                    : "invisible pointer-events-none opacity-0",
-                ].join(" ")}
+                    ? "block sm:visible sm:pointer-events-auto sm:opacity-100"
+                    : "hidden sm:block sm:invisible sm:pointer-events-none sm:opacity-0"
+                )}
               >
                 {TASK_STATUSES.map((nextStatus) => (
                   <Button
@@ -1111,19 +1251,24 @@ function TaskOptionsMenu({
               </span>
               <span className="inline-flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
                 <span className="max-w-[76px] truncate">{currentEpic?.name ?? "None"}</span>
-                <ChevronRight className="h-4 w-4 shrink-0" />
+                <ChevronRight
+                  className={cn(
+                    "h-4 w-4 shrink-0 transition-transform sm:rotate-0",
+                    activeSubmenu === "epic" && "rotate-90"
+                  )}
+                />
               </span>
             </Button>
             <div
               id="task-options-submenu-epic"
               role="menu"
               data-task-options-submenu="epic"
-              className={[
-                "absolute right-full top-0 z-30 mr-1 w-64 rounded-md border border-border/70 bg-background p-1 shadow-md transition",
+              className={cn(
+                "mt-1 ml-2 border-l border-border/60 pl-2 sm:absolute sm:right-full sm:top-0 sm:z-30 sm:ml-0 sm:mr-1 sm:mt-0 sm:w-64 sm:rounded-md sm:border sm:border-border/70 sm:bg-background sm:p-1 sm:shadow-md sm:transition",
                 activeSubmenu === "epic"
-                  ? "visible pointer-events-auto opacity-100"
-                  : "invisible pointer-events-none opacity-0",
-              ].join(" ")}
+                  ? "block sm:visible sm:pointer-events-auto sm:opacity-100"
+                  : "hidden sm:block sm:invisible sm:pointer-events-none sm:opacity-0"
+              )}
             >
               <div className="max-h-72 space-y-1 overflow-y-auto">
                 <Button
@@ -1218,19 +1363,24 @@ function TaskOptionsMenu({
                 Assignee
               </span>
               <span className="inline-flex items-center text-muted-foreground">
-                <ChevronRight className="h-4 w-4 shrink-0" />
+                <ChevronRight
+                  className={cn(
+                    "h-4 w-4 shrink-0 transition-transform sm:rotate-0",
+                    activeSubmenu === "assignee" && "rotate-90"
+                  )}
+                />
               </span>
             </Button>
             <div
               id="task-options-submenu-assignee"
               role="menu"
               data-task-options-submenu="assignee"
-              className={[
-                "absolute right-full top-0 z-30 mr-1 w-64 rounded-md border border-border/70 bg-background p-1 shadow-md transition",
+              className={cn(
+                "mt-1 ml-2 border-l border-border/60 pl-2 sm:absolute sm:right-full sm:top-0 sm:z-30 sm:ml-0 sm:mr-1 sm:mt-0 sm:w-64 sm:rounded-md sm:border sm:border-border/70 sm:bg-background sm:p-1 sm:shadow-md sm:transition",
                 activeSubmenu === "assignee"
-                  ? "visible pointer-events-auto opacity-100"
-                  : "invisible pointer-events-none opacity-0",
-              ].join(" ")}
+                  ? "block sm:visible sm:pointer-events-auto sm:opacity-100"
+                  : "hidden sm:block sm:invisible sm:pointer-events-none sm:opacity-0"
+              )}
             >
               <div className="max-h-72 space-y-1 overflow-y-auto">
                 <Button
@@ -1508,6 +1658,8 @@ function TaskReadOnlyContent({
   handleAddReaction,
   currentActorUserId,
   onUpdateTaskComment,
+  detailsTopRef,
+  commentsHeadingRef,
 }: {
   canEdit: boolean;
   selectedTask: KanbanTask;
@@ -1547,6 +1699,8 @@ function TaskReadOnlyContent({
     content: string,
     agentMentionSelections?: TaskCommentAgentMentionSelection[]
   ) => void | Promise<void>;
+  detailsTopRef: RefObject<HTMLDivElement | null>;
+  commentsHeadingRef: RefObject<HTMLHeadingElement | null>;
 }) {
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editingCommentContent, setEditingCommentContent] = useState("");
@@ -1722,29 +1876,76 @@ function TaskReadOnlyContent({
 
   return (
     <>
-      <TaskDeadlineBadge
-        deadlineDate={selectedTask.deadlineDate}
-        status={selectedTask.status}
-        archivedAt={selectedTask.archivedAt}
-      />
-      {selectedTask.labels.length > 0 ? (
-        <div className="flex flex-wrap gap-1">
-          {selectedTask.labels.map((label) => (
-            <span
-              key={label}
-              className="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium text-slate-900"
-              style={{
-                backgroundColor: getTaskLabelColor(label),
-              }}
-            >
-              {label}
-            </span>
-          ))}
-        </div>
-      ) : null}
-      {selectedTask.status === "Blocked" ? (
+      <div
+        data-testid="task-modal-scroll-body"
+        className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden px-4 py-4 sm:px-6 sm:pb-5 sm:pt-5 [scrollbar-color:rgba(148,163,184,0.52)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[rgba(148,163,184,0.52)]"
+      >
         <div
-          className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-200"
+          ref={detailsTopRef}
+          data-testid="task-details-panel"
+          className="space-y-4 scroll-mt-4"
+        >
+        <TaskDeadlineBadge
+          deadlineDate={selectedTask.deadlineDate}
+          status={selectedTask.status}
+          archivedAt={selectedTask.archivedAt}
+        />
+        {selectedTask.labels.length > 0 ? (
+          <div className="flex flex-wrap gap-1">
+            {selectedTask.labels.map((label) => (
+              <span
+                key={label}
+                className="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium text-slate-900"
+                style={{
+                  backgroundColor: getTaskLabelColor(label),
+                }}
+              >
+                {label}
+              </span>
+            ))}
+          </div>
+        ) : null}
+        {selectedTask.status === "Blocked" ? (
+          <div
+            className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-200"
+            onDoubleClick={() => {
+              if (!canEdit) {
+                return;
+              }
+
+              onActivateEditMode();
+            }}
+          >
+            <div className="mb-1 flex items-center gap-2 font-medium">
+              <TriangleAlert className="h-4 w-4" />
+              Blocked follow-up
+            </div>
+            {selectedTask.blockedFollowUps.length === 0 ? (
+              <p className="whitespace-pre-wrap break-words">No follow-up added yet.</p>
+            ) : (
+              <div className="space-y-1.5">
+                {selectedTask.blockedFollowUps.map((entry) => (
+                  <article
+                    key={entry.id}
+                    className="grid gap-1 rounded-md border border-amber-500/30 bg-amber-500/5 px-2 py-1.5 sm:grid-cols-[90px_1fr] sm:gap-2"
+                  >
+                    <p className="text-[11px] font-medium opacity-90">
+                      {formatFollowUpTimestamp(entry.createdAt)}
+                    </p>
+                    <p className="whitespace-pre-wrap break-words text-[13px]">
+                      {entry.content}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : null}
+        <RichTextContent
+          html={selectedTask.description}
+          emptyContentHtml="<p>No description provided.</p>"
+          className="text-sm text-muted-foreground"
+          mentionUsers={mentionUsers}
           onDoubleClick={() => {
             if (!canEdit) {
               return;
@@ -1752,55 +1953,64 @@ function TaskReadOnlyContent({
 
             onActivateEditMode();
           }}
-        >
-          <div className="mb-1 flex items-center gap-2 font-medium">
-            <TriangleAlert className="h-4 w-4" />
-            Blocked follow-up
+        />
+        <ImageAttachmentGrid
+          attachments={descriptionImages}
+          onPreview={onPreviewAttachment}
+        />
+        {hasAttachments ? (
+          <div className="grid gap-2 rounded-md border border-border/60 bg-muted/20 p-3">
+            <p className="text-sm font-medium">Attachments</p>
+            <AttachmentFileList
+              attachments={supplementaryAttachments}
+              onPreview={onPreviewAttachment}
+            />
           </div>
-          {selectedTask.blockedFollowUps.length === 0 ? (
-            <p className="whitespace-pre-wrap break-words">No follow-up added yet.</p>
-          ) : (
-            <div className="space-y-1.5">
-              {selectedTask.blockedFollowUps.map((entry) => (
-                <article
-                  key={entry.id}
-                  className="grid gap-1 rounded-md border border-amber-500/30 bg-amber-500/5 px-2 py-1.5 sm:grid-cols-[90px_1fr] sm:gap-2"
-                >
-                  <p className="text-[11px] font-medium opacity-90">
-                    {formatFollowUpTimestamp(entry.createdAt)}
-                  </p>
-                  <p className="whitespace-pre-wrap break-words text-[13px]">
-                    {entry.content}
-                  </p>
-                </article>
+        ) : null}
+        {hasRelatedTasks ? (
+          <div className="grid gap-2 rounded-md border border-border/60 bg-muted/20 p-3">
+            <p className="text-sm font-medium">Related tasks</p>
+            <div className="flex flex-wrap gap-2">
+              {selectedTask.relatedTasks.map((task) => (
+                <RelatedTaskPill
+                  key={task.id}
+                  task={task}
+                  onClick={() => onOpenRelatedTask(task.id)}
+                />
               ))}
             </div>
-          )}
+          </div>
+        ) : null}
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <TaskActivityInline
+            label="Created by"
+            person={selectedTask.createdBy}
+            fallback="Unknown creator"
+            timestamp={selectedTask.createdAt}
+          />
+          <TaskActivityInline
+            label="Last updated by"
+            person={selectedTask.updatedBy}
+            fallback="Unknown collaborator"
+            timestamp={selectedTask.updatedAt}
+          />
         </div>
-      ) : null}
-      <RichTextContent
-        html={selectedTask.description}
-        emptyContentHtml="<p>No description provided.</p>"
-        className="text-sm text-muted-foreground"
-        mentionUsers={mentionUsers}
-        onDoubleClick={() => {
-          if (!canEdit) {
-            return;
-          }
-
-          onActivateEditMode();
-        }}
-      />
-      <ImageAttachmentGrid
-        attachments={descriptionImages}
-        onPreview={onPreviewAttachment}
-      />
-      <section className="pt-4" aria-labelledby="task-comments-heading">
-        <div className="space-y-3">
+        </div>
+        <section
+          aria-labelledby="task-comments-heading"
+          data-testid="task-comments-panel"
+          className="space-y-3 pt-2 sm:pt-4"
+        >
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <MessageSquare className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-              <h3 id="task-comments-heading" className="text-sm font-medium">Comments</h3>
+              <h3
+                ref={commentsHeadingRef}
+                id="task-comments-heading"
+                className="scroll-mt-4 text-sm font-medium"
+              >
+                Comments
+              </h3>
             </div>
             <span className="text-xs text-muted-foreground">
               {selectedTask.commentCount} comment{selectedTask.commentCount === 1 ? "" : "s"}
@@ -1833,9 +2043,9 @@ function TaskReadOnlyContent({
               {taskComments.map((comment) => (
                 <article
                   key={comment.id}
-                  className="rounded-xl border border-border/50 bg-background/80 px-3 py-2"
+                  className="rounded-xl border border-border/50 bg-background/80 px-3 py-2.5 sm:py-2"
                 >
-                  <div className="flex items-start gap-2.5">
+                  <div className="flex items-start gap-2 sm:gap-2.5">
                     {isAgentCommentAuthor(comment.author) ? (
                       <AgentAvatar
                         displayName={comment.author.displayName}
@@ -1882,12 +2092,12 @@ function TaskReadOnlyContent({
                             variant="ghost"
                             size="icon"
                             disabled={isSavingCommentEdit}
-                            className="h-6 w-6 text-muted-foreground hover:text-foreground"
+                            className="h-9 w-9 shrink-0 text-muted-foreground hover:text-foreground sm:h-6 sm:w-6"
                             onClick={() => handleStartEditComment(comment)}
                             aria-label="Edit comment"
                             data-testid={`edit-comment-button-${comment.id}`}
                           >
-                            <Pencil className="h-3 w-3" />
+                            <Pencil className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
                           </Button>
                         ) : null}
                       </div>
@@ -1977,7 +2187,7 @@ function TaskReadOnlyContent({
                         />
                       </div>
                       {canEdit ? (
-                        <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 sm:gap-1">
                           {(taskCommentReactions.get(comment.id) ?? []).map((reaction) => (
                             <button
                               key={reaction.emoji}
@@ -1985,7 +2195,7 @@ function TaskReadOnlyContent({
                               type="button"
                               onClick={() => void toggleReaction(comment.id, reaction.emoji)}
                               className={cn(
-                                "inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-xs transition-colors cursor-pointer",
+                                "inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs transition-colors sm:min-h-0 sm:px-1.5",
                                 reaction.reacted
                                   ? "border-primary/40 bg-primary/12 text-foreground"
                                   : "border-border/60 bg-muted/40 text-muted-foreground hover:border-muted-foreground/40 hover:text-foreground"
@@ -1997,7 +2207,7 @@ function TaskReadOnlyContent({
                           ))}
                           <EmojiPickerButton
                             presentation="field"
-                            className="h-6 w-6"
+                            className="h-8 w-8 sm:h-6 sm:w-6"
                             onSelectEmoji={handleAddReaction(comment.id)}
                           />
                         </div>
@@ -2007,188 +2217,137 @@ function TaskReadOnlyContent({
                 </article>
               ))}
             </div>
-          ) : !canEdit ? (
+          ) : (
             <p className="text-xs text-muted-foreground">No comments yet.</p>
-          ) : null}
+          )}
 
           {taskCommentsError ? (
             <p className="text-xs text-destructive">{taskCommentsError}</p>
           ) : null}
           {canEdit ? <RecoveryDraftNotice draft={commentRecovery} onDiscard={onDiscardCommentRecovery} /> : null}
+        </section>
+      </div>
 
-          {canEdit ? (
-            <div className="space-y-2">
-              <label htmlFor="task-comment-input" className="sr-only">
-                Task comment
-              </label>
-              <div
-                role="region"
-                aria-label="Comment composer"
-                data-testid="task-comment-composer"
-                className="group/composer rounded-md border border-input bg-background transition-colors focus-within:border-ring/60"
-              >
-                <RichTextEditor
-                  id="task-comment-input"
-                  value={newTaskComment}
-                  onChange={onNewTaskCommentChange}
-                  placeholder="Add a task comment..."
-                  ariaLabel="Task comment"
-                  mentionProjectId={projectId}
-                  agentMentionsEnabled
-                  onMentionSelect={handleCommentMentionSelect}
-                  className="space-y-0"
-                  editorClassName="min-h-11 border-0 focus-visible:border-transparent"
-                  onPasteFiles={onAddCommentAttachments}
-                  editorCornerActions={
-                    <>
-                      <input
-                        key={commentAttachmentInputKey}
-                        id="task-comment-attachment-file"
-                        type="file"
-                        accept={ALLOWED_ATTACHMENT_MIME_TYPES.join(",")}
-                        multiple
-                        onChange={(event) =>
-                          void onAddCommentAttachments(
-                            Array.from(event.target.files ?? [])
-                          )
-                        }
-                        className="hidden"
-                      />
-                      <label
-                        htmlFor="task-comment-attachment-file"
-                        aria-label="Add files to comment"
-                        // Keeps the caret in the comment input so the corner
-                        // actions stay visible while the picker opens.
-                        onMouseDown={(event) => event.preventDefault()}
-                        className={cn(
-                          // The 44px box is the tap target; the chip inside
-                          // matches the emoji field button next to it.
-                          "flex h-11 w-11 cursor-pointer items-center justify-center text-muted-foreground transition-opacity hover:text-foreground",
-                          hasCommentDraftAttachments
-                            ? "opacity-100"
-                            : "pointer-events-none opacity-0 group-focus-within/composer:pointer-events-auto group-focus-within/composer:opacity-100"
-                        )}
-                      >
-                        <span className="flex h-7 w-7 items-center justify-center rounded-full border border-border/70 bg-background/90 shadow-sm backdrop-blur">
-                          <Paperclip className="h-3.5 w-3.5" />
-                        </span>
-                      </label>
-                    </>
-                  }
-                  hideToolbar
-                />
-                {hasCommentDraftAttachments ? (
-                  <div className="space-y-2 border-t border-border/60 px-3 py-2.5">
-                    <ImageAttachmentGrid
-                      attachments={commentImages}
-                      pendingUploads={pendingCommentImages}
-                      onPreview={onPreviewAttachment}
-                      onRemove={onRemoveCommentAttachment}
-                      compact
+      {canEdit ? (
+        <div
+          data-testid="task-comment-composer-dock"
+          className="shrink-0 space-y-2 border-t border-border/60 bg-card/95 px-4 py-2.5 backdrop-blur supports-[backdrop-filter]:bg-card/90 sm:px-6 sm:py-3"
+        >
+            <label htmlFor="task-comment-input" className="sr-only">
+              Task comment
+            </label>
+            <div
+              role="region"
+              aria-label="Comment composer"
+              data-testid="task-comment-composer"
+              className="group/composer rounded-md border border-input bg-background transition-colors focus-within:border-ring/60"
+            >
+              <RichTextEditor
+                id="task-comment-input"
+                value={newTaskComment}
+                onChange={onNewTaskCommentChange}
+                placeholder="Add a task comment..."
+                ariaLabel="Task comment"
+                mentionProjectId={projectId}
+                agentMentionsEnabled
+                onMentionSelect={handleCommentMentionSelect}
+                className="space-y-0"
+                editorClassName="min-h-11 max-h-28 overflow-y-auto border-0 focus-visible:border-transparent sm:max-h-36"
+                onPasteFiles={onAddCommentAttachments}
+                editorCornerActions={
+                  <>
+                    <input
+                      key={commentAttachmentInputKey}
+                      id="task-comment-attachment-file"
+                      type="file"
+                      accept={ALLOWED_ATTACHMENT_MIME_TYPES.join(",")}
+                      multiple
+                      onChange={(event) =>
+                        void onAddCommentAttachments(
+                          Array.from(event.target.files ?? [])
+                        )
+                      }
+                      className="hidden"
                     />
-                    <AttachmentFileList
-                      attachments={commentFiles}
-                      pendingUploads={pendingCommentFiles}
-                      onPreview={onPreviewAttachment}
-                      onRemove={onRemoveCommentAttachment}
-                    />
-                  </div>
-                ) : null}
-              </div>
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-                <div className="flex flex-wrap items-center gap-2">
-                  <TaskActivityInline
-                    label="Created by"
-                    person={selectedTask.createdBy}
-                    fallback="Unknown creator"
-                    timestamp={selectedTask.createdAt}
-                  />
-                  <TaskActivityInline
-                    label="Last updated by"
-                    person={selectedTask.updatedBy}
-                    fallback="Unknown collaborator"
-                    timestamp={selectedTask.updatedAt}
-                  />
-                  {commentDraftText.length >= TASK_COMMENT_LIMIT_HINT_THRESHOLD ? (
-                    <p
-                      aria-live="polite"
+                    <label
+                      htmlFor="task-comment-attachment-file"
+                      aria-label="Add files to comment"
+                      // Keeps the caret in the comment input so the corner
+                      // actions stay visible while the picker opens.
+                      onMouseDown={(event) => event.preventDefault()}
                       className={cn(
-                        "text-xs",
-                        commentDraftTooLong ? "text-destructive" : "text-amber-600"
+                        // The 44px box is the tap target; the chip inside
+                        // matches the emoji field button next to it.
+                        "flex h-11 w-11 cursor-pointer items-center justify-center text-muted-foreground transition-opacity hover:text-foreground",
+                        hasCommentDraftAttachments
+                          ? "opacity-100"
+                          : "pointer-events-none opacity-0 group-focus-within/composer:pointer-events-auto group-focus-within/composer:opacity-100 [@media(pointer:coarse)]:pointer-events-auto [@media(pointer:coarse)]:opacity-100"
                       )}
                     >
-                      {commentDraftText.length}/{MAX_TASK_COMMENT_LENGTH} characters
-                    </p>
-                  ) : null}
+                      <span className="flex h-7 w-7 items-center justify-center rounded-full border border-border/70 bg-background/90 shadow-sm backdrop-blur">
+                        <Paperclip className="h-3.5 w-3.5" />
+                      </span>
+                    </label>
+                  </>
+                }
+                hideToolbar
+              />
+              {hasCommentDraftAttachments ? (
+                <div className="space-y-2 border-t border-border/60 px-3 py-2.5">
+                  <ImageAttachmentGrid
+                    attachments={commentImages}
+                    pendingUploads={pendingCommentImages}
+                    onPreview={onPreviewAttachment}
+                    onRemove={onRemoveCommentAttachment}
+                    compact
+                  />
+                  <AttachmentFileList
+                    attachments={commentFiles}
+                    pendingUploads={pendingCommentFiles}
+                    onPreview={onPreviewAttachment}
+                    onRemove={onRemoveCommentAttachment}
+                  />
                 </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() =>
-                      void onSubmitTaskComment(
-                        commentMentionSelections,
-                        commentAgentMentionSelections.map((selection) => ({
-                          credentialId: selection.credentialId,
-                        })),
-                        commentAttachments.map((attachment) => attachment.id)
-                      )
-                    }
-                    disabled={
-                      isSubmittingTaskComment ||
-                      pendingCommentAttachmentUploads.length > 0 ||
-                      (!commentDraftText && commentAttachments.length === 0) ||
-                      commentDraftTooLong
-                    }
-                    aria-busy={isSubmittingTaskComment ? "true" : undefined}
-                    aria-label={isSubmittingTaskComment ? "Posting comment..." : "Add comment"}
-                    className="min-h-11 flex-1 sm:flex-none"
-                  >
-                    {isSubmittingTaskComment ? "Posting..." : "Add comment"}
-                  </Button>
-                </div>
-              </div>
+              ) : null}
             </div>
-          ) : (
-            <div className="flex flex-wrap items-center gap-2">
-              <TaskActivityInline
-                label="Created by"
-                person={selectedTask.createdBy}
-                fallback="Unknown creator"
-                timestamp={selectedTask.createdAt}
-              />
-              <TaskActivityInline
-                label="Last updated by"
-                person={selectedTask.updatedBy}
-                fallback="Unknown collaborator"
-                timestamp={selectedTask.updatedAt}
-              />
+            <div className="flex items-center justify-end gap-2">
+              {commentDraftText.length >= TASK_COMMENT_LIMIT_HINT_THRESHOLD ? (
+                <p
+                  aria-live="polite"
+                  className={cn(
+                    "mr-auto text-xs",
+                    commentDraftTooLong ? "text-destructive" : "text-amber-600"
+                  )}
+                >
+                  {commentDraftText.length}/{MAX_TASK_COMMENT_LENGTH} characters
+                </p>
+              ) : null}
+              <Button
+                type="button"
+                size="sm"
+                onClick={() =>
+                  void onSubmitTaskComment(
+                    commentMentionSelections,
+                    commentAgentMentionSelections.map((selection) => ({
+                      credentialId: selection.credentialId,
+                    })),
+                    commentAttachments.map((attachment) => attachment.id)
+                  )
+                }
+                disabled={
+                  isSubmittingTaskComment ||
+                  pendingCommentAttachmentUploads.length > 0 ||
+                  (!commentDraftText && commentAttachments.length === 0) ||
+                  commentDraftTooLong
+                }
+                aria-busy={isSubmittingTaskComment ? "true" : undefined}
+                aria-label={isSubmittingTaskComment ? "Posting comment..." : "Add comment"}
+                className="min-h-11 w-full sm:w-auto"
+              >
+                {isSubmittingTaskComment ? "Posting..." : "Add comment"}
+              </Button>
             </div>
-          )}
-        </div>
-      </section>
-      {hasAttachments ? (
-        <div className="grid gap-2 rounded-md border border-border/60 bg-muted/20 p-3">
-          <p className="text-sm font-medium">Attachments</p>
-          <AttachmentFileList
-            attachments={supplementaryAttachments}
-            onPreview={onPreviewAttachment}
-          />
-        </div>
-      ) : null}
-      {hasRelatedTasks ? (
-        <div className="grid gap-2 rounded-md border border-border/60 bg-muted/20 p-3">
-          <p className="text-sm font-medium">Related tasks</p>
-          <div className="flex flex-wrap gap-2">
-            {selectedTask.relatedTasks.map((task) => (
-              <RelatedTaskPill
-                key={task.id}
-                task={task}
-                onClick={() => onOpenRelatedTask(task.id)}
-              />
-            ))}
           </div>
-        </div>
       ) : null}
     </>
   );
@@ -2347,7 +2506,7 @@ function TaskEditContent({
                 }}
                 maxLength={60}
                 wrapperClassName="min-w-[120px] flex-1 sm:min-w-[160px]"
-                className="h-8 min-w-[120px] flex-1 bg-transparent px-1 text-sm outline-none sm:min-w-[160px]"
+                className="h-8 min-w-[120px] flex-1 bg-transparent px-1 text-base outline-none sm:min-w-[160px] sm:text-sm"
                 placeholder={
                   editLabels.length >= MAX_TASK_LABELS
                     ? "Label limit reached"
@@ -2481,7 +2640,7 @@ function TaskEditContent({
                 placeholder="Add follow-up and press Enter"
                 wrapperClassName="flex-1"
                 className={cn(
-                  "h-9 flex-1 rounded-md border border-input bg-background px-3 text-sm",
+                  "h-9 flex-1 rounded-md border border-input bg-background px-3 text-base sm:text-sm",
                   FORM_FOCUS_BORDER_CLASS
                 )}
                 disabled={isUpdatingTask}
@@ -2553,7 +2712,7 @@ function TaskEditContent({
                 "rounded-md border border-input bg-background ring-0",
                 FORM_FOCUS_BORDER_SHELL_CLASS
               )}
-              inputClassName="text-sm"
+              inputClassName="text-base sm:text-sm"
             />
           ) : null}
 

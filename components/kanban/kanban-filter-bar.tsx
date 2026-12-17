@@ -275,7 +275,7 @@ export function KanbanFilterBar({
               autoComplete="off"
               placeholder="Search tasks"
               className={cn(
-                "h-11 w-full rounded-lg border border-input bg-background py-2 pl-9 text-sm text-foreground shadow-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background [&::-webkit-search-cancel-button]:hidden",
+                "h-11 w-full rounded-lg border border-input bg-background py-2 pl-9 text-base text-foreground shadow-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:text-sm [&::-webkit-search-cancel-button]:hidden",
                 hasSearch ? "pr-16" : "pr-10"
               )}
               onChange={(event) => onQueryChange(event.target.value)}
@@ -367,7 +367,7 @@ export function KanbanFilterBar({
                     autoComplete="off"
                     placeholder="Search labels and epics"
                     className={cn(
-                      "h-11 w-full rounded-lg border border-input bg-background py-2 pl-9 pr-9 text-sm text-foreground shadow-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-popover [&::-webkit-search-cancel-button]:hidden",
+                      "h-11 w-full rounded-lg border border-input bg-background py-2 pl-9 pr-9 text-base text-foreground shadow-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-popover sm:text-sm [&::-webkit-search-cancel-button]:hidden",
                       isOptionSearching && "pr-16"
                     )}
                     onChange={(event) => setPanelQuery(event.target.value)}
