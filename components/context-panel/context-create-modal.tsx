@@ -12,6 +12,7 @@ import {
   FORM_FOCUS_BORDER_CLASS,
   FORM_FOCUS_BORDER_SHELL_CLASS,
 } from "@/components/ui/focus-border-styles";
+import { ALLOWED_ATTACHMENT_MIME_TYPES } from "@/lib/task-attachment";
 
 interface ContextCreateModalProps {
   isOpen: boolean;
@@ -138,6 +139,7 @@ export function ContextCreateModal({
               id="context-create-attachment-files"
               type="file"
               name="attachmentFiles"
+              accept={ALLOWED_ATTACHMENT_MIME_TYPES.join(",")}
               multiple
               onChange={(event) => {
                 const nextFiles = Array.from(event.target.files ?? []);

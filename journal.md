@@ -1,5 +1,19 @@
 # Development Journal
 
+## 2026-12-17 - Media and document attachment types
+
+- Extended the central attachment allowlist with audio (WAV, MP3, M4A, AAC,
+  OGG, Opus, FLAC, WebM), video (MP4, WebM, MOV), ZIP, and Office documents
+  (DOCX, XLSX, PPTX), plus filename-extension MIME fallbacks for agents and
+  browsers that send an empty or generic MIME type.
+- Added inline `<audio>` and `<video>` players to `AttachmentPreviewModal`
+  using the existing inline download URL; ZIP and Office files render as
+  download links through the shared file list.
+- Centralized unsupported-type copy in `UNSUPPORTED_ATTACHMENT_TYPE_ERROR`,
+  updated every upload surface error message, and added `accept` attributes to
+  the task create/edit and context card create/edit file inputs.
+- Kept the 4MB form and 25MB direct upload limits unchanged.
+
 ## 2026-12-15 - Confirm human task-comment mentions
 
 - Live actor discovery showed the project owner had a username but no

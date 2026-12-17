@@ -110,9 +110,34 @@ export function AttachmentPreviewModal({
             />
           ) : null}
 
+          {canPreview && previewKind === "audio" ? (
+            <div className="rounded-md border border-border/60 bg-muted/10 p-4">
+              <audio
+                controls
+                preload="metadata"
+                src={previewUrl}
+                aria-label={`Preview ${attachment.name}`}
+                className="w-full"
+              />
+            </div>
+          ) : null}
+
+          {canPreview && previewKind === "video" ? (
+            <div className="rounded-md border border-border/60 bg-muted/10 p-2">
+              <video
+                controls
+                preload="metadata"
+                src={previewUrl}
+                aria-label={`Preview ${attachment.name}`}
+                className="mx-auto max-h-[70vh] w-full rounded"
+              />
+            </div>
+          ) : null}
+
           {!canPreview ? (
             <p className="text-sm text-muted-foreground">
-              Preview is currently available for image and PDF attachments only.
+              Preview is currently available for image, PDF, audio, and video
+              attachments only.
             </p>
           ) : null}
         </CardContent>

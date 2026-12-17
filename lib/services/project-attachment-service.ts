@@ -21,6 +21,7 @@ import {
   MAX_ATTACHMENT_FILE_SIZE_BYTES,
   normalizeAttachmentUrl,
   resolveAttachmentMimeType,
+  UNSUPPORTED_ATTACHMENT_TYPE_ERROR,
 } from "@/lib/task-attachment";
 import { logServerError } from "@/lib/observability/logger";
 import { isAttachmentStorageUnavailableError } from "@/lib/storage/errors";
@@ -166,7 +167,7 @@ function normalizeDirectUploadInput(
   if (!resolvedMimeType) {
     return createError(
       400,
-      "Unsupported file type. Use PDF, image, text, CSV, or JSON."
+      UNSUPPORTED_ATTACHMENT_TYPE_ERROR
     );
   }
 
@@ -571,7 +572,7 @@ export async function createTaskAttachmentFromForm(input: {
     if (!resolvedFormMimeType) {
       return createError(
         400,
-        "Unsupported file type. Use PDF, image, text, CSV, or JSON."
+        UNSUPPORTED_ATTACHMENT_TYPE_ERROR
       );
     }
 
@@ -767,7 +768,7 @@ export async function createContextAttachmentFromForm(input: {
     if (!resolvedFormMimeType) {
       return createError(
         400,
-        "Unsupported file type. Use PDF, image, text, CSV, or JSON."
+        UNSUPPORTED_ATTACHMENT_TYPE_ERROR
       );
     }
 
@@ -1027,7 +1028,7 @@ export async function finalizeTaskAttachmentDirectUpload(input: {
         });
         return createError(
           400,
-          "Unsupported file type. Use PDF, image, text, CSV, or JSON."
+          UNSUPPORTED_ATTACHMENT_TYPE_ERROR
         );
       }
 
@@ -1307,7 +1308,7 @@ export async function finalizeContextAttachmentDirectUpload(input: {
         });
         return createError(
           400,
-          "Unsupported file type. Use PDF, image, text, CSV, or JSON."
+          UNSUPPORTED_ATTACHMENT_TYPE_ERROR
         );
       }
 
