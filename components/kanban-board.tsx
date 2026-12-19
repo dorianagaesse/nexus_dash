@@ -72,6 +72,7 @@ import {
   MAX_ATTACHMENT_FILE_SIZE_BYTES,
   MAX_ATTACHMENT_FILE_SIZE_LABEL,
   resolveAttachmentMimeType,
+  UNSUPPORTED_ATTACHMENT_TYPE_ERROR,
 } from "@/lib/task-attachment";
 import { uploadFileAttachmentDirect } from "@/lib/direct-upload-client";
 import {
@@ -3155,9 +3156,7 @@ export function KanbanBoard({
         (file) => resolveAttachmentMimeType(file.type, file.name) === null
       );
       if (unsupportedFile) {
-        setTaskCommentsError(
-          "Unsupported file type. Use PDF, image, text, CSV, or JSON."
-        );
+        setTaskCommentsError(UNSUPPORTED_ATTACHMENT_TYPE_ERROR);
         return;
       }
       if (

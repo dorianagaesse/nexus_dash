@@ -33,10 +33,12 @@ import {
   normalizeTaskLabel,
 } from "@/lib/task-label";
 import {
+  ALLOWED_ATTACHMENT_MIME_TYPES,
   DIRECT_UPLOAD_MAX_ATTACHMENT_FILE_SIZE_BYTES,
   DIRECT_UPLOAD_MAX_ATTACHMENT_FILE_SIZE_LABEL,
   MAX_ATTACHMENT_FILE_SIZE_BYTES,
   MAX_ATTACHMENT_FILE_SIZE_LABEL,
+  UNSUPPORTED_ATTACHMENT_TYPE_ERROR,
 } from "@/lib/task-attachment";
 import { uploadFilesDirectInBackground } from "@/lib/direct-upload-client";
 import { fetchProjectActivityMutation } from "@/lib/project-activity-client";
@@ -213,7 +215,7 @@ export function CreateTaskDialog({
       case "attachment-file-too-large":
         return attachmentFileSizeErrorMessage;
       case "attachment-file-type-invalid":
-        return "Unsupported attachment file type. Use PDF, image, text, CSV, or JSON.";
+        return UNSUPPORTED_ATTACHMENT_TYPE_ERROR;
       case "create-failed":
         return "Could not create task. Please retry.";
       case "related-tasks-invalid":
@@ -712,6 +714,7 @@ export function CreateTaskDialog({
                             id="task-create-attachment-files"
                             type="file"
                             name="attachmentFiles"
+                            accept={ALLOWED_ATTACHMENT_MIME_TYPES.join(",")}
                             multiple
                             onChange={(event) => {
                               const nextFiles = Array.from(event.target.files ?? []);

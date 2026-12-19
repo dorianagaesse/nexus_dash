@@ -1605,7 +1605,7 @@ describe("task comments route", () => {
       projectId: "project-1",
     });
     prismaMock.taskAttachment.findMany.mockResolvedValue([
-      { id: "attachment-3", kind: "file", mimeType: "application/zip" },
+      { id: "attachment-3", kind: "file", mimeType: "application/x-msdownload" },
     ]);
 
     const response = await POST(
@@ -1615,7 +1615,7 @@ describe("task comments route", () => {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
-            content: "<p>Archive attached</p>",
+            content: "<p>Installer attached</p>",
             attachmentIds: ["attachment-3"],
           }),
         }

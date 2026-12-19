@@ -2686,6 +2686,7 @@ function TaskEditContent({
               key={fileInputKey}
               id="task-edit-attachment-file"
               type="file"
+              accept={ALLOWED_ATTACHMENT_MIME_TYPES.join(",")}
               onChange={(event) => void onAddFileAttachment(event.target.files?.[0] ?? null)}
               className="hidden"
             />

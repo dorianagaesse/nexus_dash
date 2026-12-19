@@ -418,7 +418,7 @@ export const AGENT_API_ENDPOINTS: ReadonlyArray<AgentApiEndpointDefinition> = [
     notes: [
       "Task comments preserve line breaks and can subsequently be edited via PATCH.",
       "Prefer reactions to existing comments for acknowledgments, agreement, thanks, or confirmation whenever they convey the full message, keeping comment counts low. Use text for new information, questions, blockers, decisions, or required pickup/completion evidence. Read reactions first: POST toggles the same emoji off or replaces your previous emoji.",
-      "A comment may include up to 10 previously uploaded file attachment ids (images, PDF, text, Markdown, CSV, or JSON); content may be empty when at least one file is attached.",
+      "A comment may include up to 10 previously uploaded file attachment ids (PDF, images, audio, video, text, Markdown, CSV, JSON, ZIP, or Office documents); content may be empty when at least one file is attached.",
       "Agent-authored comments display the current author name and descriptive labels across all linked comments. No agent suffix is appended; author.kind identifies agent authors. Rotation, revocation and key deletion retain the public identity. Previously orphaned comments use saved attribution.",
       "A bare `@username` resolves when that account username is unique in the project, even if the account has no discriminator. For tagged accounts you can use the full `@username#1234` or submit mentionSelections with the visible username.",
       "Check notifiedUserIds in the 201 response for the intended human user ID to confirm an in-app notification. Email delivery and recipient reads are separate.",

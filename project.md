@@ -61,7 +61,8 @@ NexusDash is a personal/team execution workspace that keeps project planning, de
   - audit trail for credential lifecycle and request use
   - hosted agent onboarding at `/docs/agent/v1` with account-level developer entry and OpenAPI JSON contract
 - Attachment system for tasks and context cards:
-  - Link + file attachments
+  - Link + file attachments (PDF, images, audio, video, text, CSV, JSON, ZIP, and Office documents)
+  - Inline preview for images, PDFs, audio, and video; download links for other allowed types
   - Local storage provider and Cloudflare R2 provider
   - Provider-aware upload flows (form upload + direct upload pipeline)
 - Per-user Google Calendar credential ownership and per-user calendar target setting (`/account/settings`).

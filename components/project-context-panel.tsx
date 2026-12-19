@@ -53,6 +53,7 @@ import {
   MAX_ATTACHMENT_FILE_SIZE_BYTES,
   MAX_ATTACHMENT_FILE_SIZE_LABEL,
   normalizeAttachmentUrl,
+  UNSUPPORTED_ATTACHMENT_TYPE_ERROR,
 } from "@/lib/task-attachment";
 import {
   uploadFileAttachmentDirect,
@@ -774,7 +775,7 @@ export function ProjectContextPanel({
       case "attachment-file-too-large":
         return attachmentFileSizeErrorMessage;
       case "attachment-file-type-invalid":
-        return "Unsupported attachment file type. Use PDF, image, text, CSV, or JSON.";
+        return UNSUPPORTED_ATTACHMENT_TYPE_ERROR;
       case "context-card-missing":
         return "Context card identifier is missing.";
       case "context-card-not-found":

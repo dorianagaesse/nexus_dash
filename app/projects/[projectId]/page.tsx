@@ -29,7 +29,10 @@ import {
   getProjectSummaryById,
   listProjectCollaborators,
 } from "@/lib/services/project-service";
-import { MAX_ATTACHMENT_FILE_SIZE_LABEL } from "@/lib/task-attachment";
+import {
+  MAX_ATTACHMENT_FILE_SIZE_LABEL,
+  UNSUPPORTED_ATTACHMENT_TYPE_ERROR,
+} from "@/lib/task-attachment";
 
 import { KanbanBoardSection, KanbanBoardSkeleton } from "./kanban-board-section";
 import {
@@ -71,8 +74,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   "attachment-link-invalid":
     "One or more attachment links are invalid. Use http:// or https:// URLs.",
   "attachment-file-too-large": `Attachment files must be ${MAX_ATTACHMENT_FILE_SIZE_LABEL} or smaller.`,
-  "attachment-file-type-invalid":
-    "Unsupported attachment file type. Use PDF, image, text, CSV, or JSON.",
+  "attachment-file-type-invalid": UNSUPPORTED_ATTACHMENT_TYPE_ERROR,
   "context-card-missing": "Context card identifier is missing.",
   "context-card-not-found": "Context card not found.",
   "context-title-too-short": "Context card title must be at least 2 characters long.",

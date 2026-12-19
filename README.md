@@ -386,10 +386,17 @@ Supported kinds:
 Allowed file types:
 
 - PDF
-- JPEG / PNG / WebP
+- JPEG / PNG / WebP / HEIC / AVIF / GIF
+- Audio: WAV / MP3 / M4A / AAC / OGG / Opus / FLAC / WebM
+- Video: MP4 / WebM / MOV
 - TXT / Markdown
 - CSV
 - JSON
+- ZIP
+- Office documents: DOCX / XLSX / PPTX
+
+Images, PDFs, audio, and video open in an inline preview; other allowed types
+download directly.
 
 Upload limits:
 

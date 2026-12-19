@@ -9,8 +9,14 @@ describe("attachment-input-service", () => {
     expect(validateAttachmentFiles([file])).toBeNull();
   });
 
+  test("accepts audio files when mime type is inferred from filename extension", () => {
+    const file = new File(["binary"], "recording.WAV", { type: "" });
+
+    expect(validateAttachmentFiles([file])).toBeNull();
+  });
+
   test("rejects unsupported file extensions when mime type is missing", () => {
-    const file = new File(["binary"], "archive.zip", { type: "" });
+    const file = new File(["binary"], "installer.exe", { type: "" });
 
     expect(validateAttachmentFiles([file])).toBe("attachment-file-type-invalid");
   });
