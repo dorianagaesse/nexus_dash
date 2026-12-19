@@ -1,0 +1,22 @@
+export function stripHtml(value) {
+  return String(value ?? "")
+    .replace(/<\/(p|div|li|h[1-6])>/gi, "\n")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+export function formatTaskSummaryLine(task) {
+  const ref = task.reference ?? task.id;
+  const assignee = task.assignee?.displayName
+    ? ` · assignee: ${task.assignee.displayName}`
+    : "";
+  return `${ref}  [${task.status}]  ${task.title}  (id: ${task.id}${assignee})`;
+}
