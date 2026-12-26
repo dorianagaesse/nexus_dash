@@ -137,6 +137,7 @@ function buildGuideSections({
   envBlock: string;
   tokenExchangeExample: string;
 }): Record<GuideSectionId, AgentGuideSection> {
+  const origin = new URL(docsLinks.docsUrl).origin;
   const documentationActions = (
     <>
       <Button asChild variant="outline" className="rounded-full px-4">
@@ -144,6 +145,9 @@ function buildGuideSections({
       </Button>
       <Button asChild variant="outline" className="rounded-full px-4">
         <a href={docsLinks.openApiUrl}>OpenAPI JSON</a>
+      </Button>
+      <Button asChild variant="outline" className="rounded-full px-4">
+        <a href={`${origin}/api/cli/skill`}>Global skill</a>
       </Button>
     </>
   );
@@ -159,15 +163,16 @@ function buildGuideSections({
         <>
           <div className="flex flex-wrap gap-2">{documentationActions}</div>
           <div className="space-y-2 text-sm">
-            <h3 className="font-semibold">Standalone nd CLI (browser-approved)</h3>
+            <h3 className="font-semibold">Standalone nd CLI &amp; global agent skill (recommended)</h3>
             <p>Install <code>nd</code> on any machine without cloning the repository, approve
-              an existing project identity in your browser, and start your coding client
-              normally. The CLI stores the installation grant in the OS credential vault
-              and handles session renewal behind task commands.</p>
-            <CodeBlock value={`npm install -g ${new URL(docsLinks.docsUrl).origin}/api/cli/nd.tgz\nnd login${new URL(docsLinks.docsUrl).origin !== "https://nexus-dash.app" ? ` --base ${new URL(docsLinks.docsUrl).origin}` : ""}\nnd tasks search "release"\nnd task comment ND-123 "Ready for review"`} />
+              an existing project identity in your browser, and install the compact global{" "}
+              <code>nexusdash</code> skill so coding clients discover <code>nd</code> automatically
+              from any repository with zero upfront MCP schema tokens.</p>
+            <CodeBlock value={`npm install -g ${origin}/api/cli/nd.tgz\nnd login${origin !== "https://nexus-dash.app" ? ` --base ${origin}` : ""}\nnd skill install`} />
             <p className="text-xs text-muted-foreground">Selection granularity is per CLI profile
               (<code>ND_PROFILE</code>, default <code>default</code>, or <code>--profile NAME</code>),
-              with no mutable global switch so concurrent executions keep their bound actor.</p>
+              with no mutable global switch so concurrent executions keep their bound actor.
+              Raw skill file: <code>{origin}/api/cli/skill</code>.</p>
             <h3 className="font-semibold">Use your current client</h3>
             <p>Pair an authorized identity once in your own terminal. Keep the broker
               running separately, then open a session from your existing client&apos;s

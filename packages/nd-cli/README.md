@@ -22,6 +22,17 @@ nd login
 
 `nd login` opens `/cli/authorize` in your browser with an eight-character confirmation code. Sign in as the project owner, choose the project and existing agent identity (for example **Oscar**), review or narrow the installation permissions, and approve. The 90-day installation grant and cached runtime bearers are stored in the OS credential vault (Windows DPAPI, macOS Keychain, or Linux Secret Service), outside any repository checkout.
 
+## Install the global agent skill (ND-1014)
+
+Install the bundled compact `nexusdash` skill once so coding clients (Antigravity, Codex, Claude Code, Gemini CLI) discover `nd` automatically from any repository without needing CLI commands in your prompts:
+
+```sh
+nd skill install
+nd skill status
+```
+
+`nd skill install` writes `~/.agents/skills/nexusdash/SKILL.md` and syncs into any detected `~/.gemini/skills`, `~/.claude/skills`, or `~/.codex/skills` directories (pass `--all`, `--target <name>`, or `--dir <path>` to customize; `nd skill uninstall` removes it cleanly). The same skill is also served at `GET /api/cli/skill`.
+
 ## Work from a normally started coding client
 
 Open Codex, Claude Code, Gemini CLI, or any terminal-capable coding client normally and give it the task. No pairing codes, broker setup commands, credentials, or session IDs are needed in the conversation:

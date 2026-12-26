@@ -38,9 +38,21 @@ coding model:
    saved in the OS credential vault (`~/.nexusdash/vault` via Windows DPAPI,
    macOS Keychain, or Linux Secret Service), with non-secret profile metadata in
    `~/.nexusdash/cli/profiles/<profile>.json`.
-4. Start your coding client normally and give it the task. The model uses task
-   commands directly with zero pairing codes, broker setup, credentials, or
-   session IDs:
+4. Install the global `nexusdash` agent skill once so coding clients outside
+   the `nexus_dash` checkout discover `nd` automatically with progressive
+   `--help` lookup and zero upfront MCP schema bloat:
+
+   ```sh
+   nd skill install
+   nd skill status
+   ```
+
+   This writes `~/.agents/skills/nexusdash/SKILL.md` plus any detected client
+   directories (`~/.gemini/skills`, `~/.claude/skills`, `~/.codex/skills`). The
+   raw skill markdown is also served at `GET /api/cli/skill`.
+5. Start your coding client normally (in any folder) and give it a plain
+   task-only prompt. The model uses `nd` commands directly with zero pairing
+   codes, broker setup, credentials, or session IDs:
 
    ```sh
    nd tasks search "ND-950"
