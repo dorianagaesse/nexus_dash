@@ -96,7 +96,14 @@ export async function readProfile(profile, options = {}) {
     throw error;
   }
 
-  const parsed = JSON.parse(raw);
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error(
+      `Profile "${resolved}" metadata is corrupted. Run "${reconnectCommand(resolved)} --replace" to reinitialize it.`
+    );
+  }
   if (
     !parsed ||
     parsed.version !== 1 ||

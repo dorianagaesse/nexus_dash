@@ -116,7 +116,15 @@ export async function loginWithBrowser(options) {
   const origin = normalizeBaseOrigin(options.base);
   const vault = options.vault;
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
-  const existing = await readProfile(profile, { homeDir: options.homeDir });
+  let existing = null;
+  try {
+    existing = await readProfile(profile, { homeDir: options.homeDir });
+  } catch (error) {
+    if (!options.replace) {
+      throw error;
+    }
+    existing = null;
+  }
 
   if (existing && existing.origin !== origin && !options.replace) {
     throw new Error(
