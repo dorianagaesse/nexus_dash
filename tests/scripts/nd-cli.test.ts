@@ -642,4 +642,79 @@ describe("standalone nd CLI", () => {
     ).toBe(0);
     expect(err).toEqual([]);
   });
+
+  test("nd login --replace recovers from corrupted profile metadata", async () => {
+    const homeDir = await makeTempDir("nd950-corrupt-profile-");
+    const vault = createMemoryVault();
+    const { mkdir } = await import("node:fs/promises");
+    await mkdir(join(homeDir, "cli", "profiles"), { recursive: true });
+    await writeFile(
+      join(homeDir, "cli", "profiles", "default.json"),
+      JSON.stringify({ version: 1, profile: "default", origin: "https://nexus-dash.app" }),
+      "utf8"
+    );
+
+    const fetchMock = vi.fn(async (input: URL | string, init?: RequestInit) => {
+      const url = new URL(String(input));
+      const body = init?.body ? JSON.parse(String(init.body)) : {};
+      if (url.pathname === "/api/auth/agent/cli" && body.operation === "begin") {
+        return Response.json(
+          {
+            requestId: "req-fix",
+            userCode: "FIX1-2345",
+            pollSecret: "poll-fix",
+            authorizePath: "/cli/authorize?code=FIX1-2345",
+            expiresAt: new Date(Date.now() + 600_000).toISOString(),
+            intervalSeconds: 1,
+          },
+          { status: 201 }
+        );
+      }
+      if (url.pathname === "/api/auth/agent/cli" && body.operation === "poll") {
+        return Response.json({
+          status: "approved",
+          projectId: "proj-1",
+          projectName: "CLI Test",
+          identityId: "oscar",
+          identityName: "Oscar",
+          descriptiveLabels: [],
+          deviceId: "dev-recovered",
+          deviceName: "Laptop",
+          scopes: ["task:read"],
+          canMoveTasksToDone: false,
+          deviceExpiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+        });
+      }
+      throw new Error(`Unhandled URL: ${url}`);
+    });
+
+    await expect(
+      runCli(["login", "--base", "https://nexus-dash.app", "--no-browser"], {
+        homeDir,
+        vault,
+        fetchImpl: fetchMock,
+        pollIntervalMs: 5,
+        stdout: () => {},
+      })
+    ).rejects.toThrow(/metadata is corrupted.*nd login --replace/i);
+
+    const out: string[] = [];
+    expect(
+      await runCli(
+        ["login", "--base", "https://nexus-dash.app", "--replace", "--no-browser"],
+        {
+          homeDir,
+          vault,
+          fetchImpl: fetchMock,
+          pollIntervalMs: 5,
+          stdout: (line: string) => out.push(line),
+        }
+      )
+    ).toBe(0);
+    expect(out.join("\n")).toContain('Connected profile "default" to identity "Oscar" (oscar)');
+    expect(await readProfile("default", { homeDir })).toMatchObject({
+      identityId: "oscar",
+      deviceId: "dev-recovered",
+    });
+  });
 });
