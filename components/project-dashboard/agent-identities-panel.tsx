@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Bot,
+  Check,
   ChevronDown,
   ChevronRight,
+  Copy,
   Plus,
   RefreshCw,
 } from "lucide-react";
@@ -59,10 +61,12 @@ const PAIRING_POLL_ERROR =
   "Pairing status could not be checked. Refresh identities to try again.";
 const fieldClass =
   "min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-const statusClass =
-  "inline-flex shrink-0 items-center rounded-full border border-border px-2 py-1 text-xs font-medium text-muted-foreground";
-const summaryClass =
-  "flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-md py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden";
+const statusClass = (state: string) =>
+  state === "Active"
+    ? "inline-flex shrink-0 items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300"
+    : "inline-flex shrink-0 items-center rounded-full border border-border bg-muted/40 px-2.5 py-0.5 text-xs font-medium text-muted-foreground";
+const quietSummaryClass =
+  "flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-md py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden";
 const date = (v: string) => new Date(v).toLocaleString();
 const describePermissions = (scopes: AgentScope[]) =>
   scopes
@@ -139,11 +143,16 @@ export function AgentIdentitiesPanel({ projectId }: { projectId: string }) {
   const [appOrigin, setAppOrigin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [confirmDeactivate, setConfirmDeactivate] = useState(false);
+  const [copiedCli, setCopiedCli] = useState(false);
+  const [copyCliError, setCopyCliError] = useState<string | null>(null);
   const selected = identities.find((i) => i.id === selectedId);
   const selectedIdentityState = selected
     ? agentIdentityState(selected, now)
     : null;
   const canLaunch = selectedIdentityState === "Active";
+  const cliSetupCommands = selected
+    ? `npm install -g ${appOrigin || "https://nexus-dash.app"}/api/cli/nd.tgz\nnd login${appOrigin && appOrigin !== "https://nexus-dash.app" ? ` --base ${appOrigin}` : ""} --project ${projectId} --identity ${selected.id}\nnd skill install`
+    : "";
   const pairingDevice = selected?.devices.find(d => d.id === pairing?.deviceId);
   const pairingState = pairingDevice ? agentDeviceState(pairingDevice, now) : "Expired";
   const pendingUntil = Math.max(0, ...(selected?.devices.filter(d => agentDeviceState(d, now) === "Pending pairing").map(d => Date.parse(d.pairingExpiresAt)) ?? []));
@@ -189,6 +198,21 @@ export function AgentIdentitiesPanel({ projectId }: { projectId: string }) {
   useEffect(() => {
     if (pairingState !== "Pending pairing") setPairing(value => value?.code ? { ...value, code: null } : value);
   }, [pairingState]);
+  useEffect(() => {
+    if (!copiedCli) return;
+    const timer = window.setTimeout(() => setCopiedCli(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [copiedCli]);
+  const copyCliCommands = async () => {
+    if (!cliSetupCommands) return;
+    setCopyCliError(null);
+    try {
+      await navigator.clipboard.writeText(cliSetupCommands);
+      setCopiedCli(true);
+    } catch {
+      setCopyCliError("Could not copy automatically. Select the commands and copy manually.");
+    }
+  };
   const mutate = async (command: Record<string, unknown>) => {
     setBusy(true);
     setError(null);
@@ -229,20 +253,22 @@ export function AgentIdentitiesPanel({ projectId }: { projectId: string }) {
     setEditing(false);
     setPairing(null);
     setConfirmDeactivate(false);
+    setCopiedCli(false);
+    setCopyCliError(null);
     setDeviceName("");
     setDeviceScopes(identity.scopes);
     setDeviceDone(identity.canMoveTasksToDone);
   };
   return (
-    <section aria-label="Agent identities" className="min-w-0 space-y-6">
+    <section aria-label="Agent identities" className="min-w-0 space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1 basis-72">
           <h3 className="text-xl font-semibold tracking-tight">
             Agent identities
           </h3>
           <p className="mt-1 max-w-md text-sm leading-relaxed text-muted-foreground">
-            One agent across devices and coding clients. Every launch has its
-            own session.
+            Reuse one identity across devices and coding clients with the standalone{" "}
+            <code className="font-mono text-xs text-foreground">nd</code> CLI.
           </p>
         </div>
         <div className="flex w-full flex-wrap gap-2 sm:w-auto">
@@ -345,7 +371,7 @@ export function AgentIdentitiesPanel({ projectId }: { projectId: string }) {
                 {deviceSummary(identity, now)}
               </span>
             </span>
-            <span className={statusClass}>
+            <span className={statusClass(agentIdentityState(identity, now))}>
               {agentIdentityState(identity, now)}
             </span>
             <ChevronRight
@@ -441,11 +467,29 @@ export function AgentIdentitiesPanel({ projectId }: { projectId: string }) {
       {selected && !editing && (
         <div className="min-w-0 space-y-6 border-t pt-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0 flex-1 basis-48">
-              <h4 className="break-words text-lg font-semibold tracking-tight [overflow-wrap:anywhere]">
-                {selected.name}
-              </h4>
-              <details className="mt-1 text-xs text-muted-foreground"><summary className="cursor-pointer">Identity details</summary><p className="break-all">Identity ID: {selected.id}</p><p>{selected.identityMode ? "Runtime identity" : "Legacy credentials and paired devices share this actor and its history."}</p></details>
+            <div className="min-w-0 flex-1 basis-48 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h4 className="break-words text-lg font-semibold tracking-tight [overflow-wrap:anywhere]">
+                  {selected.name}
+                </h4>
+                {selectedIdentityState && (
+                  <span className={statusClass(selectedIdentityState)}>
+                    {selectedIdentityState}
+                  </span>
+                )}
+                <AgentCredentialDescriptiveLabels
+                  labels={selected.descriptiveLabels}
+                />
+              </div>
+              <details className="text-xs text-muted-foreground">
+                <summary className="cursor-pointer">Identity details</summary>
+                <p className="mt-1 break-all">Identity ID: {selected.id}</p>
+                <p>
+                  {selected.identityMode
+                    ? "Runtime identity"
+                    : "Legacy credentials and paired devices share this actor and its history."}
+                </p>
+              </details>
             </div>
             <Button
               size="sm"
@@ -465,121 +509,74 @@ export function AgentIdentitiesPanel({ projectId }: { projectId: string }) {
               Edit identity
             </Button>
           </div>
-          <dl className="grid gap-3 text-sm sm:grid-cols-[minmax(0,1fr)_auto]">
+          <dl className="grid gap-3 rounded-lg bg-muted/30 px-4 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_auto]">
             <div className="min-w-0">
-              <dt className="font-medium">Permissions</dt>
-              <dd className="mt-1 leading-relaxed text-muted-foreground">
+              <dt className="text-xs font-medium text-muted-foreground">Permissions</dt>
+              <dd className="mt-0.5 leading-relaxed text-foreground">
                 {describePermissions(selected.scopes)}
               </dd>
             </div>
             <div>
-              <dt className="font-medium">Move tasks to Done</dt>
-              <dd className="mt-1 text-muted-foreground">
+              <dt className="text-xs font-medium text-muted-foreground">Move tasks to Done</dt>
+              <dd className="mt-0.5 font-medium text-foreground">
                 {selected.canMoveTasksToDone && selected.scopes.includes("task:write") ? "Allowed" : "Not allowed"}
               </dd>
             </div>
           </dl>
+          {!selected.revokedAt && canLaunch && (
+            <section
+              aria-label="Connect standalone nd CLI"
+              className="space-y-3 rounded-lg border border-border bg-muted/20 p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h5 className="text-sm font-semibold text-foreground">
+                  Connect standalone nd CLI &amp; agent skill
+                </h5>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="min-h-9"
+                  onClick={() => void copyCliCommands()}
+                >
+                  {copiedCli ? (
+                    <>
+                      <Check className="size-3.5" aria-hidden />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="size-3.5" aria-hidden />
+                      Copy commands
+                    </>
+                  )}
+                </Button>
+              </div>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Run on any machine outside the repo to pair {selected.name} via browser and install the global{" "}
+                <code className="font-mono text-foreground">nexusdash</code> skill.
+              </p>
+              <code className="block min-w-0 max-w-full overflow-x-auto whitespace-pre-wrap break-all rounded-md border border-border bg-background px-3 py-2.5 font-mono text-xs leading-relaxed text-foreground">
+                {cliSetupCommands}
+              </code>
+              {copyCliError && (
+                <p role="alert" className="text-xs text-destructive">
+                  {copyCliError}
+                </p>
+              )}
+              <p className="text-xs text-muted-foreground">
+                Skill file:{" "}
+                <a
+                  href={`${appOrigin || ""}/api/cli/skill`}
+                  className="underline underline-offset-4 hover:text-foreground"
+                >
+                  /api/cli/skill
+                </a>
+              </p>
+            </section>
+          )}
           <AgentDeviceAccess key={selected.id} identity={selected} now={now} busy={busy} mutate={mutate}
             onLaunch={device => setPairing({ deviceId: device.id, code: null, expiresAt: device.pairingExpiresAt })} />
-          {!selected.revokedAt && canLaunch && (
-            <details open className="group border-t pt-2">
-              <summary className={summaryClass}>
-                Connect standalone nd CLI &amp; agent skill (recommended)
-                <ChevronDown
-                  className="size-4 shrink-0 text-muted-foreground group-open:rotate-180"
-                  aria-hidden
-                />
-              </summary>
-              <div className="mt-3 space-y-3 pb-2 text-sm text-muted-foreground">
-                <p>
-                  On any machine with Node.js, install <code>nd</code> outside
-                  the repository checkout, approve {selected.name} in your
-                  browser, and install the global <code>nexusdash</code> skill
-                  so coding agents use <code>nd</code> automatically from plain
-                  task prompts.
-                </p>
-                <code className="block min-w-0 max-w-full overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-border bg-muted/40 p-3 font-mono text-xs text-foreground">
-                  {`npm install -g ${appOrigin || "https://nexus-dash.app"}/api/cli/nd.tgz\nnd login${appOrigin && appOrigin !== "https://nexus-dash.app" ? ` --base ${appOrigin}` : ""} --project ${projectId} --identity ${selected.id}\nnd skill install`}
-                </code>
-                <p className="text-xs">
-                  Each installation gets its own revocable 90-day grant above
-                  with zero broker setup or session IDs. You can also inspect
-                  the skill directly at{" "}
-                  <a
-                    href={`${appOrigin || ""}/api/cli/skill`}
-                    className="underline underline-offset-4 hover:text-foreground"
-                  >
-                    /api/cli/skill
-                  </a>
-                  .
-                </p>
-              </div>
-            </details>
-          )}
-          {!selected.revokedAt && (
-            <details className="group border-t pt-2">
-              <summary className={summaryClass}>
-                Authorize a device
-                <ChevronDown
-                  className="size-4 shrink-0 text-muted-foreground group-open:rotate-180"
-                  aria-hidden
-                />
-              </summary>
-              <form
-                className="mt-3 space-y-5 pb-2"
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  if (!effectiveDeviceScopes.length) return;
-                  await mutate({
-                    operation: "authorize-device",
-                    identityId: selected.id,
-                    name: deviceName,
-                    scopes: effectiveDeviceScopes,
-                    canMoveTasksToDone: effectiveDeviceDone,
-                  });
-                }}
-              >
-                <p className="text-sm text-muted-foreground">
-                  Authorize this device for {selected.name} only, for 90 days.
-                  Its permissions cannot exceed this identity’s permissions.
-                </p>
-                <label className="block space-y-1 text-sm">
-                  Device name
-                  <input
-                    className={fieldClass}
-                    required
-                    maxLength={80}
-                    value={deviceName}
-                    onChange={(e) => setDeviceName(e.target.value)}
-                    placeholder="Work laptop"
-                  />
-                </label>
-                <ScopeChoices
-                  scopes={effectiveDeviceScopes}
-                  onChange={setDeviceScopes}
-                  allowed={selected.scopes}
-                />
-                {selected.canMoveTasksToDone && (
-                  <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-                    <input
-                      className="size-4 shrink-0 accent-primary focus-visible:ring-2 focus-visible:ring-ring"
-                      type="checkbox"
-                      checked={effectiveDeviceDone}
-                      onChange={(e) => setDeviceDone(e.target.checked)}
-                    />
-                    Allow Done moves from this device (requires Tasks edit)
-                  </label>
-                )}
-                <Button
-                  type="submit"
-                  className="min-h-11"
-                  disabled={busy || !effectiveDeviceScopes.length}
-                >
-                  Generate pairing code
-                </Button>
-              </form>
-            </details>
-          )}
           {pairing && (
             <AgentPairingGuidance
               key={pairing.deviceId}
@@ -593,41 +590,107 @@ export function AgentIdentitiesPanel({ projectId }: { projectId: string }) {
               onDismiss={() => setPairing(null)}
             />
           )}
-          <details className="group border-t pt-2">
-            <summary className={summaryClass}>
-              Recent activity
-              <ChevronDown
-                className="size-4 shrink-0 text-muted-foreground group-open:rotate-180"
-                aria-hidden
-              />
-            </summary>
-            <ul className="mt-2 divide-y divide-border">
-              {selected.auditEvents.map((a) => (
-                <li
-                  key={a.id}
-                  className="break-words py-3 text-xs leading-relaxed [overflow-wrap:anywhere]"
+          <div className="space-y-1 border-t pt-4">
+            {!selected.revokedAt && (
+              <details className="group">
+                <summary className={quietSummaryClass}>
+                  Authorize a device
+                  <ChevronDown
+                    className="size-4 shrink-0 text-muted-foreground group-open:rotate-180"
+                    aria-hidden
+                  />
+                </summary>
+                <form
+                  className="mt-3 space-y-5 pb-3"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!effectiveDeviceScopes.length) return;
+                    await mutate({
+                      operation: "authorize-device",
+                      identityId: selected.id,
+                      name: deviceName,
+                      scopes: effectiveDeviceScopes,
+                      canMoveTasksToDone: effectiveDeviceDone,
+                    });
+                  }}
                 >
-                  <span>
-                    {String(a.metadata?.operation ?? a.action).replaceAll(
-                      "_",
-                      " "
-                    )}
-                    {a.metadata?.client ? ` · ${a.metadata.client}` : ""}
-                    {a.metadata?.deviceName
-                      ? ` · ${a.metadata.deviceName}`
-                      : ""}
-                    {a.metadata?.path ? ` · ${a.metadata.path}` : ""}
-                  </span>
-                  <span className="block text-muted-foreground">
-                    {date(a.createdAt)}
-                    {a.metadata?.sessionId
-                      ? ` · Session ${a.metadata.sessionId}`
-                      : ""}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </details>
+                  <p className="text-sm text-muted-foreground">
+                    Legacy pairing-code flow: authorize a device for {selected.name} only, for 90 days.
+                    Its permissions cannot exceed this identity’s permissions.
+                  </p>
+                  <label className="block space-y-1 text-sm">
+                    Device name
+                    <input
+                      className={fieldClass}
+                      required
+                      maxLength={80}
+                      value={deviceName}
+                      onChange={(e) => setDeviceName(e.target.value)}
+                      placeholder="Work laptop"
+                    />
+                  </label>
+                  <ScopeChoices
+                    scopes={effectiveDeviceScopes}
+                    onChange={setDeviceScopes}
+                    allowed={selected.scopes}
+                  />
+                  {selected.canMoveTasksToDone && (
+                    <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+                      <input
+                        className="size-4 shrink-0 accent-primary focus-visible:ring-2 focus-visible:ring-ring"
+                        type="checkbox"
+                        checked={effectiveDeviceDone}
+                        onChange={(e) => setDeviceDone(e.target.checked)}
+                      />
+                      Allow Done moves from this device (requires Tasks edit)
+                    </label>
+                  )}
+                  <Button
+                    type="submit"
+                    className="min-h-11"
+                    disabled={busy || !effectiveDeviceScopes.length}
+                  >
+                    Generate pairing code
+                  </Button>
+                </form>
+              </details>
+            )}
+            <details className="group">
+              <summary className={quietSummaryClass}>
+                Recent activity
+                <ChevronDown
+                  className="size-4 shrink-0 text-muted-foreground group-open:rotate-180"
+                  aria-hidden
+                />
+              </summary>
+              <ul className="mt-2 divide-y divide-border">
+                {selected.auditEvents.map((a) => (
+                  <li
+                    key={a.id}
+                    className="break-words py-2.5 text-xs leading-relaxed [overflow-wrap:anywhere]"
+                  >
+                    <span>
+                      {String(a.metadata?.operation ?? a.action).replaceAll(
+                        "_",
+                        " "
+                      )}
+                      {a.metadata?.client ? ` · ${a.metadata.client}` : ""}
+                      {a.metadata?.deviceName
+                        ? ` · ${a.metadata.deviceName}`
+                        : ""}
+                      {a.metadata?.path ? ` · ${a.metadata.path}` : ""}
+                    </span>
+                    <span className="block text-muted-foreground">
+                      {date(a.createdAt)}
+                      {a.metadata?.sessionId
+                        ? ` · Session ${a.metadata.sessionId}`
+                        : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </div>
           {!selected.revokedAt && (
             <div className="flex flex-wrap items-center gap-3 border-t pt-5">
               <p className="min-w-0 flex-1 basis-64 text-xs leading-relaxed text-muted-foreground">

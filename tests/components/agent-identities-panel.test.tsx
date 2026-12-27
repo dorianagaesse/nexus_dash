@@ -278,21 +278,40 @@ describe("AgentIdentitiesPanel device grants", () => {
     expect(deviceForm.textContent).not.toContain("Reserved capabilities");
   });
 
-  test("promotes standalone nd CLI and global skill above legacy device pairing", async () => {
-    const summaries = Array.from(container.querySelectorAll("details > summary")).map((el) =>
-      el.textContent?.trim()
+  test("promotes standalone nd CLI with copy action above devices and collapsed legacy pairing", async () => {
+    const cliSection = container.querySelector<HTMLElement>(
+      'section[aria-label="Connect standalone nd CLI"]'
     );
-    const cliIndex = summaries.findIndex((text) =>
-      text?.includes("Connect standalone nd CLI & agent skill")
+    const devicesSection = container.querySelector<HTMLElement>(
+      'section[aria-label="Device authorizations"]'
     );
-    const deviceIndex = summaries.findIndex((text) => text === "Authorize a device");
-    expect(cliIndex).toBeGreaterThanOrEqual(0);
-    expect(deviceIndex).toBeGreaterThan(cliIndex);
+    const authorizeSummary = Array.from(
+      container.querySelectorAll("details > summary")
+    ).find((el) => el.textContent?.trim() === "Authorize a device");
+    expect(cliSection).not.toBeNull();
+    expect(devicesSection).not.toBeNull();
+    expect(authorizeSummary).toBeDefined();
+    expect(
+      cliSection!.compareDocumentPosition(devicesSection!) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      devicesSection!.compareDocumentPosition(authorizeSummary!) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(authorizeSummary!.closest("details")?.hasAttribute("open")).toBe(false);
+    expect(cliSection!.textContent).toContain("nd skill install");
+    expect(cliSection!.querySelector('a[href$="/api/cli/skill"]')).not.toBeNull();
 
-    const cliDetails = container.querySelectorAll("details")[cliIndex]!;
-    expect(cliDetails.hasAttribute("open")).toBe(true);
-    expect(cliDetails.textContent).toContain("nd skill install");
-    expect(cliDetails.querySelector('a[href$="/api/cli/skill"]')).not.toBeNull();
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    await click(button("Copy commands"));
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(writeText.mock.calls[0]?.[0]).toContain("nd skill install");
+    expect(container.textContent).toContain("Copied");
   });
 
 });
