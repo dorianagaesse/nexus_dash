@@ -18,6 +18,7 @@ test("owners manage current author labels across all comments and credential lif
     await page.goto(`/projects/${project.id}`);
     await page.getByRole("button", { name: "Share project" }).click();
     await page.getByRole("button", { name: "Agent access", exact: true }).click();
+    await page.getByRole("button", { name: "Advanced & legacy", exact: true }).click();
     await page.getByText("Legacy API credentials", { exact: true }).click();
     await page.getByRole("button", { name: "New credential", exact: true }).click();
     await page.locator("#project-agent-label").fill(name);
@@ -129,6 +130,7 @@ test("owners manage current author labels across all comments and credential lif
     await page.reload();
     await page.getByRole("button", { name: "Share project" }).click();
     await page.getByRole("button", { name: "Agent access", exact: true }).click();
+    await page.getByRole("button", { name: "Advanced & legacy", exact: true }).click();
     await page.getByText("Legacy API credentials", { exact: true }).click();
     const directory = page.getByRole("region", { name: "Agent access", exact: true });
     await expect(directory.getByRole("group", { name: "Descriptive labels", exact: true })).toContainText("GPT-6.1");

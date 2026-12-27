@@ -54,7 +54,17 @@ describe("AgentIdentitiesPanel device grants", () => {
     await act(async () => element.click());
   }
 
+  async function openAdvanced() {
+    const toggle = Array.from(container.querySelectorAll("button")).find(
+      (element) => element.textContent?.trim() === "Advanced & legacy"
+    );
+    if (toggle && toggle.getAttribute("aria-expanded") !== "true") {
+      await click(toggle);
+    }
+  }
+
   async function authorize() {
+    await openAdvanced();
     const name = input("Device name");
     await act(async () => {
       Object.getOwnPropertyDescriptor(
@@ -131,6 +141,7 @@ describe("AgentIdentitiesPanel device grants", () => {
     await click(input("Allow moving tasks to Done"));
     await click(button("Save identity"));
 
+    await openAdvanced();
     expect(container.textContent).not.toContain(
       "Allow Done moves from this device"
     );
@@ -151,6 +162,7 @@ describe("AgentIdentitiesPanel device grants", () => {
   });
 
   test("disables pairing when refresh removes all selected device scopes and preserves narrower choices", async () => {
+    await openAdvanced();
     // Leave only task:write selected for the new device.
     await click(input("Task Read"));
     await click(input("Allow Done moves from this device"));
@@ -272,27 +284,94 @@ describe("AgentIdentitiesPanel device grants", () => {
   test("constrained attention grants show neither an empty module table nor reserved disclosure", async () => {
     identity.scopes = ["project:read", "attention:read"];
     await click(button("Refresh identities"));
+    await openAdvanced();
     const deviceForm = container.querySelector("details form")!;
     expect(deviceForm.textContent).toContain("Mentions and assignments");
     expect(deviceForm.textContent).not.toContain("Module");
     expect(deviceForm.textContent).not.toContain("Reserved capabilities");
   });
 
-  test("promotes standalone nd CLI and global skill above legacy device pairing", async () => {
-    const summaries = Array.from(container.querySelectorAll("details > summary")).map((el) =>
-      el.textContent?.trim()
+  test("consolidates legacy disclosures behind Advanced & legacy and scopes clipboard copy to the active identity", async () => {
+    const cliSection = container.querySelector<HTMLElement>(
+      'section[aria-label="Connect standalone nd CLI"]'
     );
-    const cliIndex = summaries.findIndex((text) =>
-      text?.includes("Connect standalone nd CLI & agent skill")
+    const devicesSection = container.querySelector<HTMLElement>(
+      'section[aria-label="Device authorizations"]'
     );
-    const deviceIndex = summaries.findIndex((text) => text === "Authorize a device");
-    expect(cliIndex).toBeGreaterThanOrEqual(0);
-    expect(deviceIndex).toBeGreaterThan(cliIndex);
+    expect(cliSection).not.toBeNull();
+    expect(devicesSection).not.toBeNull();
+    expect(
+      cliSection!.compareDocumentPosition(devicesSection!) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(cliSection!.textContent).toContain("nd skill install");
+    expect(cliSection!.querySelector('a[href$="/api/cli/skill"]')).not.toBeNull();
 
-    const cliDetails = container.querySelectorAll("details")[cliIndex]!;
-    expect(cliDetails.hasAttribute("open")).toBe(true);
-    expect(cliDetails.textContent).toContain("nd skill install");
-    expect(cliDetails.querySelector('a[href$="/api/cli/skill"]')).not.toBeNull();
+    // Advanced & legacy starts collapsed, hiding Authorize a device & Recent activity by default.
+    const advancedToggle = button("Advanced & legacy");
+    const advancedPanel = container.querySelector<HTMLElement>(
+      "#agent-advanced-legacy-section"
+    )!;
+    expect(advancedToggle.getAttribute("aria-expanded")).toBe("false");
+    expect(advancedPanel.hidden).toBe(true);
+
+    await click(advancedToggle);
+    expect(advancedToggle.getAttribute("aria-expanded")).toBe("true");
+    expect(advancedPanel.hidden).toBe(false);
+    expect(advancedPanel.textContent).toContain("Authorize a device");
+    expect(advancedPanel.textContent).toContain("Recent activity");
+
+    // Pending clipboard write started on Oscar must NOT show "Copied" after switching to Nova.
+    const secondIdentity = {
+      ...identity,
+      id: "nova",
+      name: "Nova",
+      descriptiveLabels: ["Worker"],
+    };
+    vi.mocked(fetch).mockImplementationOnce(async () =>
+      Response.json({ identities: [identity, secondIdentity] })
+    );
+    await click(button("Refresh identities"));
+
+    let resolveCopy!: () => void;
+    const writeText = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveCopy = resolve;
+        })
+    );
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+
+    await click(button("Copy commands"));
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(writeText.mock.calls[0]?.[0]).toContain("--identity oscar");
+
+    // Switch to Nova BEFORE clipboard write resolves.
+    const novaBtn = Array.from(
+      container.querySelectorAll<HTMLButtonElement>("button")
+    ).find((element) => element.textContent?.includes("Nova"))!;
+    await click(novaBtn);
+
+    await act(async () => {
+      resolveCopy();
+      await Promise.resolve();
+    });
+
+    expect(container.textContent).toContain("--identity nova");
+    expect(container.textContent).not.toContain("Copied");
+
+    // Inactive identity with 0 devices must not tell user to run hidden "nd login above".
+    const inactiveNova = { ...secondIdentity, revokedAt: new Date().toISOString() };
+    vi.mocked(fetch).mockImplementationOnce(async () =>
+      Response.json({ identities: [identity, inactiveNova] })
+    );
+    await click(button("Refresh identities"));
+    expect(container.querySelector('section[aria-label="Connect standalone nd CLI"]')).toBeNull();
+    expect(container.textContent).toContain("No devices connected.");
+    expect(container.textContent).not.toContain("Run nd login above");
   });
 
 });
