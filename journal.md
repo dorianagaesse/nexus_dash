@@ -12451,6 +12451,11 @@ checks and required gates are rerun; exact evidence is recorded in PR #693.
 - Added `nd skill install|status|uninstall|show|path` (`packages/nd-cli/src/commands/skill.mjs`) installing `~/.agents/skills/nexusdash/SKILL.md` and syncing detected `~/.gemini/skills`, `~/.claude/skills`, and `~/.codex/skills` directories (or `--all` / `--target` / `--dir`) without touching sibling skills.
 - Promoted standalone `nd` CLI & global agent skill above legacy device pairing in `components/project-dashboard/agent-identities-panel.tsx` and `components/agent-onboarding/agent-onboarding-guide.tsx`, updated `packages/nd-cli/README.md` and `docs/runbooks/portable-agent-identities.md`, and added unit, route, bundle, and component regression tests (`tests/scripts/nd-cli-skill.test.ts`, `tests/api/agent-cli.route.test.ts`, `tests/components/agent-identities-panel.test.tsx`).
 
+## 2026-12-27 - ND-1225: Refine Agent Access UI to strict minimum centered on nd CLI & Skill
+
+- Claimed ND-1225 (`cmy52ubnr000207l8xqgjf53g`), moved it to In Progress, and worked in dedicated worktree `../nexus_dash_nd1225` (`feature/nd-1225-refine-agent-access-ui`).
+- Distilled `components/project-dashboard/agent-identities-panel.tsx` and `components/project-dashboard/agent-device-access.tsx` into a calm Operate-mode hierarchy: identity list with semantic `Active` status pills, compact permissions summary, a primary copy-ready `Connect standalone nd CLI & agent skill` section (with clipboard copy feedback + `/api/cli/skill` link), device authorizations with collapsed `Permissions & device details`, single-line `Active sessions (0)` empty state, and visually quiet collapsed secondary/legacy disclosures (`Authorize a device`, `Recent activity`, and `Legacy API credentials`).
+
 ## 2026-12-27 - ND-1224: Orchestrator-delegated short-lived worker identities via `nd delegate`
 
 - Claimed ND-1224 (`cmy52u9xg000608l2o5i8bg1r`), moved it to In Progress, and built in dedicated worktree `../nexus_dash_nd1224` (`feature/nd-1224-orchestrator-delegation`).
