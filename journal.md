@@ -12455,3 +12455,9 @@ checks and required gates are rerun; exact evidence is recorded in PR #693.
 
 - Claimed ND-1225 (`cmy52ubnr000207l8xqgjf53g`), moved it to In Progress, and worked in dedicated worktree `../nexus_dash_nd1225` (`feature/nd-1225-refine-agent-access-ui`).
 - Distilled `components/project-dashboard/agent-identities-panel.tsx` and `components/project-dashboard/agent-device-access.tsx` into a calm Operate-mode hierarchy: identity list with semantic `Active` status pills, compact permissions summary, a primary copy-ready `Connect standalone nd CLI & agent skill` section (with clipboard copy feedback + `/api/cli/skill` link), device authorizations with collapsed `Permissions & device details`, single-line `Active sessions (0)` empty state, and visually quiet collapsed secondary/legacy disclosures (`Authorize a device`, `Recent activity`, and `Legacy API credentials`).
+
+## 2026-12-27 - ND-1224: Orchestrator-delegated short-lived worker identities via `nd delegate`
+
+- Claimed ND-1224 (`cmy52u9xg000608l2o5i8bg1r`), moved it to In Progress, and built in dedicated worktree `../nexus_dash_nd1224` (`feature/nd-1224-orchestrator-delegation`).
+- Added `canDelegateIdentities` (default `false`, owner-only) and `delegatedByCredentialId` self-relation on `ApiCredential` (`20261227010000_nd1224_orchestrator_delegation`), with live parent liveness/scope/Done ceiling enforcement and cascade session termination on parent deactivation in `lib/services/agent-runtime-service.ts`.
+- Added `POST /api/projects/{projectId}/agent-identities/delegate` (`app/api/projects/[projectId]/agent-identities/delegate/route.ts`), OpenAPI spec entry in `lib/agent-onboarding.ts`, owner UI toggle + delegated badge in `components/project-dashboard/agent-identities-panel.tsx`, and `nd delegate --name WORKER --as PROFILE` in `@nexusdash/nd-cli` `v0.3.0` (`packages/nd-cli/src/commands/delegate.mjs`, `packages/nd-cli/skill/SKILL.md`).

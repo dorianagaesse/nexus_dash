@@ -11,7 +11,20 @@ export const readablePermissions = (scopes: AgentScope[]) => scopes.map(scope =>
 const timestamp = (value: string) => <time dateTime={value} title={value}>{new Date(value).toLocaleString()}</time>;
 
 export function AgentDeviceAccess({ identity, now, busy, mutate, onLaunch }: {
-  identity: { id: string; scopes: AgentScope[]; canMoveTasksToDone: boolean; revokedAt: string | null; expiresAt: string | null; devices: Device[] };
+  identity: {
+    id: string;
+    scopes: AgentScope[];
+    canMoveTasksToDone: boolean;
+    revokedAt: string | null;
+    expiresAt: string | null;
+    delegatedByCredentialId?: string | null;
+    delegatedBy?: {
+      revokedAt: string | null;
+      expiresAt: string | null;
+      canDelegateIdentities: boolean;
+    } | null;
+    devices: Device[];
+  };
   now: number; busy: boolean; mutate: (command: Record<string, unknown>) => Promise<boolean>; onLaunch: (device: Device) => void;
 }) {
   const [confirmId, setConfirmId] = useState<string | null>(null);

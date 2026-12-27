@@ -40,6 +40,45 @@ const scopesFrom = (v: unknown) =>
     : null;
 const alive = (v: { revokedAt: Date | null; expiresAt: Date | null }) =>
   !v.revokedAt && (!v.expiresAt || v.expiresAt.getTime() > Date.now());
+const INSTALL_SECRET_HASH_PATTERN = /^[a-f0-9]{64}$/;
+const MIN_DELEGATION_TTL_SECONDS = 300;
+const DEFAULT_DELEGATION_TTL_SECONDS = 8 * 3600;
+const MAX_DELEGATION_TTL_SECONDS = 24 * 3600;
+
+type DelegationParentRecord = {
+  id: string;
+  revokedAt: Date | null;
+  expiresAt: Date | null;
+  canDelegateIdentities: boolean;
+  canMoveTasksToDone: boolean;
+  scopeGrants: Array<{ scope: ApiCredentialScope }>;
+};
+
+const delegationParentInclude = {
+  select: {
+    id: true,
+    revokedAt: true,
+    expiresAt: true,
+    canDelegateIdentities: true,
+    canMoveTasksToDone: true,
+    scopeGrants: supportedScopeGrants,
+  },
+};
+
+function isDelegationChainAlive(identity: {
+  revokedAt: Date | null;
+  expiresAt: Date | null;
+  delegatedByCredentialId: string | null;
+  delegatedBy: DelegationParentRecord | null;
+}): boolean {
+  if (!alive(identity)) return false;
+  if (!identity.delegatedByCredentialId) return true;
+  return Boolean(
+    identity.delegatedBy &&
+      alive(identity.delegatedBy) &&
+      identity.delegatedBy.canDelegateIdentities
+  );
+}
 
 // Serialize runtime grant/session creation with project ownership transfers.
 // The transfer updates this same row before retiring the old authorizations.
@@ -101,6 +140,17 @@ export async function manageAgentIdentities(input: {
             revokedAt: true,
             expiresAt: true,
             canMoveTasksToDone: true,
+            canDelegateIdentities: true,
+            delegatedByCredentialId: true,
+            delegatedBy: {
+              select: {
+                id: true,
+                label: true,
+                revokedAt: true,
+                expiresAt: true,
+                canDelegateIdentities: true,
+              },
+            },
             scopeGrants: supportedScopeGrants,
             runtimeDevices: {
               orderBy: { createdAt: "desc" },
@@ -153,6 +203,7 @@ export async function manageAgentIdentities(input: {
           identities: records.map((r) => ({
             ...r,
             name: r.label,
+            delegatedByName: r.delegatedBy?.label ?? null,
             scopes: fromDb(r.scopeGrants.map((g) => g.scope)),
             devices: r.runtimeDevices.map((d) => ({
               ...d,
@@ -167,7 +218,19 @@ export async function manageAgentIdentities(input: {
       const scopes = scopesFrom(c.scopes);
       const descriptiveLabels = parseAgentCredentialDescriptiveLabels(c.descriptiveLabels === undefined ? [] : c.descriptiveLabels);
       if (op === "create") {
-        if (!name || !scopes || !descriptiveLabels || typeof c.canMoveTasksToDone !== "boolean")
+        const canDelegateIdentities =
+          c.canDelegateIdentities === undefined
+            ? false
+            : typeof c.canDelegateIdentities === "boolean"
+              ? c.canDelegateIdentities
+              : null;
+        if (
+          !name ||
+          !scopes ||
+          !descriptiveLabels ||
+          typeof c.canMoveTasksToDone !== "boolean" ||
+          canDelegateIdentities === null
+        )
           return fail(400, "invalid-identity");
         const identity = await db.apiCredential.create({
           data: {
@@ -180,6 +243,7 @@ export async function manageAgentIdentities(input: {
             publicId: `identity_${crypto.randomUUID()}`,
             secretHash: "disabled:runtime-only",
             canMoveTasksToDone: c.canMoveTasksToDone,
+            canDelegateIdentities,
             scopeGrants: { create: scopes.map((scope) => ({ scope })) },
           },
           select: { id: true },
@@ -198,7 +262,21 @@ export async function manageAgentIdentities(input: {
       if (!identity) return fail(404, "identity-not-found");
       const context = { ...input, identityId };
       if (op === "update") {
-        if (!name || !scopes || !descriptiveLabels || typeof c.canMoveTasksToDone !== "boolean")
+        const canDelegateIdentities =
+          c.canDelegateIdentities === undefined
+            ? identity.canDelegateIdentities
+            : typeof c.canDelegateIdentities === "boolean"
+              ? c.canDelegateIdentities
+              : null;
+        if (
+          !name ||
+          !scopes ||
+          !descriptiveLabels ||
+          typeof c.canMoveTasksToDone !== "boolean" ||
+          canDelegateIdentities === null ||
+          (canDelegateIdentities &&
+            (!identity.identityMode || identity.delegatedByCredentialId !== null))
+        )
           return fail(400, "invalid-identity");
         await db.apiCredential.update({
           where: { id: identityId },
@@ -207,6 +285,7 @@ export async function manageAgentIdentities(input: {
             descriptiveLabels,
             avatarSeed: text(c.avatarSeed, 64) || null,
             canMoveTasksToDone: c.canMoveTasksToDone,
+            canDelegateIdentities,
             scopeGrants: {
               deleteMany: {},
               create: scopes.map((scope) => ({ scope })),
@@ -216,17 +295,25 @@ export async function manageAgentIdentities(input: {
         await audit(db, context, "identity_updated", {
           scopes,
           canMoveTasksToDone: c.canMoveTasksToDone,
+          canDelegateIdentities,
         });
       } else if (op === "deactivate") {
         // Keep responsibility and attribution references; deactivation makes the
         // actor inactive, never deletes or silently reassigns its work.
+        const now = new Date();
         await db.apiCredential.update({
           where: { id: identityId },
-          data: { revokedAt: new Date(), revokedByUserId: input.actorUserId },
+          data: { revokedAt: now, revokedByUserId: input.actorUserId },
         });
         await db.agentRuntimeSession.updateMany({
-          where: { device: { identityId }, endedAt: null },
-          data: { endedAt: new Date() },
+          where: {
+            endedAt: null,
+            OR: [
+              { device: { identityId } },
+              { device: { identity: { delegatedByCredentialId: identityId } } },
+            ],
+          },
+          data: { endedAt: now },
         });
         await audit(db, context, "identity_deactivated");
       } else if (op === "authorize-device") {
@@ -326,6 +413,7 @@ export async function exchangeRuntimeAccess(input: Record<string, unknown>) {
           identity: {
             include: {
               scopeGrants: supportedScopeGrants,
+              delegatedBy: delegationParentInclude,
               project: { select: { ownerId: true } },
             },
           },
@@ -334,7 +422,7 @@ export async function exchangeRuntimeAccess(input: Record<string, unknown>) {
       if (
         !device ||
         !alive(device) ||
-        !alive(device.identity) ||
+        !isDelegationChainAlive(device.identity) ||
         device.identity.project.ownerId !== binding.owner_id ||
         device.authorizedByUserId !== binding.owner_id ||
         device.identity.id !== input.identityId ||
@@ -390,29 +478,40 @@ export async function exchangeRuntimeAccess(input: Record<string, unknown>) {
         },
       });
       if (!credential || !device.authorizedAt) return fail();
-      const currentScopes = device.scopes.filter((s) =>
-        identity.scopeGrants.some((g) => g.scope === s)
+      const parentScopes = identity.delegatedBy
+        ? identity.delegatedBy.scopeGrants.map((g) => g.scope)
+        : null;
+      const currentScopes = device.scopes.filter(
+        (s) =>
+          identity.scopeGrants.some((g) => g.scope === s) &&
+          (!parentScopes || parentScopes.includes(s))
       );
+      const effectiveIdentityDone =
+        identity.canMoveTasksToDone &&
+        (!identity.delegatedBy || identity.delegatedBy.canMoveTasksToDone);
       let session;
       if (operation === "start") {
         if (!currentScopes.length) return fail(403, "runtime-permissions-empty");
         const client = text(input.client);
         if (!client || input.sessionId != null)
           return fail(400, "invalid-session-binding");
+        const expiryCandidates = [
+          Date.now() + 12 * 3600_000,
+          device.expiresAt.getTime(),
+          credential.expiresAt.getTime(),
+          ...(identity.expiresAt ? [identity.expiresAt.getTime()] : []),
+          ...(identity.delegatedBy?.expiresAt
+            ? [identity.delegatedBy.expiresAt.getTime()]
+            : []),
+        ];
         session = await db.agentRuntimeSession.create({
           data: {
             deviceId: device.id,
             client,
             scopes: currentScopes,
             canMoveTasksToDone:
-              identity.canMoveTasksToDone && device.canMoveTasksToDone,
-            expiresAt: new Date(
-              Math.min(
-                Date.now() + 12 * 3600_000,
-                device.expiresAt.getTime(),
-                credential.expiresAt.getTime()
-              )
-            ),
+              effectiveIdentityDone && device.canMoveTasksToDone,
+            expiresAt: new Date(Math.min(...expiryCandidates)),
           },
         });
       } else {
@@ -486,7 +585,7 @@ export async function exchangeRuntimeAccess(input: Record<string, unknown>) {
         sessionExpiresAt: session.expiresAt.toISOString(),
         deviceExpiresAt: device.expiresAt.toISOString(),
         canMoveTasksToDone:
-          scopes.includes("task:write") && identity.canMoveTasksToDone &&
+          scopes.includes("task:write") && effectiveIdentityDone &&
           device.canMoveTasksToDone && session.canMoveTasksToDone,
       });
     },
@@ -522,6 +621,7 @@ export async function validateRuntimeRequest(input: {
             identity: {
               include: {
                 scopeGrants: supportedScopeGrants,
+                delegatedBy: delegationParentInclude,
                 project: { select: { ownerId: true } },
               },
             },
@@ -534,19 +634,23 @@ export async function validateRuntimeRequest(input: {
       !alive(session.device) ||
       !session.device.authorizedAt ||
       !session.device.credentials.length ||
-      !alive(session.device.identity) ||
+      !isDelegationChainAlive(session.device.identity) ||
       session.device.identity.projectId !== input.projectId ||
       session.device.authorizedByUserId !== input.ownerUserId ||
       session.device.identity.project.ownerId !== input.ownerUserId
     )
       return fail();
     const identity = session.device.identity;
+    const parentScopes = identity.delegatedBy
+      ? identity.delegatedBy.scopeGrants.map((g) => g.scope)
+      : null;
     const scopes = input.scopes.filter((s) => {
       const scope = toDb([s])[0];
       return (
         session.scopes.includes(scope) &&
         session.device.scopes.includes(scope) &&
-        identity.scopeGrants.some((g) => g.scope === scope)
+        identity.scopeGrants.some((g) => g.scope === scope) &&
+        (!parentScopes || parentScopes.includes(scope))
       );
     });
     if (!scopes.length) return fail(403, "runtime-permissions-empty");
@@ -558,10 +662,216 @@ export async function validateRuntimeRequest(input: {
       scopes,
       canMoveTasksToDone:
         identity.canMoveTasksToDone &&
+        (!identity.delegatedBy || identity.delegatedBy.canMoveTasksToDone) &&
         session.device.canMoveTasksToDone &&
         session.canMoveTasksToDone,
       client: session.client,
       deviceName: session.device.name,
     });
   });
+}
+
+export async function delegateWorkerIdentity(input: {
+  ownerUserId: string;
+  projectId: string;
+  orchestratorCredentialId: string;
+  orchestratorScopes: AgentScope[];
+  orchestratorCanMoveTasksToDone?: boolean;
+  body: Record<string, unknown>;
+}) {
+  const name = text(input.body.name, 80);
+  if (!name) return fail(400, "invalid-worker-name");
+
+  const installSecretHash = text(input.body.installSecretHash, 64);
+  if (!INSTALL_SECRET_HASH_PATTERN.test(installSecretHash)) {
+    return fail(400, "invalid-install-secret-hash");
+  }
+
+  const deviceName =
+    text(input.body.deviceName, 80) || `${name} (delegated)`.slice(0, 80);
+
+  const descriptiveLabels = parseAgentCredentialDescriptiveLabels(
+    input.body.descriptiveLabels === undefined ? [] : input.body.descriptiveLabels
+  );
+  if (!descriptiveLabels) return fail(400, "invalid-labels");
+
+  let ttlSeconds = DEFAULT_DELEGATION_TTL_SECONDS;
+  if (input.body.ttlSeconds !== undefined) {
+    if (
+      typeof input.body.ttlSeconds !== "number" ||
+      !Number.isInteger(input.body.ttlSeconds) ||
+      input.body.ttlSeconds < MIN_DELEGATION_TTL_SECONDS ||
+      input.body.ttlSeconds > MAX_DELEGATION_TTL_SECONDS
+    ) {
+      return fail(400, "invalid-ttl");
+    }
+    ttlSeconds = input.body.ttlSeconds;
+  }
+
+  if (!Array.isArray(input.body.scopes) || input.body.scopes.length === 0) {
+    return fail(400, "invalid-scopes");
+  }
+  const requestedScopes = parseAgentScopes(input.body.scopes);
+  if (
+    requestedScopes.length === 0 ||
+    requestedScopes.length !== input.body.scopes.length
+  ) {
+    return fail(400, "invalid-scopes");
+  }
+
+  const canMoveTasksToDone =
+    input.body.canMoveTasksToDone === undefined
+      ? false
+      : typeof input.body.canMoveTasksToDone === "boolean"
+        ? input.body.canMoveTasksToDone
+        : null;
+  if (canMoveTasksToDone === null) return fail(400, "invalid-done-flag");
+
+  return withActorRlsContext(
+    input.ownerUserId,
+    async (db) => {
+      if (!(await lockRuntimeOwner(db, input.projectId, input.ownerUserId))) {
+        return fail();
+      }
+      const orchestrator = await db.apiCredential.findFirst({
+        where: {
+          id: input.orchestratorCredentialId,
+          projectId: input.projectId,
+        },
+        include: {
+          scopeGrants: supportedScopeGrants,
+          project: { select: { ownerId: true, name: true } },
+        },
+      });
+      if (
+        !orchestrator ||
+        !alive(orchestrator) ||
+        orchestrator.project.ownerId !== input.ownerUserId
+      ) {
+        return fail();
+      }
+      if (orchestrator.delegatedByCredentialId !== null) {
+        return fail(403, "delegation-depth-exceeded");
+      }
+      if (!orchestrator.identityMode || !orchestrator.canDelegateIdentities) {
+        return fail(403, "delegation-not-allowed");
+      }
+
+      const liveOrchestratorScopes = new Set(
+        fromDb(orchestrator.scopeGrants.map((g) => g.scope)).filter((scope) =>
+          input.orchestratorScopes.includes(scope)
+        )
+      );
+      if (
+        requestedScopes.some((scope) => !liveOrchestratorScopes.has(scope)) ||
+        requestedScopes.length >= liveOrchestratorScopes.size
+      ) {
+        return fail(403, "delegation-scope-exceeded");
+      }
+
+      const orchestratorAllowsDone =
+        orchestrator.canMoveTasksToDone &&
+        input.orchestratorCanMoveTasksToDone === true;
+      if (
+        canMoveTasksToDone &&
+        (!orchestratorAllowsDone || !requestedScopes.includes("task:write"))
+      ) {
+        return fail(403, "delegation-done-exceeded");
+      }
+
+      const now = new Date();
+      let expiresAt = new Date(now.getTime() + ttlSeconds * 1000);
+      if (
+        orchestrator.expiresAt &&
+        orchestrator.expiresAt.getTime() < expiresAt.getTime()
+      ) {
+        expiresAt = orchestrator.expiresAt;
+      }
+
+      const dbScopes = toDb(requestedScopes);
+      const worker = await db.apiCredential.create({
+        data: {
+          projectId: input.projectId,
+          createdByUserId: input.ownerUserId,
+          identityMode: true,
+          label: name,
+          descriptiveLabels,
+          publicId: `identity_${crypto.randomUUID()}`,
+          secretHash: "disabled:runtime-only",
+          canMoveTasksToDone,
+          canDelegateIdentities: false,
+          delegatedByCredentialId: orchestrator.id,
+          expiresAt,
+          scopeGrants: { create: dbScopes.map((scope) => ({ scope })) },
+        },
+        select: { id: true },
+      });
+
+      const device = await db.agentRuntimeDevice.create({
+        data: {
+          identityId: worker.id,
+          authorizedByUserId: input.ownerUserId,
+          name: deviceName,
+          scopes: dbScopes,
+          canMoveTasksToDone,
+          authorizedAt: now,
+          pairingExpiresAt: now,
+          expiresAt,
+        },
+        select: { id: true },
+      });
+
+      await db.agentRuntimeCredential.create({
+        data: {
+          deviceId: device.id,
+          tokenHash: installSecretHash,
+          expiresAt,
+        },
+      });
+
+      await audit(
+        db,
+        {
+          projectId: input.projectId,
+          identityId: orchestrator.id,
+          actorUserId: input.ownerUserId,
+        },
+        "worker_identity_delegated",
+        {
+          workerIdentityId: worker.id,
+          workerName: name,
+          deviceId: device.id,
+          scopes: requestedScopes,
+          canMoveTasksToDone,
+          expiresAt: expiresAt.toISOString(),
+        },
+        true
+      );
+
+      return success(
+        {
+          identity: {
+            id: worker.id,
+            name,
+            descriptiveLabels,
+            projectId: input.projectId,
+            projectName: orchestrator.project.name,
+            delegatedByCredentialId: orchestrator.id,
+            delegatedByName: orchestrator.label,
+            scopes: requestedScopes,
+            canMoveTasksToDone,
+            canDelegateIdentities: false,
+            expiresAt: expiresAt.toISOString(),
+          },
+          device: {
+            id: device.id,
+            name: deviceName,
+            expiresAt: expiresAt.toISOString(),
+          },
+        },
+        201
+      );
+    },
+    { forceTransaction: true }
+  );
 }

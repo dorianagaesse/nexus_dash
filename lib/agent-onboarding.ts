@@ -733,6 +733,20 @@ export const AGENT_API_ENDPOINTS: ReadonlyArray<AgentApiEndpointDefinition> = [
       "Invalid filter values return agent-attention-invalid-filter; invalid or mismatched cursors return agent-attention-invalid-cursor.",
     ],
   },
+  {
+    tag: "Auth",
+    method: "POST",
+    path: "/api/projects/{projectId}/agent-identities/delegate",
+    title: "Delegate a short-lived worker identity",
+    description:
+      "Mint a short-lived, scope-capped worker identity and pre-authorized CLI device grant from an owner-enabled orchestrator identity.",
+    requiredScopes: ["project:read"],
+    notes: [
+      "Requires a live runtime-session bearer (not a legacy API-key bearer) from an active non-delegated runtime identity with owner-enabled canDelegateIdentities (max depth 1).",
+      "scopes is required and must be a strict subset of the orchestrator's live grants; Done permission requires orchestrator Done permission + task:write, and TTL is capped at 24h (default 8h).",
+      "The client generates a 256-bit installation secret locally and sends only its SHA-256 hex digest (installSecretHash); revoking, expiring, or disabling the parent orchestrator immediately invalidates delegated workers.",
+    ],
+  },
 ] as const;
 
 export const AGENT_LIMITATIONS: readonly string[] = [
@@ -4920,6 +4934,57 @@ export function buildAgentOpenApiDocument(appOrigin?: string | null) {
                   },
                 },
               },
+            },
+            ...commonErrorResponses,
+          },
+        },
+      },
+      "/api/projects/{projectId}/agent-identities/delegate": {
+        post: {
+          ...buildOperationMetadata(
+            "POST",
+            "/api/projects/{projectId}/agent-identities/delegate"
+          ),
+          security: [{ BearerAuth: [] }],
+          parameters: [{ $ref: "#/components/parameters/ProjectId" }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["name", "installSecretHash", "scopes"],
+                  properties: {
+                    name: { type: "string", minLength: 1, maxLength: 80 },
+                    installSecretHash: {
+                      type: "string",
+                      pattern: "^[a-f0-9]{64}$",
+                    },
+                    deviceName: { type: "string", maxLength: 80 },
+                    descriptiveLabels: {
+                      type: "array",
+                      items: { type: "string", maxLength: 40 },
+                    },
+                    scopes: {
+                      type: "array",
+                      minItems: 1,
+                      items: { type: "string" },
+                    },
+                    canMoveTasksToDone: { type: "boolean", default: false },
+                    ttlSeconds: {
+                      type: "integer",
+                      minimum: 300,
+                      maximum: 86400,
+                      default: 28800,
+                    },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            201: {
+              description: "Delegated worker identity and CLI device grant created",
             },
             ...commonErrorResponses,
           },

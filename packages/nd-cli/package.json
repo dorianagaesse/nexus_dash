@@ -1,6 +1,6 @@
 {
   "name": "@nexusdash/nd-cli",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Standalone NexusDash CLI for browser-approved portable agent identities",
   "type": "module",
   "bin": {

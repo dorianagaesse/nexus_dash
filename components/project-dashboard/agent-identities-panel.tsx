@@ -48,6 +48,16 @@ type Identity = {
   expiresAt: string | null;
   scopes: AgentScope[];
   canMoveTasksToDone: boolean;
+  canDelegateIdentities?: boolean;
+  delegatedByCredentialId?: string | null;
+  delegatedByName?: string | null;
+  delegatedBy?: {
+    id: string;
+    label: string;
+    revokedAt: string | null;
+    expiresAt: string | null;
+    canDelegateIdentities: boolean;
+  } | null;
   devices: Device[];
   auditEvents: {
     id: string;
@@ -141,6 +151,7 @@ export function AgentIdentitiesPanel({
   const labelInputRef = useRef<HTMLInputElement>(null);
   const [scopes, setScopes] = useState<AgentScope[]>(initialScopes);
   const [done, setDone] = useState(false);
+  const [canDelegate, setCanDelegate] = useState(false);
   const [deviceName, setDeviceName] = useState("");
   const [deviceScopes, setDeviceScopes] = useState<AgentScope[]>([]);
   const [deviceDone, setDeviceDone] = useState(false);
@@ -337,6 +348,7 @@ export function AgentIdentitiesPanel({
               setLabelError(null);
               setScopes(initialScopes);
               setDone(false);
+              setCanDelegate(false);
               setEditing(true);
               setPairing(null);
             }}
@@ -394,6 +406,12 @@ export function AgentIdentitiesPanel({
                 <span className="break-words font-semibold [overflow-wrap:anywhere]">
                   {identity.name}
                 </span>
+                {identity.delegatedByName && (
+                  <span className="inline-flex items-center rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                    Delegated by {identity.delegatedByName}
+                    {identity.expiresAt ? ` · Expires ${date(identity.expiresAt)}` : ""}
+                  </span>
+                )}
                 <AgentCredentialDescriptiveLabels
                   labels={identity.descriptiveLabels}
                 />
@@ -430,6 +448,9 @@ export function AgentIdentitiesPanel({
                 descriptiveLabels,
                 scopes,
                 canMoveTasksToDone: done,
+                ...(!(selected && (!selected.identityMode || selected.delegatedByCredentialId))
+                  ? { canDelegateIdentities: canDelegate }
+                  : {}),
               })
             )
               setEditing(false);
@@ -472,6 +493,22 @@ export function AgentIdentitiesPanel({
             Allow moving tasks to Done
           </label>
           <p className="text-xs text-muted-foreground">Done moves also require Tasks edit (Task Write). This option alone does not grant task editing.</p>
+          {!(selected && (!selected.identityMode || selected.delegatedByCredentialId)) && (
+            <>
+              <label className="flex min-h-11 cursor-pointer items-center gap-3 border-t pt-3 text-sm font-medium">
+                <input
+                  className="size-4 shrink-0 accent-primary focus-visible:ring-2 focus-visible:ring-ring"
+                  type="checkbox"
+                  checked={canDelegate}
+                  onChange={(e) => setCanDelegate(e.target.checked)}
+                />
+                Allow delegating short-lived worker identities (orchestrator)
+              </label>
+              <p className="text-xs text-muted-foreground">
+                Lets this identity mint capped worker identities (max 24h, scopes within its own grants) via <code>nd delegate</code>. Delegated workers cannot re-delegate and stop working immediately if this identity is deactivated.
+              </p>
+            </>
+          )}
           <div className="flex flex-wrap gap-2 border-t pt-4">
             <Button
               className="min-h-11"
@@ -534,6 +571,7 @@ export function AgentIdentitiesPanel({
                 setLabelError(null);
                 setScopes(selected.scopes);
                 setDone(selected.canMoveTasksToDone);
+                setCanDelegate(Boolean(selected.canDelegateIdentities));
                 setEditing(true);
               }}
             >
@@ -551,6 +589,18 @@ export function AgentIdentitiesPanel({
               <dt className="text-xs font-medium text-muted-foreground">Move tasks to Done</dt>
               <dd className="mt-0.5 font-medium text-foreground">
                 {selected.canMoveTasksToDone && selected.scopes.includes("task:write") ? "Allowed" : "Not allowed"}
+              </dd>
+            </div>
+            <div>
+              <dt className="font-medium">Delegate workers</dt>
+              <dd className="mt-1 text-muted-foreground">
+                {selected.delegatedByName
+                  ? selected.expiresAt
+                    ? `Delegated by ${selected.delegatedByName} · Expires ${date(selected.expiresAt)}`
+                    : `Delegated by ${selected.delegatedByName}`
+                  : selected.canDelegateIdentities
+                    ? "Allowed (orchestrator)"
+                    : "Not allowed"}
               </dd>
             </div>
           </dl>
@@ -677,7 +727,7 @@ export function AgentIdentitiesPanel({
             hidden={!advancedOpen}
             className="mt-2 space-y-2 border-l border-border/60 pl-3"
           >
-            {selected && !editing && !selected.revokedAt && (
+            {selected && !editing && !selected.revokedAt && canLaunch && (
               <details className="group">
                 <summary className={quietSummaryClass}>
                   Authorize a device

@@ -271,7 +271,105 @@ export async function verifyAgentRuntimeIsolation({
     ]);
   }
 
+  // ND-1224: Delegated worker isolation + NOBYPASSRLS live parent cascade verification.
+  const delegatedWorkerId = `del_worker_${ids.projectA}`;
+  const delegatedPublicId = `id_del_${ids.projectA}`.slice(0, 64);
+  const delegatedDeviceId = `del_device_${ids.projectA}`;
+  const delegatedCredId = `del_cred_${ids.projectA}`;
+  const delegatedSessionId = `del_session_${ids.projectA}`;
+  const delegatedProofHash = createHash("sha256")
+    .update(randomBytes(32))
+    .digest("hex");
+  const isDelegatedSessionAlive = async () => {
+    const res = await runtime.query(
+      `SELECT s.id
+       FROM "AgentRuntimeSession" s
+       JOIN "AgentRuntimeDevice" d ON d.id = s."deviceId"
+       JOIN "AgentRuntimeCredential" c ON c."deviceId" = d.id AND c."revokedAt" IS NULL AND c."expiresAt" > now()
+       JOIN "ApiCredential" w ON w.id = d."identityId"
+       JOIN "ApiCredential" p ON p.id = w."delegatedByCredentialId"
+       WHERE s.id = $1
+         AND s."endedAt" IS NULL
+         AND s."expiresAt" > now()
+         AND d."revokedAt" IS NULL
+         AND d."authorizedAt" IS NOT NULL
+         AND d."expiresAt" > now()
+         AND w."revokedAt" IS NULL
+         AND (w."expiresAt" IS NULL OR w."expiresAt" > now())
+         AND p."revokedAt" IS NULL
+         AND (p."expiresAt" IS NULL OR p."expiresAt" > now())
+         AND p."canDelegateIdentities" = true`,
+      [delegatedSessionId]
+    );
+    return res.rowCount;
+  };
+  try {
+    await runtimeTransaction(ids.ownerA, async () => {
+      await runtime.query(
+        `UPDATE "ApiCredential" SET "identityMode" = true, "canDelegateIdentities" = true WHERE id = $1`,
+        [ids.credentialA]
+      );
+      await runtime.query(
+        `INSERT INTO "ApiCredential" (id, "projectId", "createdByUserId", "identityMode", label, "publicId", "secretHash", "canDelegateIdentities", "delegatedByCredentialId", "expiresAt", "createdAt", "updatedAt")
+         VALUES ($1, $2, $3, true, 'Delegated Worker', $4, 'disabled:runtime-only', false, $5, now() + interval '8 hours', now(), now())`,
+        [delegatedWorkerId, ids.projectA, ids.ownerA, delegatedPublicId, ids.credentialA]
+      );
+      await runtime.query(
+        `INSERT INTO "AgentRuntimeDevice" (id, "identityId", "authorizedByUserId", name, scopes, "pairingExpiresAt", "expiresAt", "authorizedAt")
+         VALUES ($1, $2, $3, 'Worker (delegated)', ARRAY['task_read']::"ApiCredentialScope"[], now(), now() + interval '8 hours', now())`,
+        [delegatedDeviceId, delegatedWorkerId, ids.ownerA]
+      );
+      await runtime.query(
+        `INSERT INTO "AgentRuntimeCredential" (id, "deviceId", "tokenHash", "expiresAt")
+         VALUES ($1, $2, $3, now() + interval '8 hours')`,
+        [delegatedCredId, delegatedDeviceId, delegatedProofHash]
+      );
+      await runtime.query(
+        `INSERT INTO "AgentRuntimeSession" (id, "deviceId", client, scopes, "expiresAt")
+         VALUES ($1, $2, 'nd CLI (worker)', ARRAY['task_read']::"ApiCredentialScope"[], now() + interval '8 hours')`,
+        [delegatedSessionId, delegatedDeviceId]
+      );
+      assert.deepEqual((await lookup(delegatedProofHash, false)).rows, [
+        { device_id: delegatedDeviceId, owner_id: ids.ownerA },
+      ]);
+      assert.equal(await isDelegatedSessionAlive(), 1);
+
+      // Disabling parent delegation immediately fails closed under NOBYPASSRLS.
+      await runtime.query(
+        `UPDATE "ApiCredential" SET "canDelegateIdentities" = false WHERE id = $1`,
+        [ids.credentialA]
+      );
+      assert.equal(await isDelegatedSessionAlive(), 0);
+
+      // Expiring parent immediately fails closed under NOBYPASSRLS.
+      await runtime.query(
+        `UPDATE "ApiCredential" SET "canDelegateIdentities" = true, "expiresAt" = now() - interval '1 minute' WHERE id = $1`,
+        [ids.credentialA]
+      );
+      assert.equal(await isDelegatedSessionAlive(), 0);
+
+      // Revoking parent immediately fails closed under NOBYPASSRLS.
+      await runtime.query(
+        `UPDATE "ApiCredential" SET "expiresAt" = NULL, "revokedAt" = now() WHERE id = $1`,
+        [ids.credentialA]
+      );
+      assert.equal(await isDelegatedSessionAlive(), 0);
+    });
+
+    // Cross-tenant ownerB cannot see or mutate ownerA's delegated worker.
+    const visibleB = await runtimeTransaction(ids.ownerB, () =>
+      runtime.query(`SELECT id FROM "ApiCredential" WHERE id = $1`, [delegatedWorkerId])
+    );
+    assert.equal(visibleB.rowCount, 0);
+  } finally {
+    await admin.query('DELETE FROM "ApiCredential" WHERE id = $1', [delegatedWorkerId]);
+    await admin.query(
+      'UPDATE "ApiCredential" SET "canDelegateIdentities" = false, "revokedAt" = NULL, "expiresAt" = NULL WHERE id = $1',
+      [ids.credentialA]
+    );
+  }
+
   console.log(
-    "ND-658 / ND-950 runtime RLS matrix passed: owner-only CRUD, immutable bindings, exact-proof bootstrap, CLI installation isolation, revocation and expiry."
+    "ND-658 / ND-950 / ND-1224 runtime RLS matrix passed: owner-only CRUD, immutable bindings, exact-proof bootstrap, CLI installation isolation, delegated worker isolation, revocation and expiry."
   );
 }

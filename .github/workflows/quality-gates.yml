@@ -198,8 +198,20 @@ jobs:
       - name: Provision least-privilege runtime role
         run: npm run test:rls:setup
 
+      - name: Generate Prisma client
+        run: npx prisma generate
+
       - name: Run tenant-isolation matrix as runtime role
         run: npm run test:rls
+
+      - name: Verify delegated runtime cascade through app services as runtime role
+        env:
+          DATABASE_URL: ${{ env.RLS_TEST_RUNTIME_DATABASE_URL }}
+          DIRECT_URL: ${{ env.RLS_TEST_RUNTIME_DATABASE_URL }}
+          NEXUSDASH_TEST_RLS_CONTEXT: enabled
+          AGENT_TOKEN_SIGNING_SECRET: ci-placeholder-agent-token-signing-secret-0123456789
+          NODE_ENV: test
+        run: npx vitest run --config vitest.rls.config.mts
 
   container-image:
     name: Container Image (build + metadata artifact)
