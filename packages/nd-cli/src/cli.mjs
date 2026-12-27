@@ -32,7 +32,7 @@ const MAIN_HELP = `nd - Standalone NexusDash CLI
 
 Operator setup:
   nd login [--base ORIGIN] [--profile NAME] [--name DEVICE] [--project ID] [--identity ID] [--replace] [--no-browser]
-  nd delegate --name WORKER --as PROFILE [--scopes s1,s2] [--ttl 8h] [--label LABEL] [--allow-done] [--replace]
+  nd delegate --name WORKER --as PROFILE --scopes s1,s2 [--ttl 8h] [--label LABEL] [--allow-done] [--replace]
   nd skill install|status|uninstall|show|path [--target agents|antigravity|claude|codex] [--all]
   nd status [--profile NAME] [--json]
   nd profiles [--json]

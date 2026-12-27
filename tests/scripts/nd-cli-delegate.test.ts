@@ -247,4 +247,15 @@ describe("nd delegate CLI command", () => {
       identityName: "worker-ds-replacement",
     });
   });
+
+  test("top-level nd --help documents --scopes as required for nd delegate", async () => {
+    const out: string[] = [];
+    const code = await runCli(["--help"], {
+      stdout: (line: string) => out.push(line),
+    });
+    expect(code).toBe(0);
+    const help = out.join("\n");
+    expect(help).toContain("nd delegate --name WORKER --as PROFILE --scopes s1,s2");
+    expect(help).not.toContain("[--scopes s1,s2]");
+  });
 });

@@ -49,6 +49,13 @@ type Identity = {
   canDelegateIdentities?: boolean;
   delegatedByCredentialId?: string | null;
   delegatedByName?: string | null;
+  delegatedBy?: {
+    id: string;
+    label: string;
+    revokedAt: string | null;
+    expiresAt: string | null;
+    canDelegateIdentities: boolean;
+  } | null;
   devices: Device[];
   auditEvents: {
     id: string;
@@ -345,6 +352,7 @@ export function AgentIdentitiesPanel({ projectId }: { projectId: string }) {
                 {identity.delegatedByName && (
                   <span className="inline-flex items-center rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
                     Delegated by {identity.delegatedByName}
+                    {identity.expiresAt ? ` · Expires ${date(identity.expiresAt)}` : ""}
                   </span>
                 )}
                 <AgentCredentialDescriptiveLabels
@@ -512,7 +520,9 @@ export function AgentIdentitiesPanel({ projectId }: { projectId: string }) {
               <dt className="font-medium">Delegate workers</dt>
               <dd className="mt-1 text-muted-foreground">
                 {selected.delegatedByName
-                  ? `Delegated by ${selected.delegatedByName}`
+                  ? selected.expiresAt
+                    ? `Delegated by ${selected.delegatedByName} · Expires ${date(selected.expiresAt)}`
+                    : `Delegated by ${selected.delegatedByName}`
                   : selected.canDelegateIdentities
                     ? "Allowed (orchestrator)"
                     : "Not allowed"}
@@ -556,7 +566,7 @@ export function AgentIdentitiesPanel({ projectId }: { projectId: string }) {
               </div>
             </details>
           )}
-          {!selected.revokedAt && (
+          {!selected.revokedAt && canLaunch && (
             <details className="group border-t pt-2">
               <summary className={summaryClass}>
                 Authorize a device

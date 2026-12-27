@@ -295,4 +295,63 @@ describe("AgentIdentitiesPanel device grants", () => {
     expect(cliDetails.querySelector('a[href$="/api/cli/skill"]')).not.toBeNull();
   });
 
+  test("reflects parent live state and expiry in delegated worker status and CLI guidance", async () => {
+    const workerExpiresAt = "2099-06-01T12:00:00.000Z";
+    const delegatedWorker = {
+      ...identity,
+      id: "worker-1",
+      name: "worker-ds-1",
+      scopes: ["project:read", "task:read"],
+      canMoveTasksToDone: false,
+      canDelegateIdentities: false,
+      expiresAt: workerExpiresAt,
+      delegatedByCredentialId: "identity-1",
+      delegatedByName: "Oscar",
+      delegatedBy: {
+        id: "identity-1",
+        label: "Oscar",
+        revokedAt: null as string | null,
+        expiresAt: null as string | null,
+        canDelegateIdentities: true,
+      },
+      devices: [],
+    };
+    vi.mocked(fetch).mockImplementation(async () =>
+      new Response(JSON.stringify({ identities: [delegatedWorker] }), { status: 200 })
+    );
+
+    await click(button("Refresh identities"));
+    const workerButton = Array.from(
+      container.querySelectorAll<HTMLButtonElement>("button")
+    ).find((el) => el.textContent?.includes("worker-ds-1"));
+    expect(workerButton).toBeTruthy();
+    await click(workerButton!);
+
+    expect(container.textContent).toContain("Delegated by Oscar");
+    expect(container.textContent).toContain("Expires ");
+    expect(container.textContent).toContain("Active");
+    expect(container.textContent).toContain("Connect standalone nd CLI & agent skill");
+
+    // Disabling delegation on parent immediately marks worker Inactive and hides CLI setup.
+    delegatedWorker.delegatedBy.canDelegateIdentities = false;
+    await click(button("Refresh identities"));
+    expect(container.textContent).toContain("Inactive");
+    expect(container.textContent).not.toContain("Connect standalone nd CLI & agent skill");
+    expect(container.textContent).not.toContain("Authorize a device");
+
+    // Expiring parent marks worker Expired and keeps CLI setup hidden.
+    delegatedWorker.delegatedBy.canDelegateIdentities = true;
+    delegatedWorker.delegatedBy.expiresAt = "2020-01-01T00:00:00.000Z";
+    await click(button("Refresh identities"));
+    expect(container.textContent).toContain("Expired");
+    expect(container.textContent).not.toContain("Connect standalone nd CLI & agent skill");
+
+    // Revoking parent marks worker Inactive and keeps CLI setup hidden.
+    delegatedWorker.delegatedBy.expiresAt = null;
+    delegatedWorker.delegatedBy.revokedAt = "2026-01-01T00:00:00.000Z";
+    await click(button("Refresh identities"));
+    expect(container.textContent).toContain("Inactive");
+    expect(container.textContent).not.toContain("Connect standalone nd CLI & agent skill");
+  });
+
 });

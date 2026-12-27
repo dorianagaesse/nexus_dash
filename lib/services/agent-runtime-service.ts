@@ -142,7 +142,15 @@ export async function manageAgentIdentities(input: {
             canMoveTasksToDone: true,
             canDelegateIdentities: true,
             delegatedByCredentialId: true,
-            delegatedBy: { select: { id: true, label: true } },
+            delegatedBy: {
+              select: {
+                id: true,
+                label: true,
+                revokedAt: true,
+                expiresAt: true,
+                canDelegateIdentities: true,
+              },
+            },
             scopeGrants: supportedScopeGrants,
             runtimeDevices: {
               orderBy: { createdAt: "desc" },
