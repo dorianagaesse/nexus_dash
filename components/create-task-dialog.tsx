@@ -33,10 +33,12 @@ import {
   normalizeTaskLabel,
 } from "@/lib/task-label";
 import {
+  ALLOWED_ATTACHMENT_MIME_TYPES,
   DIRECT_UPLOAD_MAX_ATTACHMENT_FILE_SIZE_BYTES,
   DIRECT_UPLOAD_MAX_ATTACHMENT_FILE_SIZE_LABEL,
   MAX_ATTACHMENT_FILE_SIZE_BYTES,
   MAX_ATTACHMENT_FILE_SIZE_LABEL,
+  UNSUPPORTED_ATTACHMENT_TYPE_ERROR,
 } from "@/lib/task-attachment";
 import { uploadFilesDirectInBackground } from "@/lib/direct-upload-client";
 import { fetchProjectActivityMutation } from "@/lib/project-activity-client";
@@ -213,7 +215,7 @@ export function CreateTaskDialog({
       case "attachment-file-too-large":
         return attachmentFileSizeErrorMessage;
       case "attachment-file-type-invalid":
-        return "Unsupported attachment file type. Use PDF, image, text, CSV, or JSON.";
+        return UNSUPPORTED_ATTACHMENT_TYPE_ERROR;
       case "create-failed":
         return "Could not create task. Please retry.";
       case "related-tasks-invalid":
@@ -519,7 +521,7 @@ export function CreateTaskDialog({
                           wrapperClassName={`rounded-md border border-input bg-background ${
                             FORM_FOCUS_BORDER_SHELL_CLASS
                           }`}
-                          className="h-10 rounded-md border-0 bg-transparent px-3 text-sm outline-none"
+                          className="h-10 rounded-md border-0 bg-transparent px-3 text-base outline-none sm:text-sm"
                           placeholder="Implement drag sorting"
                         />
                         {titleCharCount >= TASK_TITLE_LIMIT_HINT_THRESHOLD ? (
@@ -571,7 +573,7 @@ export function CreateTaskDialog({
                               }}
                               maxLength={60}
                               wrapperClassName="min-w-[120px] flex-1 sm:min-w-[160px]"
-                              className="h-8 min-w-[120px] flex-1 bg-transparent px-1 text-sm outline-none sm:min-w-[160px]"
+                              className="h-8 min-w-[120px] flex-1 bg-transparent px-1 text-base outline-none sm:min-w-[160px] sm:text-sm"
                               placeholder={
                                 labels.length >= MAX_TASK_LABELS
                                   ? "Label limit reached"
@@ -712,6 +714,7 @@ export function CreateTaskDialog({
                             id="task-create-attachment-files"
                             type="file"
                             name="attachmentFiles"
+                            accept={ALLOWED_ATTACHMENT_MIME_TYPES.join(",")}
                             multiple
                             onChange={(event) => {
                               const nextFiles = Array.from(event.target.files ?? []);
@@ -751,7 +754,7 @@ export function CreateTaskDialog({
                             className={`rounded-md border border-input bg-background ring-0 ${
                               FORM_FOCUS_BORDER_SHELL_CLASS
                             }`}
-                            inputClassName="text-sm"
+                            inputClassName="text-base sm:text-sm"
                           />
                         ) : null}
 

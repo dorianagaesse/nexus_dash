@@ -11,6 +11,7 @@ import {
   type ProjectContextAttachmentProjection,
 } from "@/components/project-context-panel-types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { getContextCardColorFromSeed } from "@/lib/context-card-colors";
 
 import {
@@ -129,8 +130,8 @@ export function ProjectContextPanelSkeleton() {
         </CardTitle>
       </CardHeader>
       <CardContent className={`space-y-3 ${PROJECT_SECTION_CONTENT_CLASS}`}>
-        <div className="h-20 w-full animate-pulse rounded-xl bg-muted" />
-        <div className="h-20 w-full animate-pulse rounded-xl bg-muted" />
+        <Skeleton className="h-20 w-full rounded-xl" />
+        <Skeleton className="h-20 w-full rounded-xl" />
       </CardContent>
     </Card>
   );

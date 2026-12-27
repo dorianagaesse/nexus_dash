@@ -38,7 +38,9 @@ test("published actor discovery and mention examples match runtime contracts", a
     const content = `<p>Please review @${human.usernameTag} and @{Project reader}.</p>`;
     const created = await page.request.post(url, { headers: actors[2].headers, data: { content, mentionSelections: [{ userId: human.id, username, discriminator }], agentMentionSelections: [{ credentialId: actors[0].id }] } });
     expect(created.status()).toBe(201);
-    let comment = (await created.json()).comment;
+    const createdBody = await created.json();
+    expect(createdBody.notifiedUserIds).toEqual([userId]);
+    let comment = createdBody.comment;
     expect(comment.agentMentions).toEqual([{ credentialId: actors[0].id, label: "Project reader" }]);
     const read = await page.request.get(url, { headers: actors[1].headers });
     expect(read.status()).toBe(200);
@@ -49,6 +51,21 @@ test("published actor discovery and mention examples match runtime contracts", a
     const cleared = await page.request.patch(`${url}/${comment.id}`, { headers: actors[2].headers, data: { content } });
     expect(cleared.status()).toBe(200);
     expect((await cleared.json()).comment.agentMentions).toBeUndefined();
+
+    await prisma.user.update({ where: { id: userId }, data: { usernameDiscriminator: null } });
+    const tagless = await page.request.post(url, {
+      headers: actors[2].headers,
+      data: { content: `Please review @${username}.` },
+    });
+    expect(tagless.status()).toBe(201);
+    const taglessBody = await tagless.json();
+    expect(taglessBody.notifiedUserIds).toEqual([userId]);
+    const inbox = await page.request.get("/api/account/notifications");
+    expect(inbox.ok()).toBeTruthy();
+    expect((await inbox.json()).notifications).toContainEqual(expect.objectContaining({
+      type: "task_comment_mention",
+      sourceId: taglessBody.comment.id,
+    }));
     const longHtml = `<p>${"a".repeat(4000)}</p>`;
     expect(longHtml.length).toBeGreaterThan(4000);
     expect((await page.request.post(url, { headers: actors[2].headers, data: { content: longHtml } })).status()).toBe(201);

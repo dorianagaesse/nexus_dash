@@ -9,6 +9,7 @@ import {
   createProject,
   deleteProject,
   updateProject,
+  updateProjectIcon,
 } from "@/lib/services/project-service";
 
 const PROJECTS_PATH = "/projects";
@@ -45,8 +46,12 @@ export async function createProjectAction(formData: FormData): Promise<void> {
       actorUserId,
       name,
       description: descriptionText.length > 0 ? descriptionText : null,
+      icon: formData.get("icon") ?? undefined,
     });
   } catch (error) {
+    if (error instanceof Error && error.message === "invalid-project-icon") {
+      redirectWithError(error.message);
+    }
     logServerError("createProjectAction", error);
     redirectWithError("create-failed");
   }
@@ -76,8 +81,12 @@ export async function updateProjectAction(formData: FormData): Promise<void> {
       projectId,
       name,
       description: descriptionText.length > 0 ? descriptionText : null,
+      icon: formData.get("icon") ?? undefined,
     });
   } catch (error) {
+    if (error instanceof Error && error.message === "invalid-project-icon") {
+      redirectWithError(error.message);
+    }
     logServerError("updateProjectAction", error);
     redirectWithError("update-failed");
   }
@@ -104,4 +113,18 @@ export async function deleteProjectAction(formData: FormData): Promise<void> {
 
   revalidatePath(PROJECTS_PATH);
   redirectWithStatus("deleted");
+}
+
+export async function updateProjectIconAction(projectId: string, icon: string | null): Promise<boolean> {
+  const actorUserId = await requireVerifiedSessionUserIdFromServer();
+
+  try {
+    await updateProjectIcon(actorUserId, projectId, icon);
+  } catch (error) {
+    logServerError("updateProjectIconAction", error);
+    return false;
+  }
+
+  revalidatePath(PROJECTS_PATH);
+  return true;
 }

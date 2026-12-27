@@ -43,7 +43,19 @@ export function AgentDeviceAccess({ identity, now, busy, mutate, onLaunch }: {
           </span>
         )}
       </div>
-      {!identity.devices.length && <p className="text-sm text-muted-foreground">No devices connected yet. Run <code className="font-mono text-xs text-foreground">nd login</code> above to connect a laptop.</p>}
+      {!identity.devices.length && (
+        <p className="text-sm text-muted-foreground">
+          {identityActive ? (
+            <>
+              No devices connected yet. Run{" "}
+              <code className="font-mono text-xs text-foreground">nd login</code>{" "}
+              above to connect a laptop.
+            </>
+          ) : (
+            "No devices connected."
+          )}
+        </p>
+      )}
       <ul className="divide-y divide-border">{identity.devices.map(device => {
         const deviceState = agentDeviceState(device, now);
         const canLaunchDevice = deviceState === "Paired" && identityActive;

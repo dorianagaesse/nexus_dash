@@ -32,12 +32,12 @@ export interface TaskCommentReactionGroup {
   reacted: boolean;
   reactions: TaskCommentReactionSummary[];
 }
-type Result =
-  | { ok: true; data: { reactions: TaskCommentReactionGroup[] } }
-  | { ok: false; status: number; error: string };
+type Failure = { ok: false; status: number; error: string };
+type Result<T = { reactions: TaskCommentReactionGroup[] }> =
+  | { ok: true; data: T }
+  | Failure;
 interface ActorInput {
   taskId: string;
-  commentId: string;
   actorUserId: string;
   projectId: string;
   agentAccess?: AgentProjectAccessContext;
@@ -60,7 +60,7 @@ const reactionSelect = {
   actorDisplayNameSnapshot: true,
   user: { select: taskPersonSummarySelect },
 } as const;
-function error(status: number, message: string): Result {
+function error(status: number, message: string): Failure {
   return { ok: false, status, error: message };
 }
 function actorWhere(input: ActorInput) {
@@ -124,7 +124,7 @@ async function readGroups(
   db: DbClient,
   commentId: string,
   input: ActorInput
-): Promise<Result> {
+): Promise<Result<{ reactions: TaskCommentReactionGroup[] }>> {
   const rows = await db.taskCommentReaction.findMany({
     where: { commentId },
     orderBy: { createdAt: "asc" },
@@ -149,12 +149,12 @@ async function hasComment(
   });
   return !!task && task.projectId === projectId;
 }
-async function withReactionContext(
+async function withReactionContext<T>(
   input: ActorInput,
   write: boolean,
   failure: string,
-  operation: (db: DbClient) => Promise<Result>
-): Promise<Result> {
+  operation: (db: DbClient) => Promise<Result<T>>
+): Promise<Result<T>> {
   if (!input.actorUserId.trim()) return error(401, "unauthorized");
   const scope = requireAgentProjectScopes({
     agentAccess: input.agentAccess,
@@ -162,7 +162,7 @@ async function withReactionContext(
     requiredScopes: [write ? "task:write" : "task:read"],
   });
   if (!scope.ok) return error(scope.status, scope.error);
-  return withActorRlsContext<Result>(
+  return withActorRlsContext<Result<T>>(
     input.actorUserId,
     async (db) => {
       const access = await requireProjectRole({
@@ -181,6 +181,46 @@ async function withReactionContext(
     return error(500, failure);
   });
 }
+export async function listTaskCommentReactionsForTask(
+  input: ActorInput
+): Promise<
+  Result<{ reactionsByComment: Record<string, TaskCommentReactionGroup[]> }>
+> {
+  return withReactionContext(
+    input,
+    false,
+    "reactions-list-failed",
+    async (db) => {
+      const task = await db.task.findUnique({
+        where: { id: input.taskId },
+        select: { projectId: true },
+      });
+      if (!task || task.projectId !== input.projectId) {
+        return error(404, "task-not-found");
+      }
+
+      const comments = await db.taskComment.findMany({
+        where: { taskId: input.taskId },
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          reactions: {
+            orderBy: { createdAt: "asc" },
+            select: reactionSelect,
+          },
+        },
+      });
+
+      const reactionsByComment: Record<string, TaskCommentReactionGroup[]> = {};
+      for (const comment of comments) {
+        reactionsByComment[comment.id] = groupReactions(comment.reactions, input);
+      }
+
+      return { ok: true, data: { reactionsByComment } };
+    }
+  );
+}
+
 export async function listTaskCommentReactionsForComment(
   input: ActorInput & { commentId: string }
 ): Promise<Result> {
@@ -236,7 +276,7 @@ export async function addTaskCommentReaction(
   );
 }
 export async function removeTaskCommentReaction(
-  input: ActorInput & { reactionId: string }
+  input: ActorInput & { commentId: string; reactionId: string }
 ): Promise<Result> {
   return withReactionContext(
     input,

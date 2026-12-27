@@ -36,7 +36,6 @@ interface HarnessProps {
   initialEpics?: string[];
   availableLabels?: string[];
   availableEpics?: ProjectEpicOption[];
-  isSearchLoading?: boolean;
   searchError?: string | null;
   onRetrySearch?: () => void;
   onClearAll?: () => void;
@@ -48,7 +47,6 @@ function Harness({
   initialEpics = [],
   availableLabels = AVAILABLE_LABELS,
   availableEpics = AVAILABLE_EPICS,
-  isSearchLoading = false,
   searchError = null,
   onRetrySearch = vi.fn(),
   onClearAll = vi.fn(),
@@ -81,7 +79,6 @@ function Harness({
       availableEpics={availableEpics}
       selectedLabels={selectedLabels}
       selectedEpicFilters={selectedEpicFilters}
-      isSearchLoading={isSearchLoading}
       searchError={searchError}
       onQueryChange={setQuery}
       onToggleLabel={toggleIn(setSelectedLabels)}
@@ -254,12 +251,12 @@ describe("KanbanFilterBar", () => {
     expect(document.body.textContent).not.toContain("tasks shown");
   });
 
-  test("clears the search with the X button and reflects loading and errors", async () => {
+  test("clears the search with the X button and surfaces search errors", async () => {
     const onRetrySearch = vi.fn();
     const { root } = createTestRenderer();
     await renderWithRoot(
       root,
-      <Harness isSearchLoading={false} searchError={null} onRetrySearch={onRetrySearch} />
+      <Harness searchError={null} onRetrySearch={onRetrySearch} />
     );
 
     expect(clearSearchButton()).toBeNull();
@@ -268,19 +265,16 @@ describe("KanbanFilterBar", () => {
     });
     expect(searchInput()?.value).toBe("launch");
     expect(clearSearchButton()).not.toBeNull();
-    expect(document.body.querySelector(".animate-spin")).toBeNull();
     expect(document.body.querySelector('[role="alert"]')).toBeNull();
 
     await renderWithRoot(
       root,
       <Harness
         initialQuery="launch"
-        isSearchLoading={true}
         searchError="Search is unavailable right now."
         onRetrySearch={onRetrySearch}
       />
     );
-    expect(document.body.querySelector(".animate-spin")).not.toBeNull();
 
     const alert = document.body.querySelector('[role="alert"]');
     expect(alert?.textContent).toContain("Search is unavailable right now.");

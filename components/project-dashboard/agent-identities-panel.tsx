@@ -122,7 +122,15 @@ function ScopeChoices({
   </fieldset>;
 }
 
-export function AgentIdentitiesPanel({ projectId }: { projectId: string }) {
+export function AgentIdentitiesPanel({
+  projectId,
+  legacyCredentialsSlot,
+  legacyCredentialsOpen = false,
+}: {
+  projectId: string;
+  legacyCredentialsSlot?: React.ReactNode;
+  legacyCredentialsOpen?: boolean;
+}) {
   const [identities, setIdentities] = useState<Identity[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -143,8 +151,12 @@ export function AgentIdentitiesPanel({ projectId }: { projectId: string }) {
   const [appOrigin, setAppOrigin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [confirmDeactivate, setConfirmDeactivate] = useState(false);
-  const [copiedCli, setCopiedCli] = useState(false);
-  const [copyCliError, setCopyCliError] = useState<string | null>(null);
+  const [advancedOpen, setAdvancedOpen] = useState(legacyCredentialsOpen);
+  const [copyFeedback, setCopyFeedback] = useState<{
+    identityId: string;
+    state: "copied" | "error";
+  } | null>(null);
+  const copyRequestIdRef = useRef(0);
   const selected = identities.find((i) => i.id === selectedId);
   const selectedIdentityState = selected
     ? agentIdentityState(selected, now)
@@ -153,6 +165,16 @@ export function AgentIdentitiesPanel({ projectId }: { projectId: string }) {
   const cliSetupCommands = selected
     ? `npm install -g ${appOrigin || "https://nexus-dash.app"}/api/cli/nd.tgz\nnd login${appOrigin && appOrigin !== "https://nexus-dash.app" ? ` --base ${appOrigin}` : ""} --project ${projectId} --identity ${selected.id}\nnd skill install`
     : "";
+  const copiedCli =
+    Boolean(selected) &&
+    copyFeedback?.identityId === selected?.id &&
+    copyFeedback?.state === "copied";
+  const copyCliError =
+    Boolean(selected) &&
+    copyFeedback?.identityId === selected?.id &&
+    copyFeedback?.state === "error"
+      ? "Could not copy automatically. Select the commands and copy manually."
+      : null;
   const pairingDevice = selected?.devices.find(d => d.id === pairing?.deviceId);
   const pairingState = pairingDevice ? agentDeviceState(pairingDevice, now) : "Expired";
   const pendingUntil = Math.max(0, ...(selected?.devices.filter(d => agentDeviceState(d, now) === "Pending pairing").map(d => Date.parse(d.pairingExpiresAt)) ?? []));
@@ -199,18 +221,27 @@ export function AgentIdentitiesPanel({ projectId }: { projectId: string }) {
     if (pairingState !== "Pending pairing") setPairing(value => value?.code ? { ...value, code: null } : value);
   }, [pairingState]);
   useEffect(() => {
-    if (!copiedCli) return;
-    const timer = window.setTimeout(() => setCopiedCli(false), 2000);
+    if (legacyCredentialsOpen) {
+      setAdvancedOpen(true);
+    }
+  }, [legacyCredentialsOpen]);
+  useEffect(() => {
+    if (copyFeedback?.state !== "copied") return;
+    const timer = window.setTimeout(() => setCopyFeedback(null), 2000);
     return () => window.clearTimeout(timer);
-  }, [copiedCli]);
+  }, [copyFeedback]);
   const copyCliCommands = async () => {
-    if (!cliSetupCommands) return;
-    setCopyCliError(null);
+    if (!selected || !cliSetupCommands) return;
+    const targetIdentityId = selected.id;
+    const requestId = ++copyRequestIdRef.current;
+    setCopyFeedback(null);
     try {
       await navigator.clipboard.writeText(cliSetupCommands);
-      setCopiedCli(true);
+      if (copyRequestIdRef.current !== requestId) return;
+      setCopyFeedback({ identityId: targetIdentityId, state: "copied" });
     } catch {
-      setCopyCliError("Could not copy automatically. Select the commands and copy manually.");
+      if (copyRequestIdRef.current !== requestId) return;
+      setCopyFeedback({ identityId: targetIdentityId, state: "error" });
     }
   };
   const mutate = async (command: Record<string, unknown>) => {
@@ -249,12 +280,12 @@ export function AgentIdentitiesPanel({ projectId }: { projectId: string }) {
     }
   };
   const select = (identity: Identity) => {
+    copyRequestIdRef.current += 1;
     setSelectedId(identity.id);
     setEditing(false);
     setPairing(null);
     setConfirmDeactivate(false);
-    setCopiedCli(false);
-    setCopyCliError(null);
+    setCopyFeedback(null);
     setDeviceName("");
     setDeviceScopes(identity.scopes);
     setDeviceDone(identity.canMoveTasksToDone);
@@ -590,8 +621,63 @@ export function AgentIdentitiesPanel({ projectId }: { projectId: string }) {
               onDismiss={() => setPairing(null)}
             />
           )}
-          <div className="space-y-1 border-t pt-4">
-            {!selected.revokedAt && (
+          {!selected.revokedAt && (
+            <div className="flex flex-wrap items-center gap-3 border-t pt-5">
+              <p className="min-w-0 flex-1 basis-64 text-xs leading-relaxed text-muted-foreground">
+                Deactivating ends all access. Assignments, mentions and
+                historical contributions remain attached to this identity.
+              </p>
+              <Button
+                variant="outline"
+                className="min-h-11 max-w-full whitespace-normal text-destructive hover:text-destructive"
+                disabled={busy}
+                onClick={() => {
+                  if (!confirmDeactivate) setConfirmDeactivate(true);
+                  else
+                    void mutate({
+                      operation: "deactivate",
+                      identityId: selected.id,
+                    });
+                }}
+              >
+                {confirmDeactivate
+                  ? `Confirm deactivate ${selected.name}`
+                  : "Deactivate identity"}
+              </Button>
+              {confirmDeactivate && (
+                <Button
+                  variant="ghost"
+                  className="min-h-11"
+                  onClick={() => setConfirmDeactivate(false)}
+                >
+                  Cancel
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+      {((selected && !editing) || legacyCredentialsSlot) && (
+        <div className="border-t pt-4">
+          <button
+            type="button"
+            aria-expanded={advancedOpen}
+            aria-controls="agent-advanced-legacy-section"
+            onClick={() => setAdvancedOpen((open) => !open)}
+            className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-md py-2 text-left text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span>Advanced &amp; legacy</span>
+            <ChevronDown
+              className={`size-4 shrink-0 text-muted-foreground transition-transform ${advancedOpen ? "rotate-180" : ""}`}
+              aria-hidden
+            />
+          </button>
+          <div
+            id="agent-advanced-legacy-section"
+            hidden={!advancedOpen}
+            className="mt-2 space-y-2 border-l border-border/60 pl-3"
+          >
+            {selected && !editing && !selected.revokedAt && (
               <details className="group">
                 <summary className={quietSummaryClass}>
                   Authorize a device
@@ -655,76 +741,45 @@ export function AgentIdentitiesPanel({ projectId }: { projectId: string }) {
                 </form>
               </details>
             )}
-            <details className="group">
-              <summary className={quietSummaryClass}>
-                Recent activity
-                <ChevronDown
-                  className="size-4 shrink-0 text-muted-foreground group-open:rotate-180"
-                  aria-hidden
-                />
-              </summary>
-              <ul className="mt-2 divide-y divide-border">
-                {selected.auditEvents.map((a) => (
-                  <li
-                    key={a.id}
-                    className="break-words py-2.5 text-xs leading-relaxed [overflow-wrap:anywhere]"
-                  >
-                    <span>
-                      {String(a.metadata?.operation ?? a.action).replaceAll(
-                        "_",
-                        " "
-                      )}
-                      {a.metadata?.client ? ` · ${a.metadata.client}` : ""}
-                      {a.metadata?.deviceName
-                        ? ` · ${a.metadata.deviceName}`
-                        : ""}
-                      {a.metadata?.path ? ` · ${a.metadata.path}` : ""}
-                    </span>
-                    <span className="block text-muted-foreground">
-                      {date(a.createdAt)}
-                      {a.metadata?.sessionId
-                        ? ` · Session ${a.metadata.sessionId}`
-                        : ""}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </details>
+            {selected && !editing && (
+              <details className="group">
+                <summary className={quietSummaryClass}>
+                  Recent activity
+                  <ChevronDown
+                    className="size-4 shrink-0 text-muted-foreground group-open:rotate-180"
+                    aria-hidden
+                  />
+                </summary>
+                <ul className="mt-2 divide-y divide-border">
+                  {selected.auditEvents.map((a) => (
+                    <li
+                      key={a.id}
+                      className="break-words py-2.5 text-xs leading-relaxed [overflow-wrap:anywhere]"
+                    >
+                      <span>
+                        {String(a.metadata?.operation ?? a.action).replaceAll(
+                          "_",
+                          " "
+                        )}
+                        {a.metadata?.client ? ` · ${a.metadata.client}` : ""}
+                        {a.metadata?.deviceName
+                          ? ` · ${a.metadata.deviceName}`
+                          : ""}
+                        {a.metadata?.path ? ` · ${a.metadata.path}` : ""}
+                      </span>
+                      <span className="block text-muted-foreground">
+                        {date(a.createdAt)}
+                        {a.metadata?.sessionId
+                          ? ` · Session ${a.metadata.sessionId}`
+                          : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            {legacyCredentialsSlot}
           </div>
-          {!selected.revokedAt && (
-            <div className="flex flex-wrap items-center gap-3 border-t pt-5">
-              <p className="min-w-0 flex-1 basis-64 text-xs leading-relaxed text-muted-foreground">
-                Deactivating ends all access. Assignments, mentions and
-                historical contributions remain attached to this identity.
-              </p>
-              <Button
-                variant="outline"
-                className="min-h-11 max-w-full whitespace-normal text-destructive hover:text-destructive"
-                disabled={busy}
-                onClick={() => {
-                  if (!confirmDeactivate) setConfirmDeactivate(true);
-                  else
-                    void mutate({
-                      operation: "deactivate",
-                      identityId: selected.id,
-                    });
-                }}
-              >
-                {confirmDeactivate
-                  ? `Confirm deactivate ${selected.name}`
-                  : "Deactivate identity"}
-              </Button>
-              {confirmDeactivate && (
-                <Button
-                  variant="ghost"
-                  className="min-h-11"
-                  onClick={() => setConfirmDeactivate(false)}
-                >
-                  Cancel
-                </Button>
-              )}
-            </div>
-          )}
         </div>
       )}
     </section>

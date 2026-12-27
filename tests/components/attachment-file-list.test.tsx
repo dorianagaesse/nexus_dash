@@ -78,6 +78,62 @@ describe("AttachmentFileList", () => {
     await act(async () => root.unmount());
   });
 
+  test("previews audio attachments inline and links download-only documents", async () => {
+    const onPreview = vi.fn();
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    await act(async () => {
+      root.render(
+        <AttachmentFileList
+          attachments={[
+            {
+              id: "audio-1",
+              commentId: null,
+              kind: "file",
+              name: "voice-note.wav",
+              url: null,
+              mimeType: "audio/wav",
+              sizeBytes: 512000,
+              downloadUrl: "/download/audio-1",
+            },
+            {
+              id: "zip-1",
+              commentId: null,
+              kind: "file",
+              name: "release.zip",
+              url: null,
+              mimeType: "application/zip",
+              sizeBytes: 4096,
+              downloadUrl: "/download/zip-1",
+            },
+          ]}
+          onPreview={onPreview}
+        />
+      );
+    });
+
+    const audioButton = Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find(
+      (button) => button.textContent === "voice-note.wav"
+    );
+    expect(audioButton).toBeDefined();
+    expect(audioButton?.getAttribute("aria-label")).toBeNull();
+
+    const zipLink = container.querySelector<HTMLAnchorElement>('a[href="/download/zip-1"]');
+    expect(zipLink?.textContent).toContain("release.zip");
+    expect(zipLink?.getAttribute("target")).toBeNull();
+
+    await act(async () => {
+      audioButton?.click();
+    });
+    expect(onPreview).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "audio-1", mimeType: "audio/wav" })
+    );
+
+    await act(async () => root.unmount());
+  });
+
   test("links non-previewable files to their download url", async () => {
     const container = document.createElement("div");
     document.body.appendChild(container);

@@ -14,7 +14,9 @@ import {
   resolveAttachmentHref,
 } from "@/components/project-context-panel-utils";
 import type { MentionDisplayUser } from "@/components/ui/mention-hover-card";
+import { SLIM_SCROLLBAR_CLASSES } from "@/components/ui/scrollbar";
 import { ATTACHMENT_KIND_LINK, isAttachmentPreviewable } from "@/lib/task-attachment";
+import { cn } from "@/lib/utils";
 
 interface ContextCardsGridProps {
   canEdit: boolean;
@@ -22,7 +24,7 @@ interface ContextCardsGridProps {
   cardAttachmentsById: Record<string, ProjectContextAttachment[]>;
   deletingCardId: string | null;
   mentionUsers: MentionDisplayUser[];
-  onOpenPreview: (cardId: string) => void;
+  onOpenPreview: (cardId: string, trigger?: HTMLButtonElement) => void;
   onEditCard: (cardId: string) => void;
   onDeleteCard: (cardId: string) => void;
   onPreviewAttachment: (attachment: ProjectContextAttachment) => void;
@@ -51,7 +53,18 @@ export function ContextCardsGrid({
   }
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    <div
+      role="region"
+      aria-label="Context cards"
+      tabIndex={0}
+      className={cn(
+        "grid min-w-0 gap-3 rounded-xl p-1 scroll-p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        "max-sm:grid-flow-col max-sm:auto-cols-[min(20rem,calc(100%_-_2rem))] max-sm:has-[>article:only-child]:auto-cols-fr",
+        "overflow-x-auto overflow-y-hidden overscroll-x-contain sm:max-h-[clamp(14rem,58dvh,27rem)] sm:grid-cols-2 sm:overflow-x-hidden sm:overflow-y-auto xl:grid-cols-3",
+        SLIM_SCROLLBAR_CLASSES,
+        "[&::-webkit-scrollbar]:h-2"
+      )}
+    >
       {cards.map((card) => {
         const attachments = cardAttachmentsById[card.id] ?? card.attachments;
         const previewAttachments = attachments.slice(0, 2);
@@ -59,7 +72,7 @@ export function ContextCardsGrid({
         return (
           <article
             key={card.id}
-            className="flex h-[200px] cursor-pointer flex-col overflow-hidden rounded-xl border p-3 transition duration-150 hover:-translate-y-0.5 hover:shadow-[0_12px_28px_-18px_rgba(15,23,42,0.45)] hover:ring-2 hover:ring-slate-900/10"
+            className="flex h-[200px] min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl border p-3 transition duration-150 hover:-translate-y-0.5 hover:shadow-[0_12px_28px_-18px_rgba(15,23,42,0.45)] hover:ring-2 hover:ring-slate-900/10"
             style={{ backgroundColor: card.color, borderColor: "rgb(15 23 42 / 0.15)" }}
             onClick={() => onOpenPreview(card.id)}
           >
@@ -75,7 +88,17 @@ export function ContextCardsGrid({
                   onEditCard(card.id);
                 }}
               >
-                {card.title}
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  className="block w-full cursor-pointer rounded-sm text-left wrap-anywhere focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-slate-800"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onOpenPreview(card.id, event.currentTarget);
+                  }}
+                >
+                  {card.title}
+                </button>
               </h3>
               {canEdit ? (
                 <ContextCardOptionsMenu

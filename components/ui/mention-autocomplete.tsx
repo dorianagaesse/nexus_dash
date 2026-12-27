@@ -11,6 +11,7 @@ import {
 import { createPortal } from "react-dom";
 
 import { AgentAvatar } from "@/components/ui/agent-avatar";
+import { Skeleton, SkeletonStatus } from "@/components/ui/skeleton";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { buildAgentMentionToken, getActiveMentionTrigger } from "@/lib/mention";
 import { cn } from "@/lib/utils";
@@ -79,9 +80,12 @@ interface MentionAutocompleteProps {
 }
 
 interface PanelLayout {
-  top: number;
+  top?: number;
+  bottom?: number;
   left: number;
+  width: number;
   maxHeight: number;
+  placement: "below" | "above";
 }
 
 export interface MentionAutocompleteState {
@@ -97,6 +101,8 @@ const DESKTOP_PANEL_WIDTH = 280;
 const MOBILE_PANEL_WIDTH = 260;
 const MAX_PANEL_HEIGHT = 280;
 const MIN_PANEL_ITEMS = 4;
+const MIN_VISIBLE_PANEL_HEIGHT = 96;
+const ESTIMATED_CARET_LINE_HEIGHT = 24;
 
 export function MentionAutocomplete({
   projectId,
@@ -107,6 +113,7 @@ export function MentionAutocomplete({
   agentMentionsEnabled = false,
 }: MentionAutocompleteProps) {
   const [members, setMembers] = useState<MentionAutocompleteMember[]>([]);
+  const [loadedQuery, setLoadedQuery] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -118,6 +125,7 @@ export function MentionAutocomplete({
   useEffect(() => {
     if (!position) {
       setMembers([]);
+      setLoadedQuery(null);
       setError(null);
       return;
     }
@@ -143,8 +151,13 @@ export function MentionAutocomplete({
         }
 
         const data = await response.json();
-        setMembers(data.actors ?? []);
-        setActiveIndex(0);
+        const actors: MentionAutocompleteMember[] = data.actors ?? [];
+        const firstSelectableIndex = actors.findIndex((actor) =>
+          isMemberSelectable(actor, agentMentionsEnabled)
+        );
+        setMembers(actors);
+        setLoadedQuery(query);
+        setActiveIndex(firstSelectableIndex >= 0 ? firstSelectableIndex : 0);
       } catch (error) {
         if (error instanceof Error && error.name === "AbortError") {
           // Ignore abort errors
@@ -152,6 +165,7 @@ export function MentionAutocomplete({
         }
         setError("Could not load members");
         setMembers([]);
+        setLoadedQuery(null);
       } finally {
         setIsLoading(false);
       }
@@ -164,7 +178,7 @@ export function MentionAutocomplete({
         abortControllerRef.current.abort();
       }
     };
-  }, [projectId, query, position]);
+  }, [projectId, query, position, agentMentionsEnabled]);
 
   // Calculate panel position
   useEffect(() => {
@@ -174,36 +188,63 @@ export function MentionAutocomplete({
     }
 
     const calculateLayout = () => {
-      const viewportWidth = window.innerWidth;
-      const viewportHeight = window.innerHeight;
+      const visualViewport = window.visualViewport;
+      const viewportWidth = visualViewport?.width ?? window.innerWidth;
+      const viewportHeight = visualViewport?.height ?? window.innerHeight;
+      const viewportTop = visualViewport?.offsetTop ?? 0;
+      const viewportBottom = viewportTop + viewportHeight;
+
+      const panelWidth = Math.min(
+        viewportWidth < 640 ? MOBILE_PANEL_WIDTH : DESKTOP_PANEL_WIDTH,
+        Math.max(180, viewportWidth - VIEWPORT_MARGIN * 2)
+      );
 
       let left = position.left;
-      let top = position.top + PANEL_GAP;
-
-      const panelWidth =
-        viewportWidth < 640 ? MOBILE_PANEL_WIDTH : DESKTOP_PANEL_WIDTH;
-
-      // Adjust if would overflow right edge
       if (left + panelWidth + VIEWPORT_MARGIN > viewportWidth) {
         left = viewportWidth - panelWidth - VIEWPORT_MARGIN;
       }
-
-      // Ensure minimum left
       if (left < VIEWPORT_MARGIN) {
         left = VIEWPORT_MARGIN;
       }
 
-      // Calculate max height based on available space below
-      const availableHeight = viewportHeight - top - VIEWPORT_MARGIN;
-      const desiredHeight = Math.max(
-        Math.min(MAX_PANEL_HEIGHT, availableHeight),
-        MIN_PANEL_ITEMS * 48 // Minimum height for ~4 items
+      const belowTop = position.top + PANEL_GAP;
+      const spaceBelow = viewportBottom - belowTop - VIEWPORT_MARGIN;
+      const aboveAnchorBottom =
+        position.top - ESTIMATED_CARET_LINE_HEIGHT - PANEL_GAP;
+      const spaceAbove = aboveAnchorBottom - (viewportTop + VIEWPORT_MARGIN);
+      const preferredMinHeight = MIN_PANEL_ITEMS * 48;
+
+      if (spaceBelow < preferredMinHeight && spaceAbove > spaceBelow) {
+        const maxHeight = Math.max(
+          Math.min(MAX_PANEL_HEIGHT, spaceAbove),
+          MIN_VISIBLE_PANEL_HEIGHT
+        );
+        const bottom = Math.max(
+          VIEWPORT_MARGIN,
+          window.innerHeight - aboveAnchorBottom
+        );
+
+        setPanelLayout({
+          bottom,
+          left,
+          width: panelWidth,
+          maxHeight,
+          placement: "above",
+        });
+        return;
+      }
+
+      const maxHeight = Math.max(
+        Math.min(MAX_PANEL_HEIGHT, spaceBelow),
+        Math.min(preferredMinHeight, Math.max(MIN_VISIBLE_PANEL_HEIGHT, spaceBelow))
       );
 
       setPanelLayout({
-        top,
+        top: Math.max(viewportTop + VIEWPORT_MARGIN, belowTop),
         left,
-        maxHeight: desiredHeight,
+        width: panelWidth,
+        maxHeight,
+        placement: "below",
       });
     };
 
@@ -222,17 +263,25 @@ export function MentionAutocomplete({
     };
 
     window.addEventListener("resize", handleResize);
+    window.visualViewport?.addEventListener("resize", handleResize);
+    window.visualViewport?.addEventListener("scroll", handleResize);
     return () => {
       if (resizeTimeout) {
         window.clearTimeout(resizeTimeout);
       }
       window.removeEventListener("resize", handleResize);
+      window.visualViewport?.removeEventListener("resize", handleResize);
+      window.visualViewport?.removeEventListener("scroll", handleResize);
     };
   }, [position]);
 
   // Keyboard navigation
   const handleKeyDown = useCallback(
     (event: KeyboardEvent) => {
+      if (event.isComposing) {
+        return;
+      }
+
       switch (event.key) {
         case "ArrowDown":
           if (!members.length) return;
@@ -249,7 +298,9 @@ export function MentionAutocomplete({
           );
           break;
         case "Enter": {
-          if (!members.length) return;
+          if (isLoading || error || loadedQuery !== query || !members.length) {
+            return;
+          }
           event.preventDefault();
           event.stopPropagation();
           const activeMember = members[activeIndex];
@@ -261,6 +312,29 @@ export function MentionAutocomplete({
           }
           break;
         }
+        case "Tab": {
+          if (
+            event.shiftKey ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.altKey
+          ) {
+            return;
+          }
+          if (isLoading || error || loadedQuery !== query || !members.length) {
+            return;
+          }
+          const activeMember = members[activeIndex];
+          if (
+            activeMember &&
+            isMemberSelectable(activeMember, agentMentionsEnabled)
+          ) {
+            event.preventDefault();
+            event.stopPropagation();
+            onSelect(activeMember);
+          }
+          break;
+        }
         case "Escape":
           event.preventDefault();
           event.stopPropagation();
@@ -268,7 +342,17 @@ export function MentionAutocomplete({
           break;
       }
     },
-    [members, activeIndex, onSelect, onClose, agentMentionsEnabled]
+    [
+      members,
+      activeIndex,
+      onSelect,
+      onClose,
+      agentMentionsEnabled,
+      isLoading,
+      error,
+      loadedQuery,
+      query,
+    ]
   );
 
   useEffect(() => {
@@ -305,17 +389,17 @@ export function MentionAutocomplete({
       role="listbox"
       aria-label="Project people and agents"
       data-overlay-popover="true"
+      data-mention-placement={panelLayout.placement}
       className={cn(
         "pointer-events-auto fixed z-[120] overflow-hidden rounded-xl border border-border/70 bg-background/95 shadow-[0_10px_24px_-22px_rgba(15,23,42,0.45)] backdrop-blur-sm",
         "transition-all duration-150 ease-out"
       )}
       style={{
-        top: panelLayout.top,
+        ...(panelLayout.placement === "above"
+          ? { bottom: panelLayout.bottom }
+          : { top: panelLayout.top }),
         left: panelLayout.left,
-        width:
-          typeof window !== "undefined" && window.innerWidth < 640
-            ? MOBILE_PANEL_WIDTH
-            : DESKTOP_PANEL_WIDTH,
+        width: panelLayout.width,
         maxHeight: panelLayout.maxHeight,
       }}
     >
@@ -324,9 +408,17 @@ export function MentionAutocomplete({
         style={{ maxHeight: panelLayout.maxHeight }}
       >
         {isLoading && (
-          <div className="flex items-center justify-center px-3 py-4 text-sm text-muted-foreground">
-            Loading...
-          </div>
+          <>
+            <div aria-hidden className="space-y-1 px-2 py-2">
+              {Array.from({ length: 3 }).map((_, index) => (
+                <div key={index} className="flex items-center gap-2 px-1 py-1.5">
+                  <Skeleton className="h-6 w-6 shrink-0 rounded-full" />
+                  <Skeleton className="h-3.5 w-32" />
+                </div>
+              ))}
+            </div>
+            <SkeletonStatus label="Loading..." />
+          </>
         )}
 
         {error && !isLoading && (

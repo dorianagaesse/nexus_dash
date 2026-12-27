@@ -144,7 +144,9 @@ describe("context card provenance", () => {
           attachments={[]}
           mentionUsers={[]}
           onClose={vi.fn()}
+          onReturnFocus={vi.fn()}
           onEdit={vi.fn()}
+          onDelete={vi.fn()}
           onPreviewAttachment={vi.fn()}
         />
       );

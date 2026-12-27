@@ -80,14 +80,16 @@ test.describe("ND-399 comment file attachments", () => {
     await chooser.setFiles([]);
 
     await page.locator("#task-comment-attachment-file").setInputFiles({
-      name: "archive.zip",
-      mimeType: "application/zip",
+      name: "installer.exe",
+      mimeType: "application/x-msdownload",
       buffer: Buffer.from("not an accepted type"),
     });
     await expect(
-      page.getByText("Unsupported file type. Use PDF, image, text, CSV, or JSON.")
+      page.getByText(
+        "Unsupported file type. Use PDF, image, audio, video, text, CSV, JSON, ZIP, or Office files."
+      )
     ).toBeVisible();
-    await expect(composer.getByText("archive.zip")).toHaveCount(0);
+    await expect(composer.getByText("installer.exe")).toHaveCount(0);
 
     const uploadResponse = page.waitForResponse(
       (response) =>

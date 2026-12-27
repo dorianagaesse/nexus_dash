@@ -196,6 +196,7 @@ test("portable identities enforce runtime bindings, live grants and independent 
   expect(JSON.stringify(identities)).not.toMatch(
     /secretHash|tokenHash|pairingHash/
   );
+  await panel.getByRole("button", { name: "Advanced & legacy", exact: true }).click();
   await panel.getByText("Authorize a device", { exact: true }).click();
   await panel.getByLabel("Device name", { exact: true }).fill("Laptop one");
   // Selecting the identity initializes device grants.

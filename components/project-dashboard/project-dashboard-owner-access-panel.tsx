@@ -8,6 +8,7 @@ import { ArrowRightLeft, Check, Copy, Mail } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Skeleton, SkeletonStatus } from "@/components/ui/skeleton";
 import { UserAvatar } from "@/components/ui/user-avatar";
 
 import {
@@ -94,7 +95,26 @@ export function ProjectDashboardOwnerAccessPanel({
       </div>
 
       {isLoadingSharing ? (
-        <p className="text-sm text-muted-foreground">Loading contributors...</p>
+        <>
+          <div aria-hidden className="space-y-2">
+            {Array.from({ length: 2 }).map((_, index) => (
+              <div
+                key={index}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 bg-card p-3"
+              >
+                <div className="flex items-center gap-3">
+                  <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
+                  <div className="space-y-1">
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-3 w-44 max-w-full" />
+                  </div>
+                </div>
+                <Skeleton className="h-9 w-24" />
+              </div>
+            ))}
+          </div>
+          <SkeletonStatus label="Loading contributors..." />
+        </>
       ) : null}
 
       {!isLoadingSharing && sharingError ? (
