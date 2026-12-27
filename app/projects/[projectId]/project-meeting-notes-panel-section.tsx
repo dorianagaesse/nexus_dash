@@ -10,6 +10,7 @@ import {
 } from "@/components/project-meeting-notes-panel";
 import type { ProjectMeetingNotePanelNote } from "@/components/meeting-todos/meeting-note-types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { listProjectMeetingNotes } from "@/lib/services/project-meeting-note-service";
 import { listProjectMeetingTodoActors } from "@/lib/services/project-meeting-todo-actor-service";
 import { listProjectMeetingTodos } from "@/lib/services/project-meeting-todo-service";
@@ -110,13 +111,13 @@ export function ProjectMeetingNotesPanelSkeleton() {
         </CardTitle>
       </CardHeader>
       <CardContent className={`space-y-3 ${PROJECT_SECTION_CONTENT_CLASS}`}>
-        <div className="h-11 w-full animate-pulse rounded-xl bg-muted" />
+        <Skeleton className="h-11 w-full rounded-xl" />
         <div className="grid gap-4 lg:grid-cols-[minmax(260px,0.85fr),minmax(0,1.65fr)]">
           <div className="space-y-2">
-            <div className="h-20 w-full animate-pulse rounded-xl bg-muted" />
-            <div className="h-20 w-full animate-pulse rounded-xl bg-muted" />
+            <Skeleton className="h-20 w-full rounded-xl" />
+            <Skeleton className="h-20 w-full rounded-xl" />
           </div>
-          <div className="h-56 w-full animate-pulse rounded-xl bg-muted" />
+          <Skeleton className="h-56 w-full rounded-xl" />
         </div>
       </CardContent>
     </Card>

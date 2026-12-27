@@ -1,269 +1,352 @@
 import crypto from "node:crypto";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
-import { prisma } from "@/lib/prisma";
+const { prismaMock, txMock, withActorRlsContextMock, issueTokenMock } =
+  vi.hoisted(() => {
+    const tx = {
+      $queryRaw: vi.fn(),
+      apiCredential: {
+        findFirst: vi.fn(),
+        create: vi.fn(),
+        update: vi.fn(),
+      },
+      agentRuntimeDevice: {
+        create: vi.fn(),
+        findUnique: vi.fn(),
+      },
+      agentRuntimeCredential: {
+        create: vi.fn(),
+        findFirst: vi.fn(),
+      },
+      agentRuntimeSession: {
+        create: vi.fn(),
+        findFirst: vi.fn(),
+        update: vi.fn(),
+        updateMany: vi.fn(),
+      },
+      authAuditEvent: {
+        create: vi.fn(),
+      },
+    };
+    return {
+      prismaMock: { $queryRaw: vi.fn() },
+      txMock: tx,
+      withActorRlsContextMock: vi.fn(
+        async (_actorId: string, fn: (db: typeof tx) => unknown) => fn(tx)
+      ),
+      issueTokenMock: vi.fn(() => ({
+        accessToken: "jwt-worker-1",
+        tokenId: "tok-1",
+        expiresInSeconds: 300,
+      })),
+    };
+  });
+
+vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+vi.mock("@/lib/services/rls-context", () => ({
+  withActorRlsContext: withActorRlsContextMock,
+}));
+vi.mock("@/lib/auth/agent-token-service", () => ({
+  issueAgentAccessToken: issueTokenMock,
+}));
+
 import {
   delegateWorkerIdentity,
   exchangeRuntimeAccess,
-  manageAgentIdentities,
   validateRuntimeRequest,
 } from "@/lib/services/agent-runtime-service";
-
-const describeIfDb = process.env.DATABASE_URL ? describe : describe.skip;
 
 const sha256Hex = (value: string) =>
   crypto.createHash("sha256").update(value).digest("hex");
 
-describeIfDb("orchestrator worker identity delegation (ND-1224)", () => {
-  const runId = crypto.randomUUID().slice(0, 8);
-  let ownerId = "";
-  let projectId = "";
+describe("orchestrator worker identity delegation (ND-1224)", () => {
+  const validHash = sha256Hex("a".repeat(43));
 
-  beforeAll(async () => {
-    const owner = await prisma.user.create({
-      data: {
-        email: `nd1224-owner-${runId}@example.com`,
-        name: "ND1224 Owner",
-        passwordHash: "hash",
-      },
-    });
-    ownerId = owner.id;
-    const project = await prisma.project.create({
-      data: { ownerId, name: `ND1224 Project ${runId}` },
-    });
-    projectId = project.id;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    txMock.$queryRaw.mockResolvedValue([{ id: "proj-1" }]);
   });
 
-  afterAll(async () => {
-    if (projectId) {
-      await prisma.project.deleteMany({ where: { id: projectId } });
-    }
-    if (ownerId) {
-      await prisma.user.deleteMany({ where: { id: ownerId } });
-    }
-  });
-
-  test("mints scope-capped short-lived workers, blocks escalations, and cascades parent revocation", async () => {
-    // 1. Create a standard non-delegating identity and verify delegation is denied.
-    const regularCreated = await manageAgentIdentities({
-      actorUserId: ownerId,
-      projectId,
-      command: {
-        operation: "create",
-        name: "Regular Agent",
-        scopes: ["project:read", "task:read"],
-        canMoveTasksToDone: false,
-      },
+  function mockOrchestrator(overrides: Record<string, unknown> = {}) {
+    txMock.apiCredential.findFirst.mockResolvedValueOnce({
+      id: "oscar",
+      label: "Oscar",
+      projectId: "proj-1",
+      identityMode: true,
+      revokedAt: null,
+      expiresAt: null,
+      canMoveTasksToDone: true,
+      canDelegateIdentities: true,
+      delegatedByCredentialId: null,
+      scopeGrants: [
+        { scope: "project_read" },
+        { scope: "task_read" },
+        { scope: "task_write" },
+      ],
+      project: { ownerId: "owner-1", name: "NexusDash" },
+      ...overrides,
     });
-    expect(regularCreated.ok).toBe(true);
-    if (!regularCreated.ok) return;
-    const regularId = (regularCreated.data as { identityId: string }).identityId;
+  }
 
-    const secret0 = crypto.randomBytes(32).toString("base64url");
-    const deniedNonOrchestrator = await delegateWorkerIdentity({
-      ownerUserId: ownerId,
-      projectId,
-      orchestratorCredentialId: regularId,
-      orchestratorScopes: ["project:read", "task:read"],
-      body: { name: "Blocked worker", installSecretHash: sha256Hex(secret0) },
-    });
-    expect(deniedNonOrchestrator).toEqual({
-      ok: false,
-      status: 403,
-      error: "delegation-not-allowed",
-    });
-
-    // 2. Create an owner-enabled orchestrator identity (Oscar).
-    const oscarCreated = await manageAgentIdentities({
-      actorUserId: ownerId,
-      projectId,
-      command: {
-        operation: "create",
-        name: "Oscar Orchestrator",
-        scopes: ["project:read", "task:read", "task:write"],
-        canMoveTasksToDone: false,
-        canDelegateIdentities: true,
-      },
-    });
-    expect(oscarCreated.ok).toBe(true);
-    if (!oscarCreated.ok) return;
-    const oscarId = (oscarCreated.data as { identityId: string }).identityId;
-
-    // 3. Reject scope escalation, Done escalation, excessive TTL, and bad hash.
-    const workerSecret = crypto.randomBytes(32).toString("base64url");
-    const workerHash = sha256Hex(workerSecret);
-
+  test("requires explicit strict-subset scopes, runtime identity mode, and fail-closed Done check", async () => {
+    // Omitted scopes rejected before DB access.
     expect(
       await delegateWorkerIdentity({
-        ownerUserId: ownerId,
-        projectId,
-        orchestratorCredentialId: oscarId,
+        ownerUserId: "owner-1",
+        projectId: "proj-1",
+        orchestratorCredentialId: "oscar",
         orchestratorScopes: ["project:read", "task:read", "task:write"],
-        orchestratorCanMoveTasksToDone: false,
-        body: {
-          name: "Scope Escalator",
-          installSecretHash: workerHash,
-          scopes: ["task:read", "task:delete"],
-        },
+        orchestratorCanMoveTasksToDone: true,
+        body: { name: "worker-1", installSecretHash: validHash },
       })
-    ).toEqual({ ok: false, status: 403, error: "delegation-scope-exceeded" });
+    ).toEqual({ ok: false, status: 400, error: "invalid-scopes" });
+    expect(withActorRlsContextMock).not.toHaveBeenCalled();
 
+    // Invalid TTL (> 24h) rejected.
     expect(
       await delegateWorkerIdentity({
-        ownerUserId: ownerId,
-        projectId,
-        orchestratorCredentialId: oscarId,
+        ownerUserId: "owner-1",
+        projectId: "proj-1",
+        orchestratorCredentialId: "oscar",
         orchestratorScopes: ["project:read", "task:read", "task:write"],
-        orchestratorCanMoveTasksToDone: false,
+        orchestratorCanMoveTasksToDone: true,
         body: {
-          name: "Done Escalator",
-          installSecretHash: workerHash,
-          scopes: ["task:read", "task:write"],
-          canMoveTasksToDone: true,
-        },
-      })
-    ).toEqual({ ok: false, status: 403, error: "delegation-done-exceeded" });
-
-    expect(
-      await delegateWorkerIdentity({
-        ownerUserId: ownerId,
-        projectId,
-        orchestratorCredentialId: oscarId,
-        orchestratorScopes: ["project:read", "task:read", "task:write"],
-        body: {
-          name: "Too Long",
-          installSecretHash: workerHash,
+          name: "worker-1",
+          installSecretHash: validHash,
+          scopes: ["task:read"],
           ttlSeconds: 86_401,
         },
       })
     ).toEqual({ ok: false, status: 400, error: "invalid-ttl" });
 
-    // 4. Successfully delegate a short-lived worker identity with zero plaintext secret in DB.
-    const delegated = await delegateWorkerIdentity({
-      ownerUserId: ownerId,
-      projectId,
-      orchestratorCredentialId: oscarId,
-      orchestratorScopes: ["project:read", "task:read", "task:write"],
-      orchestratorCanMoveTasksToDone: false,
-      body: {
-        name: "worker-ds-1",
-        installSecretHash: workerHash,
-        scopes: ["project:read", "task:read", "task:write"],
-        descriptiveLabels: ["deepseek"],
-        ttlSeconds: 3600,
-      },
-    });
-    expect(delegated.ok).toBe(true);
-    expect(delegated.status).toBe(201);
-    if (!delegated.ok) return;
-    const workerId = delegated.data.identity.id;
-    const workerDeviceId = delegated.data.device.id;
-    expect(delegated.data.identity.delegatedByCredentialId).toBe(oscarId);
-    expect(delegated.data.identity.canDelegateIdentities).toBe(false);
-
-    // Owner list surfaces delegation lineage cleanly.
-    const listed = await manageAgentIdentities({ actorUserId: ownerId, projectId });
-    expect(listed.ok).toBe(true);
-    if (listed.ok && "identities" in listed.data) {
-      const workerRow = listed.data.identities.find((i) => i.id === workerId);
-      expect(workerRow?.delegatedByCredentialId).toBe(oscarId);
-      expect(workerRow?.delegatedByName).toBe("Oscar Orchestrator");
-      expect(workerRow?.canDelegateIdentities).toBe(false);
-    }
-
-    // 5. Delegated worker CANNOT re-delegate (depth > 1 rejected).
-    const grandChildSecret = crypto.randomBytes(32).toString("base64url");
+    // Legacy non-identityMode credential cannot delegate even if flag were true.
+    mockOrchestrator({ identityMode: false });
     expect(
       await delegateWorkerIdentity({
-        ownerUserId: ownerId,
-        projectId,
-        orchestratorCredentialId: workerId,
-        orchestratorScopes: ["project:read", "task:read"],
+        ownerUserId: "owner-1",
+        projectId: "proj-1",
+        orchestratorCredentialId: "oscar",
+        orchestratorScopes: ["project:read", "task:read", "task:write"],
+        orchestratorCanMoveTasksToDone: true,
         body: {
-          name: "Grandchild",
-          installSecretHash: sha256Hex(grandChildSecret),
+          name: "worker-1",
+          installSecretHash: validHash,
+          scopes: ["task:read"],
+        },
+      })
+    ).toEqual({ ok: false, status: 403, error: "delegation-not-allowed" });
+
+    // Delegated worker attempting re-delegation (depth > 1) rejected.
+    mockOrchestrator({ delegatedByCredentialId: "parent-1" });
+    expect(
+      await delegateWorkerIdentity({
+        ownerUserId: "owner-1",
+        projectId: "proj-1",
+        orchestratorCredentialId: "worker-1",
+        orchestratorScopes: ["project:read", "task:read", "task:write"],
+        orchestratorCanMoveTasksToDone: true,
+        body: {
+          name: "grandchild",
+          installSecretHash: validHash,
+          scopes: ["task:read"],
         },
       })
     ).toEqual({ ok: false, status: 403, error: "delegation-depth-exceeded" });
 
-    // 6. Worker starts a runtime session using its local proof and passes live request validation.
-    const started = await exchangeRuntimeAccess({
-      operation: "start",
-      projectId,
-      identityId: workerId,
-      proof: workerSecret,
-      client: "nd CLI (ds-1)",
-    });
-    expect(started.ok).toBe(true);
-    if (!started.ok) return;
-    const sessionId = (started.data as { sessionId: string }).sessionId;
+    // Equal scope set rejected (must be strict subset).
+    mockOrchestrator();
+    expect(
+      await delegateWorkerIdentity({
+        ownerUserId: "owner-1",
+        projectId: "proj-1",
+        orchestratorCredentialId: "oscar",
+        orchestratorScopes: ["project:read", "task:read", "task:write"],
+        orchestratorCanMoveTasksToDone: true,
+        body: {
+          name: "equal-worker",
+          installSecretHash: validHash,
+          scopes: ["project:read", "task:read", "task:write"],
+        },
+      })
+    ).toEqual({ ok: false, status: 403, error: "delegation-scope-exceeded" });
 
-    const validBefore = await validateRuntimeRequest({
-      credentialId: workerId,
-      projectId,
-      ownerUserId: ownerId,
-      sessionId,
-      deviceId: workerDeviceId,
-      scopes: ["project:read", "task:read", "task:write"],
-    });
-    expect(validBefore.ok).toBe(true);
-    if (validBefore.ok) {
-      expect(validBefore.data.scopes).toEqual([
-        "project:read",
-        "task:read",
-        "task:write",
-      ]);
-    }
+    // Missing live Done decision fails CLOSED even if orchestrator DB row allows Done.
+    mockOrchestrator({ canMoveTasksToDone: true });
+    expect(
+      await delegateWorkerIdentity({
+        ownerUserId: "owner-1",
+        projectId: "proj-1",
+        orchestratorCredentialId: "oscar",
+        orchestratorScopes: ["project:read", "task:read", "task:write"],
+        orchestratorCanMoveTasksToDone: undefined,
+        body: {
+          name: "done-worker",
+          installSecretHash: validHash,
+          scopes: ["task:read", "task:write"],
+          canMoveTasksToDone: true,
+        },
+      })
+    ).toEqual({ ok: false, status: 403, error: "delegation-done-exceeded" });
+  });
 
-    // 7. Narrowing parent orchestrator's scopes immediately narrows the worker's live scopes!
-    await manageAgentIdentities({
-      actorUserId: ownerId,
-      projectId,
-      command: {
-        operation: "update",
-        identityId: oscarId,
-        name: "Oscar Orchestrator",
+  test("mints strictly narrower worker identity with SHA-256 proof hash and audit log", async () => {
+    mockOrchestrator();
+    txMock.apiCredential.create.mockResolvedValueOnce({ id: "worker-1" });
+    txMock.agentRuntimeDevice.create.mockResolvedValueOnce({ id: "dev-worker-1" });
+    txMock.agentRuntimeCredential.create.mockResolvedValueOnce({ id: "cred-1" });
+    txMock.authAuditEvent.create.mockResolvedValueOnce({ id: "audit-1" });
+
+    const result = await delegateWorkerIdentity({
+      ownerUserId: "owner-1",
+      projectId: "proj-1",
+      orchestratorCredentialId: "oscar",
+      orchestratorScopes: ["project:read", "task:read", "task:write"],
+      orchestratorCanMoveTasksToDone: true,
+      body: {
+        name: "worker-ds-1",
+        installSecretHash: validHash,
         scopes: ["project:read", "task:read"],
-        canMoveTasksToDone: false,
-        canDelegateIdentities: true,
+        descriptiveLabels: ["deepseek"],
+        ttlSeconds: 3600,
       },
     });
+
+    expect(result.ok).toBe(true);
+    expect(result.status).toBe(201);
+    if (result.ok) {
+      expect(result.data.identity).toMatchObject({
+        id: "worker-1",
+        name: "worker-ds-1",
+        delegatedByCredentialId: "oscar",
+        delegatedByName: "Oscar",
+        scopes: ["project:read", "task:read"],
+        canDelegateIdentities: false,
+        canMoveTasksToDone: false,
+      });
+    }
+    expect(txMock.agentRuntimeCredential.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          deviceId: "dev-worker-1",
+          tokenHash: validHash,
+        }),
+      })
+    );
+  });
+
+  test("cascades parent revocation, expiry, delegation disable, and scope narrowing on worker requests and runtime exchange", async () => {
+    const future = new Date(Date.now() + 3_600_000);
+    const past = new Date(Date.now() - 60_000);
+
+    const makeSession = (parentOverrides: Record<string, unknown> = {}) => ({
+      id: "sess-1",
+      deviceId: "dev-worker-1",
+      client: "nd CLI (ds-1)",
+      scopes: ["project_read", "task_read", "task_write"],
+      canMoveTasksToDone: true,
+      expiresAt: future,
+      endedAt: null,
+      device: {
+        id: "dev-worker-1",
+        name: "worker-ds-1 (delegated)",
+        authorizedByUserId: "owner-1",
+        authorizedAt: new Date(),
+        revokedAt: null,
+        expiresAt: future,
+        scopes: ["project_read", "task_read", "task_write"],
+        canMoveTasksToDone: true,
+        credentials: [{ id: "cred-1" }],
+        identity: {
+          id: "worker-1",
+          projectId: "proj-1",
+          revokedAt: null,
+          expiresAt: future,
+          canMoveTasksToDone: true,
+          delegatedByCredentialId: "oscar",
+          scopeGrants: [
+            { scope: "project_read" },
+            { scope: "task_read" },
+            { scope: "task_write" },
+          ],
+          delegatedBy: {
+            id: "oscar",
+            revokedAt: null,
+            expiresAt: null,
+            canDelegateIdentities: true,
+            canMoveTasksToDone: true,
+            scopeGrants: [
+              { scope: "project_read" },
+              { scope: "task_read" },
+              { scope: "task_write" },
+            ],
+            ...parentOverrides,
+          },
+          project: { ownerId: "owner-1" },
+        },
+      },
+    });
+
+    // Narrowed parent scopes immediately narrow worker live scopes.
+    txMock.agentRuntimeSession.findFirst.mockResolvedValueOnce(
+      makeSession({ scopeGrants: [{ scope: "project_read" }], canMoveTasksToDone: false })
+    );
     const narrowed = await validateRuntimeRequest({
-      credentialId: workerId,
-      projectId,
-      ownerUserId: ownerId,
-      sessionId,
-      deviceId: workerDeviceId,
-      scopes: ["project:read", "task:read", "task:write"],
+      credentialId: "worker-1",
+      projectId: "proj-1",
+      ownerUserId: "owner-1",
+      sessionId: "sess-1",
+      deviceId: "dev-worker-1",
+      scopes: ["project:read", "task:read"],
     });
     expect(narrowed.ok).toBe(true);
     if (narrowed.ok) {
-      expect(narrowed.data.scopes).toEqual(["project:read", "task:read"]);
+      expect(narrowed.data.scopes).toEqual(["project:read"]);
+      expect(narrowed.data.canMoveTasksToDone).toBe(false);
     }
 
-    // 8. Deactivating the parent orchestrator immediately invalidates the worker (cascade fail-closed)!
-    await manageAgentIdentities({
-      actorUserId: ownerId,
-      projectId,
-      command: { operation: "deactivate", identityId: oscarId },
-    });
+    // Parent revoked -> already-issued bearer fails closed.
+    txMock.agentRuntimeSession.findFirst.mockResolvedValueOnce(
+      makeSession({ revokedAt: past })
+    );
     expect(
       await validateRuntimeRequest({
-        credentialId: workerId,
-        projectId,
-        ownerUserId: ownerId,
-        sessionId,
-        deviceId: workerDeviceId,
-        scopes: ["project:read", "task:read"],
+        credentialId: "worker-1",
+        projectId: "proj-1",
+        ownerUserId: "owner-1",
+        sessionId: "sess-1",
+        deviceId: "dev-worker-1",
+        scopes: ["project:read"],
       })
     ).toEqual({ ok: false, status: 401, error: "runtime-access-denied" });
 
+    // Parent expired -> already-issued bearer fails closed.
+    txMock.agentRuntimeSession.findFirst.mockResolvedValueOnce(
+      makeSession({ expiresAt: past })
+    );
+    expect(
+      await validateRuntimeRequest({
+        credentialId: "worker-1",
+        projectId: "proj-1",
+        ownerUserId: "owner-1",
+        sessionId: "sess-1",
+        deviceId: "dev-worker-1",
+        scopes: ["project:read"],
+      })
+    ).toEqual({ ok: false, status: 401, error: "runtime-access-denied" });
+
+    // Parent delegation capability turned off -> runtime start fails closed.
+    prismaMock.$queryRaw.mockResolvedValueOnce([
+      { device_id: "dev-worker-1", owner_id: "owner-1" },
+    ]);
+    txMock.agentRuntimeDevice.findUnique.mockResolvedValueOnce(
+      makeSession({ canDelegateIdentities: false }).device
+    );
     expect(
       await exchangeRuntimeAccess({
         operation: "start",
-        projectId,
-        identityId: workerId,
-        proof: workerSecret,
+        projectId: "proj-1",
+        identityId: "worker-1",
+        proof: "a".repeat(43),
         client: "nd CLI (ds-1)",
       })
     ).toEqual({ ok: false, status: 401, error: "runtime-access-denied" });

@@ -230,6 +230,7 @@ export async function POST(
   return NextResponse.json(
     {
       comment,
+      notifiedUserIds: result.data.notifiedUserIds,
     },
     {
       status: 201,

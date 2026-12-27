@@ -9,9 +9,9 @@ import {
 } from "../profiles.mjs";
 
 const DELEGATE_HELP = `Usage:
-  nd delegate --name WORKER_NAME --as TARGET_PROFILE [--scopes s1,s2] [--ttl 8h] [--label LABEL] [--device-name NAME] [--allow-done] [--replace] [--profile ORCHESTRATOR_PROFILE] [--json]
+  nd delegate --name WORKER_NAME --as TARGET_PROFILE --scopes s1,s2 [--ttl 8h] [--label LABEL] [--device-name NAME] [--allow-done] [--replace] [--profile ORCHESTRATOR_PROFILE] [--json]
 
-Mints a short-lived, scope-capped worker identity from an orchestrator identity
+Mints a short-lived, strictly narrower worker identity from an orchestrator identity
 and stores its isolated local profile + OS-vault grant under TARGET_PROFILE.
 Run the worker with: ND_PROFILE=<TARGET_PROFILE> <client> or nd --profile <TARGET_PROFILE> ...`;
 
@@ -92,6 +92,11 @@ export async function runDelegateCommand(args, context) {
   }
 
   const scopes = repeatedFlag(flags, "scopes");
+  if (!scopes?.length) {
+    throw new Error(
+      "--scopes is required and must be a strict subset of the orchestrator's scopes (for example --scopes project:read,task:read)"
+    );
+  }
   const descriptiveLabels = repeatedFlag(flags, "label");
   const ttlSeconds = parseTtlSeconds(flags.ttl);
 
@@ -101,10 +106,10 @@ export async function runDelegateCommand(args, context) {
   const body = {
     name,
     installSecretHash,
+    scopes,
     ...(flags["device-name"]?.trim()
       ? { deviceName: flags["device-name"].trim() }
       : {}),
-    ...(scopes?.length ? { scopes } : {}),
     ...(descriptiveLabels?.length ? { descriptiveLabels } : {}),
     ...(ttlSeconds !== undefined ? { ttlSeconds } : {}),
     ...(flags["allow-done"] ? { canMoveTasksToDone: true } : {}),
@@ -122,27 +127,29 @@ export async function runDelegateCommand(args, context) {
     throw new Error("Server returned an incomplete delegation response");
   }
 
-  const savedProfile = await writeProfile(
-    {
-      profile: targetProfileName,
-      origin: result.profileMeta.origin,
-      projectId: delegatedIdentity.projectId ?? result.profileMeta.projectId,
-      projectName:
-        delegatedIdentity.projectName ?? result.profileMeta.projectName,
-      identityId: delegatedIdentity.id,
-      identityName: delegatedIdentity.name ?? name,
-      descriptiveLabels: delegatedIdentity.descriptiveLabels ?? [],
-      deviceId: delegatedDevice.id,
-      deviceName: delegatedDevice.name ?? `${name} (delegated)`,
-      scopes: delegatedIdentity.scopes ?? [],
-      canMoveTasksToDone: Boolean(delegatedIdentity.canMoveTasksToDone),
-      deviceExpiresAt:
-        delegatedDevice.expiresAt ?? delegatedIdentity.expiresAt,
-    },
-    { homeDir: context.homeDir }
-  );
+  const nextProfile = {
+    profile: targetProfileName,
+    origin: result.profileMeta.origin,
+    projectId: delegatedIdentity.projectId ?? result.profileMeta.projectId,
+    projectName:
+      delegatedIdentity.projectName ?? result.profileMeta.projectName,
+    identityId: delegatedIdentity.id,
+    identityName: delegatedIdentity.name ?? name,
+    descriptiveLabels: delegatedIdentity.descriptiveLabels ?? [],
+    deviceId: delegatedDevice.id,
+    deviceName: delegatedDevice.name ?? `${name} (delegated)`,
+    scopes: delegatedIdentity.scopes ?? [],
+    canMoveTasksToDone: Boolean(delegatedIdentity.canMoveTasksToDone),
+    deviceExpiresAt:
+      delegatedDevice.expiresAt ?? delegatedIdentity.expiresAt,
+  };
 
-  await context.vault.write(grantVaultKey(savedProfile), installSecret);
+  // Store the vault grant BEFORE committing profile metadata so a vault write
+  // failure never leaves an existing profile pointing at an unauthenticated worker.
+  await context.vault.write(grantVaultKey(nextProfile), installSecret);
+  const savedProfile = await writeProfile(nextProfile, {
+    homeDir: context.homeDir,
+  });
   await context.vault.remove(sessionVaultKey(savedProfile));
 
   if (flags.json) {

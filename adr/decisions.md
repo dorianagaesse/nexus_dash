@@ -16,6 +16,25 @@ Keep UI-only or task-only notes in `journal.md`.
 
 ## Active Decisions
 
+## 2026-12-17 - Media and document attachment types
+
+- Status: Accepted.
+- Context: File attachments only accepted PDF, images, plain text formats, CSV,
+  and JSON, so audio recordings (for example WAV/MP3), short videos, archives,
+  and Office documents could not be uploaded to tasks or context cards.
+- Decision: Extend the central `lib/task-attachment.ts` allowlist and
+  extension-to-MIME fallback with audio (WAV, MP3, M4A, AAC, OGG, Opus, FLAC,
+  WebM), video (MP4, WebM, MOV), ZIP, and DOCX/XLSX/PPTX. Audio and video open
+  in inline `<audio>`/`<video>` players through the existing attachment preview
+  modal; ZIP and Office documents stay download-only. The 4MB form-upload and
+  25MB direct-upload limits are unchanged.
+- Consequences: Server validation, client validation, storage MIME resolution,
+  file inputs, and previews all read from the single allowlist, so future type
+  additions stay one-file changes. Unsupported-type copy now lives in
+  `UNSUPPORTED_ATTACHMENT_TYPE_ERROR` and shared UI was updated to match.
+- Links: Shared components `components/attachment-preview-modal.tsx`,
+  `components/kanban/attachment-file-list.tsx`.
+
 ## 2026-11-09 - ND-822: Container identity boundary and retained legacy access
 
 - Status: Proposed; Docker integration is not implemented by this investigation.

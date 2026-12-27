@@ -1,5 +1,175 @@
 # Development Journal
 
+## 2026-12-17 - Media and document attachment types
+
+- Extended the central attachment allowlist with audio (WAV, MP3, M4A, AAC,
+  OGG, Opus, FLAC, WebM), video (MP4, WebM, MOV), ZIP, and Office documents
+  (DOCX, XLSX, PPTX), plus filename-extension MIME fallbacks for agents and
+  browsers that send an empty or generic MIME type.
+- Added inline `<audio>` and `<video>` players to `AttachmentPreviewModal`
+  using the existing inline download URL; ZIP and Office files render as
+  download links through the shared file list.
+- Centralized unsupported-type copy in `UNSUPPORTED_ATTACHMENT_TYPE_ERROR`,
+  updated every upload surface error message, and added `accept` attributes to
+  the task create/edit and context card create/edit file inputs.
+- Kept the 4MB form and 25MB direct upload limits unchanged.
+
+## 2026-12-15 - Confirm human task-comment mentions
+
+- Live actor discovery showed the project owner had a username but no
+  discriminator. ND-561 recorded the account in a production backfill dry run.
+  The mention resolver skipped the account and comment creation only confirmed
+  that the comment was saved.
+- Bare mentions now resolve unique project usernames even when a member has no
+  discriminator. The comment creation response includes `notifiedUserIds` so
+  callers can verify that the recipient's in-app notification was saved.
+
+## 2026-12-13 - ND-1038: mobile task modal, comment composer, and board UX
+
+- Switched `RichTextEditor` and task modal/create/filter/related-task inputs
+  to `text-base sm:text-sm` (`16px` on `< 640px` viewports) so focusing the
+  comment composer or task fields no longer triggers iOS Safari auto-zoom.
+- Reworked `TaskDetailModal` with a bottom-docked comment composer and
+  always-visible `Add comment` button on both mobile and desktop (keeping the
+  details + comments body independently scrollable above the dock), plus a
+  full-viewport mobile sheet, visual-viewport keyboard height tracking, and a
+  one-tap mobile `Details` / `Comments (N)` section jump bar (decoupled from
+  activity metadata; the full-width `Close` footer stays visible at rest and
+  yields only while a mobile virtual keyboard shrinks the viewport).
+- Converted `TaskOptionsMenu` submenus (`Move to`, `Epic`, `Assignee`) to
+  inline accordions on mobile so they stay inside the viewport, and updated
+  `MentionAutocomplete` to flip upward when space below the caret is tight.
+- Added a one-tap horizontal Kanban lane pill switcher (`xl:hidden`) showing
+  all statuses and counts alongside the existing `<` / `>` arrow buttons.
+- Added component tests and a `390x844` mobile Chromium E2E spec.
+
+## 2026-12-13 - ND-1037: allow Tab key to autocomplete active @mention
+
+- Added plain-`Tab` autocomplete handling to `MentionAutocomplete`, selecting
+  the highlighted (or first selectable) human or agent suggestion once results
+  for the active query have loaded and keeping focus in the editor.
+- Initialized `activeIndex` to the first selectable actor on search completion
+  and tracked `loadedQuery` so stale results during debounce/loading are never
+  inserted by `Tab` or `Enter`, while `Shift+Tab`, modified `Tab`, and inert
+  lists preserve normal keyboard focus traversal.
+- Added component unit tests and a Chromium E2E spec covering `@*` + `Tab`
+  autocomplete in task comments.
+
+## 2026-12-10 - ND-1007: reconcile PR #721 with main
+
+- Merged main at `4aa8a88c` and preserved both journal histories.
+- Applied the shared loading skeletons from ND-936 to the compact project list.
+- The production build and 12 focused Chromium tests passed, including the
+  project list, context-card scrolling, and project smoke flows.
+
+## 2026-12-09 - ND-1007: edit project icons directly
+
+- Made the project icon open the emoji picker for owners. The icon sits
+  beside the project name in the list and above the name field in the create
+  and edit forms and Project settings.
+- The list saves icon changes independently of other project settings.
+- Verified keyboard selection, the folder reset, and project metadata
+  preservation in Chromium against the restricted database role.
+
+## 2026-12-08 - ND-1007: compact project list
+
+- Replaced the Projects card grid with searchable rows based on the epic
+  list. Rows show completion and project metadata, link to the dashboard,
+  and provide owners with edit and delete actions.
+- Counted Done and archived tasks in one grouped read for projects with
+  task read access. Verified completion, search, mobile layout, and project
+  management in Chromium with both the local and restricted database roles.
+- Passed the PostgreSQL tenant-isolation matrix.
+- Added optional project emoji icons to creation, list editing, and Project
+  settings. Existing projects use the folder icon until an owner chooses an
+  emoji. Verified the nullable migration, tenant-isolation matrix, and
+  Chromium create, replace, clear, and reload flows on desktop and mobile.
+- Switched project icons to the picker's artwork. Twemoji covers the existing
+  catalog through Emoji 17.0, with Noto Emoji providing the nine Emoji 18.0
+  additions.
+
+## 2026-12-09 - ND-1008: reconcile PR #723 with main
+
+- Merged main at `0c519897` and preserved both histories in the journal.
+  Application files merged automatically.
+
+# 2026-12-09 - PR #720: stabilize meeting-note layout check
+
+- The Playwright smoke check sampled the editor and zoom controls separately
+  during dialog entry, so the two measurements could come from different frames.
+  The meeting-note test now requests reduced motion and retains its layout bounds.
+- The mobile check waits for responsive layout after resize and still requires
+  the document to fit the viewport.
+- The Todos trigger is clicked after it moves to the body portal during hydration.
+  The full meeting-note flow passed eight consecutive local Chromium runs.
+
+# 2026-12-08 - PR #720: reconcile skeleton loading with main
+
+- Merged main at `0c3419aa`; only `journal.md` conflicted, so both histories are
+  preserved. Application files merged automatically.
+
+## 2026-12-08 - ND-1008: bound the project context card list
+
+- Kept the wider-screen grid and capped its height so long lists scroll inside
+  the panel. Phones show a single swipeable row with a preview of the next
+  card. A single card fills the available width on phones.
+- Made card previews keyboard operable and restored focus to the title after
+  dismissal. Added Playwright regression coverage for desktop overflow,
+  keyboard focus, mobile overflow, and single-card sizing.
+- Checked the rendered panel at 320, 390, 768, and 1440 pixels in Chromium.
+  Emulated touch at phone widths verified both horizontal card scrolling and
+  vertical dashboard scrolling from the card area.
+- Lint, RLS inventory, production build, and coverage passed on Node 24.22.3.
+  The unit/API suite passed 2,616 tests with 5 skips. The local Chromium suite
+  passed 175 tests with 4 skips, including the existing context preview and
+  multi-editor save checks.
+
+# 2026-12-05 - ND-936: skeleton loading
+
+- Added `components/ui/skeleton.tsx` with a shared `Skeleton` primitive and a
+  screen-reader `SkeletonStatus` label, and moved every hand-rolled
+  `animate-pulse` placeholder onto it.
+- Route loading states now cover the home page, My work, project invitations,
+  password recovery, email verification, the agent API docs, and the privacy
+  page. The existing project, project dashboard, todos, and account skeletons
+  keep their shapes.
+- Content-loading surfaces show skeletons instead of a spinner or "Loading..."
+  text: calendar events, the calendar summary stat, task comments,
+  contributors, agent credentials, mention autocomplete, the emoji picker, and
+  Kanban task search. Action feedback (Saving, Uploading, Refreshing) is
+  unchanged.
+- Kanban task search now pulses the lane cards while the query resolves instead
+  of spinning inside the search input, and holds the archived Done group until
+  the matches arrive.
+- Lint, RLS inventory, 2,618 unit tests (4 skipped), coverage thresholds, and
+  the production build pass locally. Local Playwright could not run because the
+  Docker engine would not start on this machine; the full suite runs in CI.
+# 2026-11-29 - ND-963: batch task-comment reaction reads
+
+- Production `/projects/[id]` served Next.js's static 500 page during an agent
+  write burst (2026-11-29 00:16-00:19 UTC). Each activity-version bump made
+  every open task modal reload its comment thread and fire one reactions GET
+  per comment; every request ran in an interactive RLS transaction, so ~20
+  comments across several clients queued past Prisma's transaction waits
+  (P2028) and the project page's own SSR read timed out.
+- Added `GET /api/projects/[projectId]/tasks/[taskId]/comments/reactions`,
+  returning every comment's grouped reactions from one RLS read. The task
+  modal now issues one request per thread load instead of one per comment.
+  The per-comment reaction endpoints remain the agent API and are unchanged.
+- Added service, route, and component regression coverage: grouping with
+  empty comments, 404 for foreign tasks, capability and scope denials, one
+  `taskComment.findMany` per batch, stale-response isolation across task
+  switches, and exactly one batched request with zero per-comment GETs for a
+  three-comment thread.
+- Local gates pass: targeted vitest, lint, RLS inventory, production build
+  (the new route resolves ahead of `[commentId]`), and the full suite
+  (2,626 passed, 4 skipped).
+- Staging (preview `dd47998`, pinned to polling) validated: the three
+  targeted reaction/live-thread specs pass, and an 18-comment thread load
+  issued one batched GET with zero per-comment GETs, toggled a reaction,
+  reloaded live after a new comment with one more batched GET, and stayed
+  healthy through six rapid writes with no 5xx. Production was not touched.
+
 # 2026-11-12 - PR #688: reconcile upload and thread merges
 
 - Merged main at `917a642`, preserving both journal histories and both adjacent

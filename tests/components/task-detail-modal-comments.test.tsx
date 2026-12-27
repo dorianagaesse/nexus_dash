@@ -285,9 +285,12 @@ function stubActorSearchFetch() {
           }),
         });
       }
+      const payload = url.includes("/comments/reactions")
+        ? { reactionsByComment: {} }
+        : { reactions: [] };
       return Promise.resolve({
         ok: true,
-        json: vi.fn().mockResolvedValue({ reactions: [] }),
+        json: vi.fn().mockResolvedValue(payload),
       });
     })
   );
@@ -303,12 +306,54 @@ describe("TaskDetailModal comments", () => {
     try {
       await renderWithRoot(root, [comment], { canEdit: true });
       await renderWithRoot(root, [{ ...comment, id: "comment-2" }], { canEdit: true, selectedTask: { ...baseTask, id: "task-2" } });
-      await act(async () => { pending[1](new Response(JSON.stringify({ reactions: group.map((g) => ({ ...g, reactions: [{ actor: { kind: "human", displayName: "New task actor" } }] })) }))); });
+      await act(async () => { pending[1](new Response(JSON.stringify({ reactionsByComment: { "comment-2": group.map((g) => ({ ...g, reactions: [{ actor: { kind: "human", displayName: "New task actor" } }] })) } }))); });
       expect(document.querySelector("button[title='New task actor']")).not.toBeNull();
-      await act(async () => { pending[0](new Response(JSON.stringify({ reactions: group }))); });
+      await act(async () => { pending[0](new Response(JSON.stringify({ reactionsByComment: { "comment-1": group } }))); });
       expect(document.querySelector("button[title='New task actor']")).not.toBeNull();
       expect(document.querySelector("button[title='Old task actor']")).toBeNull();
     } finally { await act(async () => root.unmount()); }
+  });
+
+  test("loads reactions for the whole thread with one batched request", async () => {
+    const { root } = createTestRenderer();
+    const requestedUrls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        const url = typeof input === "string" ? input : input.toString();
+        requestedUrls.push(url);
+        const payload = url.includes("/comments/reactions")
+          ? { reactionsByComment: {} }
+          : { reactions: [] };
+        return Promise.resolve({
+          ok: true,
+          json: vi.fn().mockResolvedValue(payload),
+        });
+      })
+    );
+    const comments: TaskComment[] = ["comment-1", "comment-2", "comment-3"].map(
+      (id, index) => ({
+        id,
+        content: `<p>Comment ${index + 1}</p>`,
+        createdAt: baseTask.createdAt,
+        author: ownerSummary,
+        reactions: [],
+      })
+    );
+
+    try {
+      await renderWithRoot(root, comments, { canEdit: true });
+      await act(async () => {});
+
+      expect(
+        requestedUrls.filter((url) => url.includes("/comments/reactions"))
+      ).toEqual(["/api/projects/project-1/tasks/task-1/comments/reactions"]);
+      expect(
+        requestedUrls.some((url) => /\/comments\/[^/]+\/reactions$/.test(url))
+      ).toBe(false);
+    } finally {
+      await act(async () => root.unmount());
+    }
   });
 
   beforeEach(() => {
@@ -316,9 +361,15 @@ describe("TaskDetailModal comments", () => {
     installRangeClientRectsMock();
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        json: vi.fn().mockResolvedValue({ reactions: [] }),
+      vi.fn((input: RequestInfo | URL) => {
+        const url = typeof input === "string" ? input : input.toString();
+        const payload = url.includes("/comments/reactions")
+          ? { reactionsByComment: {} }
+          : { reactions: [] };
+        return Promise.resolve({
+          ok: true,
+          json: vi.fn().mockResolvedValue(payload),
+        });
       })
     );
   });
@@ -1167,6 +1218,114 @@ describe("TaskDetailModal comments", () => {
         "button[aria-label='Preview image comment-paste.png']"
       );
       expect(previewButtons).toHaveLength(1);
+
+      await act(async () => {
+        root.unmount();
+      });
+    });
+  });
+
+  describe("mobile task navigation and comment composer UX (ND-1038)", () => {
+    test("keeps both Details and Comments visible while jumping between sections on mobile and resets active state on task change", async () => {
+      const { root } = createTestRenderer();
+      const sampleComment: TaskComment = {
+        id: "comment-mobile-1",
+        content: "<p>Mobile thread comment</p>",
+        createdAt: "2026-10-04T09:00:00.000Z",
+        updatedAt: null,
+        author: {
+          ...ownerSummary,
+          kind: "user",
+        },
+        reactions: [],
+      };
+
+      await renderWithRoot(root, [sampleComment], {
+        canEdit: true,
+        newTaskComment: "Ready to post",
+      });
+
+      const detailsTab = document.querySelector<HTMLButtonElement>(
+        '[data-testid="task-mobile-tab-details"]'
+      );
+      const commentsTab = document.querySelector<HTMLButtonElement>(
+        '[data-testid="task-mobile-tab-comments"]'
+      );
+      const detailsPanel = document.querySelector<HTMLElement>(
+        '[data-testid="task-details-panel"]'
+      );
+      const commentsPanel = document.querySelector<HTMLElement>(
+        '[data-testid="task-comments-panel"]'
+      );
+      const commentsHeading = document.getElementById("task-comments-heading");
+      const scrollSpy = vi.fn();
+      if (commentsHeading) {
+        commentsHeading.scrollIntoView = scrollSpy;
+      }
+
+      expect(detailsTab?.getAttribute("aria-current")).toBe("true");
+      expect(commentsTab?.getAttribute("aria-current")).toBeNull();
+      expect(classNameTokens(detailsPanel)).not.toContain("hidden");
+      expect(classNameTokens(commentsPanel)).not.toContain("hidden");
+
+      await act(async () => {
+        commentsTab?.click();
+      });
+
+      expect(detailsTab?.getAttribute("aria-current")).toBeNull();
+      expect(commentsTab?.getAttribute("aria-current")).toBe("true");
+      expect(scrollSpy).toHaveBeenCalledTimes(1);
+      expect(classNameTokens(detailsPanel)).not.toContain("hidden");
+      expect(classNameTokens(commentsPanel)).not.toContain("hidden");
+
+      // Switching to another task resets mobile active section back to Details.
+      await renderWithRoot(root, [], {
+        canEdit: true,
+        selectedTask: { ...baseTask, id: "task-2", title: "Second task", commentCount: 0 },
+      });
+
+      expect(
+        document
+          .querySelector<HTMLButtonElement>('[data-testid="task-mobile-tab-details"]')
+          ?.getAttribute("aria-current")
+      ).toBe("true");
+
+      await act(async () => {
+        root.unmount();
+      });
+    });
+
+    test("uses 16px mobile text sizing on the comment input and docks Add comment directly with the composer", async () => {
+      const { root } = createTestRenderer();
+
+      await renderWithRoot(root, [], {
+        canEdit: true,
+        newTaskComment: "Check mobile composer",
+      });
+
+      const commentInput = document.querySelector<HTMLElement>("#task-comment-input");
+      const scrollBody = document.querySelector<HTMLElement>(
+        '[data-testid="task-modal-scroll-body"]'
+      );
+      const composerDock = document.querySelector<HTMLElement>(
+        '[data-testid="task-comment-composer-dock"]'
+      );
+      const addCommentButton = Array.from(
+        composerDock?.querySelectorAll("button") ?? []
+      ).find((button) => button.textContent?.trim() === "Add comment");
+
+      expect(classNameTokens(commentInput)).toContain("text-base");
+      expect(classNameTokens(commentInput)).toContain("sm:text-sm");
+      expect(classNameTokens(scrollBody)).toContain("overflow-y-auto");
+      expect(classNameTokens(scrollBody)).not.toContain("sm:overflow-visible");
+      expect(composerDock).not.toBeNull();
+      expect(classNameTokens(composerDock)).toContain("shrink-0");
+      expect(classNameTokens(composerDock)).toContain("border-t");
+      expect(classNameTokens(composerDock)).not.toContain("sm:border-t-0");
+      expect(addCommentButton).toBeDefined();
+      // Activity metadata must not sit inside the composer dock pushing Add comment off-screen.
+      expect(composerDock?.textContent).not.toContain("Created by");
+      expect(composerDock?.textContent).not.toContain("Last updated by");
 
       await act(async () => {
         root.unmount();

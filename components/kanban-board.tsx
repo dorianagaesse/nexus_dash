@@ -72,6 +72,7 @@ import {
   MAX_ATTACHMENT_FILE_SIZE_BYTES,
   MAX_ATTACHMENT_FILE_SIZE_LABEL,
   resolveAttachmentMimeType,
+  UNSUPPORTED_ATTACHMENT_TYPE_ERROR,
 } from "@/lib/task-attachment";
 import { uploadFileAttachmentDirect } from "@/lib/direct-upload-client";
 import {
@@ -771,7 +772,7 @@ export function KanbanBoard({
   const {
     allTasks, allKnownLabels, taskSearchQuery, setTaskSearchQuery,
     selectedLabels, selectedEpicFilters, visibleColumns, visibleArchivedDoneTasks,
-    hasActiveFilters, isTaskSearchLoading, taskSearchError, retryTaskSearch,
+    hasActiveFilters, isTaskSearchAwaitingResults, taskSearchError, retryTaskSearch,
     toggleLabelFilter, toggleEpicFilter, clearKanbanFilters,
   } = useKanbanFilters({ projectId, columns, archivedDoneTasks, localEpicOptions });
 
@@ -3155,9 +3156,7 @@ export function KanbanBoard({
         (file) => resolveAttachmentMimeType(file.type, file.name) === null
       );
       if (unsupportedFile) {
-        setTaskCommentsError(
-          "Unsupported file type. Use PDF, image, text, CSV, or JSON."
-        );
+        setTaskCommentsError(UNSUPPORTED_ATTACHMENT_TYPE_ERROR);
         return;
       }
       if (
@@ -3422,7 +3421,6 @@ export function KanbanBoard({
             availableEpics={availableEpicOptions}
             selectedLabels={selectedLabels}
             selectedEpicFilters={selectedEpicFilters}
-            isSearchLoading={isTaskSearchLoading}
             searchError={taskSearchError}
             onQueryChange={setTaskSearchQuery}
             onToggleLabel={toggleLabelFilter}
@@ -3435,6 +3433,7 @@ export function KanbanBoard({
             columns={visibleColumns}
             archivedDoneTasks={visibleArchivedDoneTasks}
             isFiltering={hasActiveFilters}
+            isAwaitingSearchResults={isTaskSearchAwaitingResults}
             mentionUsers={availableAssignees}
             relatedTaskGraph={relatedTaskGraph}
             onDragEnd={onDragEnd}

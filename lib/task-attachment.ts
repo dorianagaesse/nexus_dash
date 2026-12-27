@@ -31,7 +31,31 @@ export const ALLOWED_ATTACHMENT_MIME_TYPES = [
   "text/markdown",
   "text/csv",
   "application/json",
+  "audio/aac",
+  "audio/flac",
+  "audio/mp3",
+  "audio/mp4",
+  "audio/mpeg",
+  "audio/ogg",
+  "audio/opus",
+  "audio/wav",
+  "audio/wave",
+  "audio/webm",
+  "audio/x-flac",
+  "audio/x-m4a",
+  "audio/x-wav",
+  "video/mp4",
+  "video/quicktime",
+  "video/webm",
+  "application/zip",
+  "application/x-zip-compressed",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 ] as const;
+
+export const UNSUPPORTED_ATTACHMENT_TYPE_ERROR =
+  "Unsupported file type. Use PDF, image, audio, video, text, CSV, JSON, ZIP, or Office files.";
 
 const EXTENSION_TO_MIME_TYPE: Record<string, string> = {
   pdf: "application/pdf",
@@ -48,6 +72,23 @@ const EXTENSION_TO_MIME_TYPE: Record<string, string> = {
   markdown: "text/markdown",
   csv: "text/csv",
   json: "application/json",
+  aac: "audio/aac",
+  flac: "audio/flac",
+  m4a: "audio/mp4",
+  mp3: "audio/mpeg",
+  ogg: "audio/ogg",
+  oga: "audio/ogg",
+  opus: "audio/opus",
+  wav: "audio/wav",
+  wave: "audio/wav",
+  weba: "audio/webm",
+  mp4: "video/mp4",
+  mov: "video/quicktime",
+  webm: "video/webm",
+  zip: "application/zip",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 };
 
 function normalizeMimeType(rawMimeType: string | null | undefined): string {
@@ -148,7 +189,7 @@ export function formatAttachmentFileSize(sizeBytes: number | null): string {
   return `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export type AttachmentPreviewKind = "image" | "pdf";
+export type AttachmentPreviewKind = "image" | "pdf" | "audio" | "video";
 
 export function getAttachmentPreviewKind(
   mimeType: string | null
@@ -163,6 +204,14 @@ export function getAttachmentPreviewKind(
 
   if (mimeType.startsWith("image/")) {
     return "image";
+  }
+
+  if (mimeType.startsWith("audio/")) {
+    return "audio";
+  }
+
+  if (mimeType.startsWith("video/")) {
+    return "video";
   }
 
   return null;

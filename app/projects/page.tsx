@@ -4,7 +4,8 @@ import { AutoDismissingAlert } from "@/components/auto-dismissing-alert";
 import { CreateProjectDialog } from "@/components/create-project-dialog";
 
 import { createProjectAction } from "./actions";
-import { ProjectsGrid, ProjectsGridSkeleton } from "./projects-grid";
+import { ProjectList } from "./project-list";
+import { ProjectListSkeleton } from "./project-list-skeleton";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   unauthorized: "You must be signed in to manage projects.",
   "email-unverified": "Verify your email to access project APIs and workspace actions.",
   "name-too-short": "Project name must be at least 2 characters long.",
+  "invalid-project-icon": "Choose a project emoji from the picker.",
   "missing-project-id": "Project identifier is missing.",
   "create-failed": "Could not create project. Please retry.",
   "update-failed": "Could not update project. Please retry.",
@@ -47,13 +49,11 @@ export default async function ProjectsPage({
   const error = readQueryValue(resolvedSearchParams?.error);
 
   return (
-    <main className="container py-10 sm:py-16">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-        <div className="space-y-2">
+    <main className="container py-4 sm:py-10">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h1 className="text-3xl font-semibold tracking-tight">Projects</h1>
-          <p className="text-sm text-muted-foreground">
-            Plan, track, and deliver work in one place.
-          </p>
+          <CreateProjectDialog action={createProjectAction} />
         </div>
 
         {status && STATUS_MESSAGES[status] ? (
@@ -69,12 +69,8 @@ export default async function ProjectsPage({
           </div>
         ) : null}
 
-        <div className="flex">
-          <CreateProjectDialog action={createProjectAction} />
-        </div>
-
-        <Suspense fallback={<ProjectsGridSkeleton />}>
-          <ProjectsGrid />
+        <Suspense fallback={<ProjectListSkeleton />}>
+          <ProjectList />
         </Suspense>
       </div>
     </main>

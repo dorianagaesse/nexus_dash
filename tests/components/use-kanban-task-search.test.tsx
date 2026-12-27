@@ -19,6 +19,7 @@ function Harness({ query, revision }: { query: string; revision: string }) {
   return (
     <div>
       <span data-loading={result.isLoading}>{result.isLoading ? "loading" : "idle"}</span>
+      <span data-awaiting>{result.isAwaitingResults ? "awaiting" : "settled"}</span>
       <span data-ids>{result.searchTaskIds ? Array.from(result.searchTaskIds).join(",") : "all"}</span>
       <span data-error>{result.error ?? "none"}</span>
       <button type="button" onClick={result.retry}>Retry</button>
@@ -147,6 +148,38 @@ describe("useKanbanTaskSearch", () => {
     render(root, "   ");
     expect(container.querySelector("[data-ids]")?.textContent).toBe("all");
     expect(container.querySelector("[data-loading]")?.textContent).toBe("idle");
+  });
+
+  test("awaits results only until the current query has resolved", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: vi.fn().mockResolvedValue({ taskIds: ["task-alpha"] }),
+    });
+    render(root, "alpha");
+    await act(async () => vi.advanceTimersByTimeAsync(200));
+    expect(container.querySelector("[data-awaiting]")?.textContent).toBe("settled");
+
+    let resolveRefresh!: (response: unknown) => void;
+    fetchMock.mockImplementationOnce(
+      () => new Promise((resolve) => { resolveRefresh = resolve; })
+    );
+    render(root, "alpha", "revision-2");
+    await act(async () => vi.advanceTimersByTimeAsync(200));
+    expect(container.querySelector("[data-loading]")?.textContent).toBe("loading");
+    expect(container.querySelector("[data-awaiting]")?.textContent).toBe("settled");
+
+    await act(async () => {
+      resolveRefresh({
+        ok: true,
+        json: vi.fn().mockResolvedValue({ taskIds: ["task-alpha", "task-new"] }),
+      });
+      await Promise.resolve();
+    });
+
+    fetchMock.mockImplementationOnce(() => new Promise(() => undefined));
+    render(root, "beta");
+    await act(async () => vi.advanceTimersByTimeAsync(200));
+    expect(container.querySelector("[data-awaiting]")?.textContent).toBe("awaiting");
   });
 
   test("uses a safe fallback for non-Error request failures", async () => {

@@ -1026,17 +1026,22 @@ function mapTaskCommentMentionMetadata(
   };
 }
 
-async function createOrRefreshTaskCommentMentionNotification(input: {
+export async function createTaskCommentMentionNotification(input: {
   db: DbClient;
-  recipientUserId: string;
+  recipientUserId: string | null | undefined;
   notification: TaskCommentMentionNotificationInput;
-}) {
+}): Promise<boolean> {
+  const recipientUserId = normalizeActorUserId(input.recipientUserId);
+  if (!recipientUserId) {
+    return false;
+  }
+
   if (!await canReceiveProjectNotification({
     db: input.db,
-    recipientUserId: input.recipientUserId,
+    recipientUserId,
     projectId: input.notification.projectId,
     type: "task_comment_mention",
-  })) return;
+  })) return false;
 
   const content = buildTaskCommentMentionNotificationContent(
     input.notification
@@ -1045,7 +1050,7 @@ async function createOrRefreshTaskCommentMentionNotification(input: {
     buildTaskCommentMentionMetadata(input.notification)
   );
   const notificationWhere = {
-    recipientUserId: input.recipientUserId,
+    recipientUserId,
     sourceType: NOTIFICATION_SOURCE_TASK_COMMENT_MENTION,
     sourceId: input.notification.commentId,
   };
@@ -1066,10 +1071,10 @@ async function createOrRefreshTaskCommentMentionNotification(input: {
   const existingNotification = existingNotifications[0];
 
   if (!existingNotification) {
-    await input.db.notification.createMany({
+    const { count } = await input.db.notification.createMany({
       data: [
         {
-          recipientUserId: input.recipientUserId,
+          recipientUserId,
           type: NOTIFICATION_TYPE_TASK_COMMENT_MENTION,
           title: content.title,
           body: content.body,
@@ -1085,7 +1090,7 @@ async function createOrRefreshTaskCommentMentionNotification(input: {
       db: input.db,
       where: notificationWhere,
     });
-    return;
+    return count > 0;
   }
 
   const metadataUnchanged =
@@ -1103,10 +1108,10 @@ async function createOrRefreshTaskCommentMentionNotification(input: {
       db: input.db,
       where: notificationWhere,
     });
-    return;
+    return true;
   }
 
-  await input.db.notification.updateMany({
+  const { count } = await input.db.notification.updateMany({
     where: notificationWhere,
     data: {
       type: NOTIFICATION_TYPE_TASK_COMMENT_MENTION,
@@ -1121,27 +1126,7 @@ async function createOrRefreshTaskCommentMentionNotification(input: {
     db: input.db,
     where: notificationWhere,
   });
-}
-
-export async function createTaskCommentMentionNotification(input: {
-  db: DbClient;
-  recipientUserId: string | null | undefined;
-  notification: TaskCommentMentionNotificationInput;
-}): Promise<void> {
-  const recipientUserId = normalizeActorUserId(input.recipientUserId);
-  if (!recipientUserId) {
-    return;
-  }
-
-  try {
-    await createOrRefreshTaskCommentMentionNotification({
-      db: input.db,
-      recipientUserId,
-      notification: input.notification,
-    });
-  } catch (error) {
-    logServerError("createTaskCommentMentionNotification", error);
-  }
+  return count > 0;
 }
 
 export async function resolveTaskCommentMentionNotifications(input: {

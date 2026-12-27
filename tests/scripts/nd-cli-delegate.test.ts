@@ -153,14 +153,98 @@ describe("nd delegate CLI command", () => {
     ).toBe(sentBody!.installSecretHash);
     expect(sentBody!.ttlSeconds).toBe(14_400);
 
-    // Refuses to overwrite existing profile without --replace.
+    // Omitting --scopes fails before sending any HTTP request.
+    const callsBeforeOmitted = fetchMock.mock.calls.length;
     await expect(
-      runCli(["delegate", "--name", "worker-ds-2", "--as", "ds-1"], {
+      runCli(["delegate", "--name", "worker-no-scopes", "--as", "ds-2"], {
         homeDir,
         vault,
         fetchImpl: fetchMock,
         stdout: () => {},
       })
+    ).rejects.toThrow(/--scopes is required/i);
+    expect(fetchMock.mock.calls.length).toBe(callsBeforeOmitted);
+
+    // Refuses to overwrite existing profile without --replace.
+    await expect(
+      runCli(
+        ["delegate", "--name", "worker-ds-2", "--as", "ds-1", "--scopes", "task:read"],
+        {
+          homeDir,
+          vault,
+          fetchImpl: fetchMock,
+          stdout: () => {},
+        }
+      )
     ).rejects.toThrow(/already exists.*--replace/i);
+
+    // Failed vault write during --replace preserves the existing working profile + grant, then retry succeeds.
+    let failNextWrite = true;
+    const flakyVault = {
+      ...vault,
+      async write(key: string, value: string) {
+        if (failNextWrite) {
+          failNextWrite = false;
+          throw new Error("OS vault locked");
+        }
+        return vault.write(key, value);
+      },
+    };
+    await expect(
+      runCli(
+        [
+          "delegate",
+          "--name",
+          "worker-ds-replacement",
+          "--as",
+          "ds-1",
+          "--scopes",
+          "task:read",
+          "--replace",
+        ],
+        {
+          homeDir,
+          vault: flakyVault,
+          fetchImpl: fetchMock,
+          stdout: () => {},
+        }
+      )
+    ).rejects.toThrow(/OS vault locked/);
+
+    // Original ds-1 profile & grant remain completely intact after vault failure!
+    const preserved = await readProfile("ds-1", { homeDir });
+    expect(preserved).toMatchObject({
+      profile: "ds-1",
+      identityId: "worker-1",
+      identityName: "worker-ds-1",
+      deviceId: "dev-worker-1",
+    });
+    expect(await vault.read(grantVaultKey(preserved))).toBe(storedSecret);
+
+    // Retry with unlocked vault succeeds cleanly.
+    expect(
+      await runCli(
+        [
+          "delegate",
+          "--name",
+          "worker-ds-replacement",
+          "--as",
+          "ds-1",
+          "--scopes",
+          "task:read",
+          "--replace",
+        ],
+        {
+          homeDir,
+          vault: flakyVault,
+          fetchImpl: fetchMock,
+          stdout: () => {},
+        }
+      )
+    ).toBe(0);
+    expect(await readProfile("ds-1", { homeDir })).toMatchObject({
+      profile: "ds-1",
+      identityName: "worker-ds-replacement",
+    });
   });
 });

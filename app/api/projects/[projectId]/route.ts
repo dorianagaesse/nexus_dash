@@ -14,6 +14,7 @@ import { deleteProject, getProjectSummaryById, updateProject } from "@/lib/servi
 interface UpdateProjectRequestBody {
   name?: unknown;
   description?: unknown;
+  icon?: unknown;
 }
 
 const MIN_PROJECT_NAME_LENGTH = 2;
@@ -90,6 +91,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ pro
       actorUserId: authenticatedUser.userId,
       projectId: params.projectId,
       name,
+      ...(payload.icon === undefined ? {} : { icon: payload.icon }),
       description:
         typeof payload.description === "string" && payload.description.trim().length > 0
           ? payload.description.trim()
@@ -98,6 +100,9 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ pro
 
     return NextResponse.json({ project });
   } catch (error) {
+    if (error instanceof Error && error.message === "invalid-project-icon") {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     if (
       error instanceof Error &&
       ["unauthorized", "project-not-found", "forbidden"].includes(error.message)

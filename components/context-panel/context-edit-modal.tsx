@@ -17,6 +17,7 @@ import {
   FORM_FOCUS_BORDER_SHELL_CLASS,
 } from "@/components/ui/focus-border-styles";
 import {
+  ALLOWED_ATTACHMENT_MIME_TYPES,
   ATTACHMENT_KIND_FILE,
   ATTACHMENT_KIND_LINK,
   formatAttachmentFileSize,
@@ -204,6 +205,7 @@ export function ContextEditModal({
               key={editFileInputKey}
               id="context-edit-attachment-file"
               type="file"
+              accept={ALLOWED_ATTACHMENT_MIME_TYPES.join(",")}
               onChange={(event) => void onAddFileAttachment(event.target.files?.[0] ?? null)}
               className="hidden"
             />

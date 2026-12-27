@@ -25,7 +25,12 @@ describe("task-attachment", () => {
     expect(isAllowedAttachmentMimeType("application/pdf")).toBe(true);
     expect(isAllowedAttachmentMimeType(" image/heic ")).toBe(true);
     expect(isAllowedAttachmentMimeType("IMAGE/HEIF")).toBe(true);
-    expect(isAllowedAttachmentMimeType("application/zip")).toBe(false);
+    expect(isAllowedAttachmentMimeType("audio/wav")).toBe(true);
+    expect(isAllowedAttachmentMimeType("audio/mpeg")).toBe(true);
+    expect(isAllowedAttachmentMimeType("video/mp4")).toBe(true);
+    expect(isAllowedAttachmentMimeType("application/zip")).toBe(true);
+    expect(isAllowedAttachmentMimeType("text/html")).toBe(false);
+    expect(isAllowedAttachmentMimeType("application/x-msdownload")).toBe(false);
   });
 
   test("resolves attachment mime type from mime value or file extension fallback", () => {
@@ -34,8 +39,17 @@ describe("task-attachment", () => {
     expect(resolveAttachmentMimeType("application/octet-stream", "export.csv")).toBe(
       "text/csv"
     );
-    expect(resolveAttachmentMimeType("application/zip", "photo.heic")).toBeNull();
-    expect(resolveAttachmentMimeType("", "archive.zip")).toBeNull();
+    expect(resolveAttachmentMimeType("", "voice.WAV")).toBe("audio/wav");
+    expect(resolveAttachmentMimeType("application/octet-stream", "voice.mp3")).toBe(
+      "audio/mpeg"
+    );
+    expect(resolveAttachmentMimeType("audio/x-wav", "voice.wav")).toBe("audio/x-wav");
+    expect(resolveAttachmentMimeType("", "clip.mov")).toBe("video/quicktime");
+    expect(resolveAttachmentMimeType("", "bundle.docx")).toBe(
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    );
+    expect(resolveAttachmentMimeType("text/html", "photo.heic")).toBeNull();
+    expect(resolveAttachmentMimeType("", "script.exe")).toBeNull();
   });
 
   test("normalizes urls and rejects invalid protocols", () => {
@@ -58,10 +72,16 @@ describe("task-attachment", () => {
   test("identifies previewable types", () => {
     expect(getAttachmentPreviewKind("application/pdf")).toBe("pdf");
     expect(getAttachmentPreviewKind("image/png")).toBe("image");
+    expect(getAttachmentPreviewKind("audio/wav")).toBe("audio");
+    expect(getAttachmentPreviewKind("video/mp4")).toBe("video");
     expect(getAttachmentPreviewKind("text/plain")).toBeNull();
+    expect(getAttachmentPreviewKind("application/zip")).toBeNull();
 
     expect(isAttachmentPreviewable(ATTACHMENT_KIND_FILE, "image/png")).toBe(true);
     expect(isAttachmentPreviewable(ATTACHMENT_KIND_LINK, "image/png")).toBe(false);
+    expect(isAttachmentPreviewable(ATTACHMENT_KIND_FILE, "audio/mpeg")).toBe(true);
+    expect(isAttachmentPreviewable(ATTACHMENT_KIND_FILE, "video/mp4")).toBe(true);
+    expect(isAttachmentPreviewable(ATTACHMENT_KIND_FILE, "application/zip")).toBe(false);
     expect(isAttachmentPreviewable(ATTACHMENT_KIND_FILE, null)).toBe(false);
   });
 

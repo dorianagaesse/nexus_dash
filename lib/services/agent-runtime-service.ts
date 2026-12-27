@@ -266,7 +266,8 @@ export async function manageAgentIdentities(input: {
           !descriptiveLabels ||
           typeof c.canMoveTasksToDone !== "boolean" ||
           canDelegateIdentities === null ||
-          (canDelegateIdentities && identity.delegatedByCredentialId !== null)
+          (canDelegateIdentities &&
+            (!identity.identityMode || identity.delegatedByCredentialId !== null))
         )
           return fail(400, "invalid-identity");
         await db.apiCredential.update({
@@ -699,20 +700,16 @@ export async function delegateWorkerIdentity(input: {
     ttlSeconds = input.body.ttlSeconds;
   }
 
-  let requestedScopes: AgentScope[];
-  if (input.body.scopes === undefined) {
-    requestedScopes = parseAgentScopes(input.orchestratorScopes);
-  } else {
-    if (!Array.isArray(input.body.scopes) || input.body.scopes.length === 0) {
-      return fail(400, "invalid-scopes");
-    }
-    const parsed = parseAgentScopes(input.body.scopes);
-    if (parsed.length !== input.body.scopes.length) {
-      return fail(400, "invalid-scopes");
-    }
-    requestedScopes = parsed;
+  if (!Array.isArray(input.body.scopes) || input.body.scopes.length === 0) {
+    return fail(400, "invalid-scopes");
   }
-  if (!requestedScopes.length) return fail(400, "invalid-scopes");
+  const requestedScopes = parseAgentScopes(input.body.scopes);
+  if (
+    requestedScopes.length === 0 ||
+    requestedScopes.length !== input.body.scopes.length
+  ) {
+    return fail(400, "invalid-scopes");
+  }
 
   const canMoveTasksToDone =
     input.body.canMoveTasksToDone === undefined
@@ -748,7 +745,7 @@ export async function delegateWorkerIdentity(input: {
       if (orchestrator.delegatedByCredentialId !== null) {
         return fail(403, "delegation-depth-exceeded");
       }
-      if (!orchestrator.canDelegateIdentities) {
+      if (!orchestrator.identityMode || !orchestrator.canDelegateIdentities) {
         return fail(403, "delegation-not-allowed");
       }
 
@@ -757,13 +754,16 @@ export async function delegateWorkerIdentity(input: {
           input.orchestratorScopes.includes(scope)
         )
       );
-      if (requestedScopes.some((scope) => !liveOrchestratorScopes.has(scope))) {
+      if (
+        requestedScopes.some((scope) => !liveOrchestratorScopes.has(scope)) ||
+        requestedScopes.length >= liveOrchestratorScopes.size
+      ) {
         return fail(403, "delegation-scope-exceeded");
       }
 
       const orchestratorAllowsDone =
         orchestrator.canMoveTasksToDone &&
-        (input.orchestratorCanMoveTasksToDone ?? true);
+        input.orchestratorCanMoveTasksToDone === true;
       if (
         canMoveTasksToDone &&
         (!orchestratorAllowsDone || !requestedScopes.includes("task:write"))

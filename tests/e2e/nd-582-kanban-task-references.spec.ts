@@ -33,7 +33,19 @@ test("shows each result's own reference on cards and archived rows, including mo
   for (const task of tasks) {
     await expect(page.locator(`[data-kanban-task-card="${task.id}"]`).getByLabel(`Task reference ND-${task.referenceNumber}`, { exact: true })).toBeVisible();
   }
+  const searchResponse = page.waitForResponse(
+    (response) =>
+      response.url().includes(`/api/projects/${project.id}/tasks/search`) &&
+      response.url().includes(`q=${encodeURIComponent("ND-567")}`)
+  );
   await page.getByRole("searchbox", { name: "Search tasks" }).fill("ND-567");
+  // The debounced search briefly swaps every card for a loading skeleton
+  // until its first response resolves; actions taken in that window target
+  // nodes that are about to be detached.
+  await searchResponse;
+  await expect(
+    page.locator("span[role='status']").filter({ hasText: "Searching tasks" })
+  ).toHaveCount(0);
   for (const task of [...tasks, archived]) {
     await expect(page.getByLabel(`Task reference ND-${task.referenceNumber}`, { exact: true })).toBeVisible();
   }

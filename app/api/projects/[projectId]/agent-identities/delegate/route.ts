@@ -19,6 +19,12 @@ export async function POST(request: NextRequest, context: Context) {
       { status: 403, headers: { "Cache-Control": "no-store" } }
     );
   }
+  if (!principal.sessionId || !principal.deviceId) {
+    return NextResponse.json(
+      { error: "runtime-session-required" },
+      { status: 403, headers: { "Cache-Control": "no-store" } }
+    );
+  }
   if (principal.projectId !== projectId) {
     return NextResponse.json(
       { error: "project-scope-mismatch" },
@@ -47,7 +53,7 @@ export async function POST(request: NextRequest, context: Context) {
     projectId,
     orchestratorCredentialId: principal.credentialId,
     orchestratorScopes: principal.scopes,
-    orchestratorCanMoveTasksToDone: principal.canMoveTasksToDone,
+    orchestratorCanMoveTasksToDone: principal.canMoveTasksToDone === true,
     body: body as Record<string, unknown>,
   });
 

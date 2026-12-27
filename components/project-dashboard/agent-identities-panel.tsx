@@ -383,7 +383,7 @@ export function AgentIdentitiesPanel({ projectId }: { projectId: string }) {
                 descriptiveLabels,
                 scopes,
                 canMoveTasksToDone: done,
-                ...(!selected?.delegatedByCredentialId
+                ...(!(selected && (!selected.identityMode || selected.delegatedByCredentialId))
                   ? { canDelegateIdentities: canDelegate }
                   : {}),
               })
@@ -428,7 +428,7 @@ export function AgentIdentitiesPanel({ projectId }: { projectId: string }) {
             Allow moving tasks to Done
           </label>
           <p className="text-xs text-muted-foreground">Done moves also require Tasks edit (Task Write). This option alone does not grant task editing.</p>
-          {!selected?.delegatedByCredentialId && (
+          {!(selected && (!selected.identityMode || selected.delegatedByCredentialId)) && (
             <>
               <label className="flex min-h-11 cursor-pointer items-center gap-3 border-t pt-3 text-sm font-medium">
                 <input

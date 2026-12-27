@@ -37,6 +37,7 @@ import { AgentAvatar } from "@/components/ui/agent-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton, SkeletonStatus } from "@/components/ui/skeleton";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { getEpicColorFromName } from "@/lib/epic";
 import { renderContentWithMentions } from "@/lib/content-with-mentions";
@@ -111,6 +112,7 @@ interface KanbanColumnsGridProps {
   mentionUsers: ProjectTaskCollaborator[];
   relatedTaskGraph: Map<string, string[]>;
   isFiltering: boolean;
+  isAwaitingSearchResults: boolean;
   onDragEnd: (result: DropResult) => void;
   // Keyboard (SNAP mode) drops confirm on Space, but the library only reports
   // the drop after its transitionend, so the board also receives the drop
@@ -140,6 +142,7 @@ export const KanbanColumnsGrid = memo(function KanbanColumnsGrid({
   mentionUsers,
   relatedTaskGraph,
   isFiltering,
+  isAwaitingSearchResults,
   onDragEnd,
   onKeyboardDropIntent,
   onSelectTask,
@@ -266,6 +269,48 @@ export const KanbanColumnsGrid = memo(function KanbanColumnsGrid({
         Showing {activeMobileStatus} list, {activeMobileTaskCount}{" "}
         {activeMobileTaskCount === 1 ? "task" : "tasks"}
       </p>
+      <div
+        role="tablist"
+        aria-label="Kanban lanes"
+        data-kanban-mobile-lane-tabs="true"
+        className="mb-3 flex max-w-full gap-1.5 overflow-x-auto overscroll-x-contain pb-0.5 [scrollbar-width:none] xl:hidden [&::-webkit-scrollbar]:hidden"
+      >
+        {TASK_STATUSES.map((status) => {
+          const isActive = status === activeMobileStatus;
+          const laneTaskCount =
+            columns[status].length +
+            (status === "Done" ? archivedDoneTasks.length : 0);
+
+          return (
+            <button
+              key={status}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              data-kanban-lane-tab={status}
+              onClick={() =>
+                setMobileLaneState({ activeStatus: status, focusDirection: null })
+              }
+              className={cn(
+                "inline-flex min-h-11 shrink-0 touch-manipulation items-center gap-2 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                isActive
+                  ? "border-primary/40 bg-primary/10 text-foreground shadow-sm"
+                  : "border-border/60 bg-background/80 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+              )}
+            >
+              <span
+                aria-hidden="true"
+                className={cn("h-2 w-2 shrink-0 rounded-full", COLUMN_CHROME[status].accent)}
+              />
+              <span>{status}</span>
+              <span className="rounded-full bg-background/80 px-1.5 py-0.5 text-[11px] tabular-nums text-muted-foreground">
+                {laneTaskCount}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {isAwaitingSearchResults ? <SkeletonStatus label="Searching tasks" /> : null}
       <div className="grid gap-4 xl:grid-cols-4" onKeyDown={handleGridKeyDown}>
         {TASK_STATUSES.map((status, index) => {
           const previousStatus = TASK_STATUSES[index - 1] ?? null;
@@ -281,6 +326,7 @@ export const KanbanColumnsGrid = memo(function KanbanColumnsGrid({
               mentionUsers={mentionUsers}
               highlightedTaskIds={highlightedTaskIds}
               isFiltering={isFiltering}
+              isAwaitingSearchResults={isAwaitingSearchResults}
               previousStatus={previousStatus}
               nextStatus={nextStatus}
               mobileNavigationIdPrefix={gridId}
@@ -305,6 +351,7 @@ interface KanbanColumnProps {
   mentionUsers: ProjectTaskCollaborator[];
   highlightedTaskIds: Set<string>;
   isFiltering: boolean;
+  isAwaitingSearchResults: boolean;
   previousStatus: TaskStatus | null;
   nextStatus: TaskStatus | null;
   mobileNavigationIdPrefix: string;
@@ -326,6 +373,7 @@ function KanbanColumn({
   mentionUsers,
   highlightedTaskIds,
   isFiltering,
+  isAwaitingSearchResults,
   previousStatus,
   nextStatus,
   mobileNavigationIdPrefix,
@@ -391,12 +439,16 @@ function KanbanColumn({
             <span id={laneTitleId} className="truncate">
               {status}
             </span>
-            <Badge
-              variant="outline"
-              className={TASK_STATUS_BADGE_CLASS_NAMES[status]}
-            >
-              {tasks.length}
-            </Badge>
+            {isAwaitingSearchResults ? (
+              <Skeleton className="h-5 w-7 rounded-full" aria-hidden />
+            ) : (
+              <Badge
+                variant="outline"
+                className={TASK_STATUS_BADGE_CLASS_NAMES[status]}
+              >
+                {tasks.length}
+              </Badge>
+            )}
           </span>
           <Button
             id={getMobileLaneNavigationButtonId(
@@ -420,7 +472,7 @@ function KanbanColumn({
           </Button>
         </CardTitle>
       </CardHeader>
-      {status === "Done" && archivedDoneTasks.length > 0 ? (
+      {status === "Done" && !isAwaitingSearchResults && archivedDoneTasks.length > 0 ? (
         <div className="shrink-0 px-6 pb-3">
           <details
             className="rounded-xl border border-border/60 bg-background/55"
@@ -517,30 +569,40 @@ function KanbanColumn({
             )}
           >
             <div className="min-h-[180px] space-y-3 rounded-md p-2">
-              {tasks.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-border/50 bg-background/70 px-4 py-8 text-center">
-                  <p className="text-sm font-medium text-foreground/90">
-                    {isFiltering
-                      ? `No matching ${status.toLocaleLowerCase()} tasks`
-                      : chrome.emptyCopy}
-                  </p>
+              {isAwaitingSearchResults ? (
+                <div aria-hidden className="space-y-3">
+                  {Array.from({ length: 2 }).map((_, index) => (
+                    <Skeleton key={index} className="h-24 w-full rounded-xl" />
+                  ))}
                 </div>
-              ) : null}
+              ) : (
+                <>
+                  {tasks.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-border/50 bg-background/70 px-4 py-8 text-center">
+                      <p className="text-sm font-medium text-foreground/90">
+                        {isFiltering
+                          ? `No matching ${status.toLocaleLowerCase()} tasks`
+                          : chrome.emptyCopy}
+                      </p>
+                    </div>
+                  ) : null}
 
-              {tasks.map((task, index) => (
-                <MemoizedTaskCard
-                  key={task.id}
-                  task={task}
-                  index={index}
-                  status={status}
-                  canEdit={canEdit}
-                  mentionUsers={mentionUsers}
-                  isHighlighted={highlightedTaskIds.has(task.id)}
-                  onSelectTask={onSelectTask}
-                  onEditTask={onEditTask}
-                  onTaskHoverChange={onTaskHoverChange}
-                />
-              ))}
+                  {tasks.map((task, index) => (
+                    <MemoizedTaskCard
+                      key={task.id}
+                      task={task}
+                      index={index}
+                      status={status}
+                      canEdit={canEdit}
+                      mentionUsers={mentionUsers}
+                      isHighlighted={highlightedTaskIds.has(task.id)}
+                      onSelectTask={onSelectTask}
+                      onEditTask={onEditTask}
+                      onTaskHoverChange={onTaskHoverChange}
+                    />
+                  ))}
+                </>
+              )}
               {provided.placeholder}
             </div>
           </div>

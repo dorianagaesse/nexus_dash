@@ -53,6 +53,7 @@ import {
   MAX_ATTACHMENT_FILE_SIZE_BYTES,
   MAX_ATTACHMENT_FILE_SIZE_LABEL,
   normalizeAttachmentUrl,
+  UNSUPPORTED_ATTACHMENT_TYPE_ERROR,
 } from "@/lib/task-attachment";
 import {
   uploadFileAttachmentDirect,
@@ -217,6 +218,7 @@ export function ProjectContextPanel({
   const [previewAttachment, setPreviewAttachment] =
     useState<ProjectContextAttachment | null>(null);
   const [previewCardId, setPreviewCardId] = useState<string | null>(null);
+  const previewTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [pendingDeleteCardId, setPendingDeleteCardId] = useState<string | null>(null);
   const [localCards, setLocalCards] = useState<ProjectContextCard[]>(() =>
     cards.map((card) => ({
@@ -708,6 +710,7 @@ export function ProjectContextPanel({
       return;
     }
 
+    previewTriggerRef.current = null;
     setPreviewCardId(null);
     setEditOrigin(toContextCardLiveDocument(cardToEdit));
     setEditOriginUnavailable(false);
@@ -772,7 +775,7 @@ export function ProjectContextPanel({
       case "attachment-file-too-large":
         return attachmentFileSizeErrorMessage;
       case "attachment-file-type-invalid":
-        return "Unsupported attachment file type. Use PDF, image, text, CSV, or JSON.";
+        return UNSUPPORTED_ATTACHMENT_TYPE_ERROR;
       case "context-card-missing":
         return "Context card identifier is missing.";
       case "context-card-not-found":
@@ -1118,6 +1121,7 @@ export function ProjectContextPanel({
 
     // Close the preview before the confirmation opens so dialogs never stack
     // (same pattern as task deletion from the task detail modal).
+    previewTriggerRef.current = null;
     setPreviewCardId(null);
     setPendingDeleteCardId(cardId);
   };
@@ -1441,14 +1445,17 @@ export function ProjectContextPanel({
       </CardHeader>
 
       {isExpanded ? (
-          <CardContent className={PROJECT_SECTION_CONTENT_CLASS}>
-            <ContextCardsGrid
-              canEdit={canEdit}
-              cards={localCards}
-              cardAttachmentsById={cardAttachmentsById}
-              deletingCardId={deletingCardId}
-              mentionUsers={collaborators}
-              onOpenPreview={setPreviewCardId}
+        <CardContent className={PROJECT_SECTION_CONTENT_CLASS}>
+          <ContextCardsGrid
+            canEdit={canEdit}
+            cards={localCards}
+            cardAttachmentsById={cardAttachmentsById}
+            deletingCardId={deletingCardId}
+            mentionUsers={collaborators}
+            onOpenPreview={(cardId, trigger) => {
+              previewTriggerRef.current = trigger ?? null;
+              setPreviewCardId(cardId);
+            }}
             onEditCard={openEditModal}
             onDeleteCard={requestDeleteCard}
             onPreviewAttachment={(attachment) => setPreviewAttachment(attachment)}
@@ -1538,6 +1545,10 @@ export function ProjectContextPanel({
         attachments={previewCardAttachments}
         mentionUsers={collaborators}
         onClose={() => setPreviewCardId(null)}
+        onReturnFocus={() => {
+          previewTriggerRef.current?.focus({ preventScroll: true });
+          previewTriggerRef.current = null;
+        }}
         onEdit={openEditModal}
         onDelete={requestDeleteCard}
         onPreviewAttachment={(attachment) => setPreviewAttachment(attachment)}

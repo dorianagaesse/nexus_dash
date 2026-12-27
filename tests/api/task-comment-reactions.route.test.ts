@@ -29,13 +29,14 @@ vi.mock("@/lib/auth/api-guard", () => ({
 }));
 
 import {
+  listTaskCommentReactionsForTask,
   listTaskCommentReactionsForComment,
   addTaskCommentReaction,
   removeTaskCommentReaction,
 } from "@/lib/services/project-task-comment-service";
 
 function createMockDb(overrides: Partial<{
-  taskComment: { findUnique: ReturnType<typeof vi.fn> };
+  taskComment: { findUnique: ReturnType<typeof vi.fn>; findMany: ReturnType<typeof vi.fn> };
   task: { findUnique: ReturnType<typeof vi.fn> };
   taskCommentReaction: { findUnique: ReturnType<typeof vi.fn>; findMany: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn> };
 }> = {}) {
@@ -45,6 +46,7 @@ function createMockDb(overrides: Partial<{
     apiCredential: { findFirst: vi.fn().mockResolvedValue({ id: "credential-1", label: "Agent A", revokedAt: null, expiresAt: null }) },
     taskComment: {
       findUnique: vi.fn(() => Promise.resolve({ id: "comment-1", taskId: "task-1" })),
+      findMany: vi.fn(() => Promise.resolve([{ id: "comment-1", reactions: [] }])),
       ...overrides.taskComment,
     },
     task: {
@@ -82,7 +84,7 @@ describe("task comment reactions service", () => {
       ? await listTaskCommentReactionsForComment({ ...input, commentId: "comment-1" })
       : operation === "add"
         ? await addTaskCommentReaction({ ...input, commentId: "comment-1", emoji: "x" })
-        : await removeTaskCommentReaction({ ...input, reactionId: "r1" });
+        : await removeTaskCommentReaction({ ...input, commentId: "comment-1", reactionId: "r1" });
     expect(result).toEqual({ ok: false, status: 403, error: "project-capability-denied" });
     expect(projectAccessServiceMock.requireProjectRole).toHaveBeenCalledWith(expect.objectContaining({ capability }));
     expect(db.taskComment.findUnique).not.toHaveBeenCalled();
@@ -297,6 +299,88 @@ describe("task comment reactions service", () => {
     expect(result.error).toBe("not-reaction-owner");
   });
 });
+test("listTaskCommentReactionsForTask groups reactions per comment and includes comments without reactions", async () => {
+  const user = { id: "test-user", name: "Me", email: "me@example.test", username: "me", usernameDiscriminator: "1234", avatarSeed: "me" };
+  const other = { id: "user-2", name: "Alice", email: "alice@example.test", username: "alice", usernameDiscriminator: "5678", avatarSeed: "alice" };
+  const db = createMockDb({
+    taskComment: {
+      findMany: vi.fn().mockResolvedValue([
+        {
+          id: "comment-1",
+          reactions: [
+            { id: "r1", emoji: "👍", createdAt: new Date(), actorKind: "human", actorCredentialId: null, actorDisplayNameSnapshot: "Me", user },
+            { id: "r2", emoji: "👍", createdAt: new Date(), actorKind: "human", actorCredentialId: null, actorDisplayNameSnapshot: "Alice", user: other },
+            { id: "r3", emoji: "🎉", createdAt: new Date(), actorKind: "human", actorCredentialId: null, actorDisplayNameSnapshot: "Alice", user: other },
+          ],
+        },
+        { id: "comment-2", reactions: [] },
+      ]),
+    },
+  });
+  rlsContextMock.withActorRlsContext.mockImplementationOnce(async (_actor, operation) => operation(db));
+
+  const result = await listTaskCommentReactionsForTask({ taskId: "task-1", actorUserId: "test-user", projectId: "project-1" });
+
+  expect(result.ok).toBe(true);
+  if (!result.ok) return;
+  expect(Object.keys(result.data.reactionsByComment).sort()).toEqual(["comment-1", "comment-2"]);
+  expect(result.data.reactionsByComment["comment-1"]).toContainEqual(expect.objectContaining({ emoji: "👍", count: 2, reacted: true }));
+  expect(result.data.reactionsByComment["comment-1"]).toContainEqual(expect.objectContaining({ emoji: "🎉", count: 1, reacted: false }));
+  expect(result.data.reactionsByComment["comment-2"]).toEqual([]);
+  expect(db.taskComment.findMany).toHaveBeenCalledTimes(1);
+  expect(db.taskComment.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { taskId: "task-1" } }));
+  expect(db.taskCommentReaction.findMany).not.toHaveBeenCalled();
+});
+
+test("listTaskCommentReactionsForTask returns 404 for a task outside the project without reading comments", async () => {
+  const db = createMockDb({
+    task: { findUnique: vi.fn().mockResolvedValue({ id: "task-1", projectId: "other-project" }) },
+  });
+  rlsContextMock.withActorRlsContext.mockImplementationOnce(async (_actor, operation) => operation(db));
+
+  const result = await listTaskCommentReactionsForTask({ taskId: "task-1", actorUserId: "test-user", projectId: "project-1" });
+
+  expect(result).toEqual({ ok: false, status: 404, error: "task-not-found" });
+  expect(db.taskComment.findMany).not.toHaveBeenCalled();
+});
+
+test("listTaskCommentReactionsForTask honors denied task capability before reading comments", async () => {
+  const db = createMockDb();
+  projectAccessServiceMock.requireProjectRole.mockResolvedValueOnce({ ok: false, status: 403, error: "project-capability-denied" } as never);
+  rlsContextMock.withActorRlsContext.mockImplementationOnce(async (_actor, operation) => operation(db));
+
+  const result = await listTaskCommentReactionsForTask({ taskId: "task-1", actorUserId: "test-user", projectId: "project-1" });
+
+  expect(result).toEqual({ ok: false, status: 403, error: "project-capability-denied" });
+  expect(projectAccessServiceMock.requireProjectRole).toHaveBeenCalledWith(expect.objectContaining({ capability: "task:read" }));
+  expect(db.taskComment.findMany).not.toHaveBeenCalled();
+});
+
+test("listTaskCommentReactionsForTask stops on a denied agent scope before the database", async () => {
+  projectAccessServiceMock.requireAgentProjectScopes.mockReturnValueOnce({ ok: false, status: 403, error: "agent-scope-denied" } as never);
+
+  const result = await listTaskCommentReactionsForTask({
+    taskId: "task-1",
+    actorUserId: "test-user",
+    projectId: "project-1",
+    agentAccess: { projectId: "project-1", credentialId: "a", scopes: ["task:read"] },
+  });
+
+  expect(result).toEqual({ ok: false, status: 403, error: "agent-scope-denied" });
+  expect(rlsContextMock.withActorRlsContext).not.toHaveBeenCalled();
+});
+
+test("listTaskCommentReactionsForTask returns reactions-list-failed when the read throws", async () => {
+  const db = createMockDb({
+    taskComment: { findMany: vi.fn().mockRejectedValue(new Error("boom")) },
+  });
+  rlsContextMock.withActorRlsContext.mockImplementationOnce(async (_actor, operation) => operation(db));
+
+  const result = await listTaskCommentReactionsForTask({ taskId: "task-1", actorUserId: "test-user", projectId: "project-1" });
+
+  expect(result).toEqual({ ok: false, status: 500, error: "reactions-list-failed" });
+});
+
 test("agent reaction state excludes the human and another credential with the same owner", async () => {
   const user = { id: "test-user", name: "Me", email: "me@example.test", username: "me", usernameDiscriminator: "1234", avatarSeed: "me" };
   const rows = [
@@ -322,6 +406,65 @@ test("denied reaction scope stops before database writes", async () => {
 
 import { GET, POST } from "@/app/api/projects/[projectId]/tasks/[taskId]/comments/[commentId]/reactions/route";
 import { DELETE } from "@/app/api/projects/[projectId]/tasks/[taskId]/comments/[commentId]/reactions/[reactionId]/route";
+import { GET as getTaskCommentReactionsBatch } from "@/app/api/projects/[projectId]/tasks/[taskId]/comments/reactions/route";
+
+function batchReactionsRequest() {
+  return new Request("http://localhost/api/projects/project-1/tasks/task-1/comments/reactions") as never;
+}
+
+test("batched reactions route returns 400 when route parameters are missing", async () => {
+  const response = await getTaskCommentReactionsBatch(batchReactionsRequest(), {
+    params: Promise.resolve({ projectId: "project-1", taskId: "" }),
+  });
+
+  expect(response.status).toBe(400);
+  expect((await response.json()).error).toBe("Missing route parameters");
+});
+
+test("batched reactions route returns reactionsByComment from one read", async () => {
+  const user = { id: "test-user", name: "Me", email: "me@example.test", username: "me", usernameDiscriminator: "1234", avatarSeed: "me" };
+  const db = createMockDb({
+    taskComment: {
+      findMany: vi.fn().mockResolvedValue([
+        {
+          id: "comment-1",
+          reactions: [
+            { id: "r1", emoji: "👍", createdAt: new Date(), actorKind: "human", actorCredentialId: null, actorDisplayNameSnapshot: "Me", user },
+          ],
+        },
+        { id: "comment-2", reactions: [] },
+      ]),
+    },
+  });
+  rlsContextMock.withActorRlsContext.mockImplementationOnce(async (_actor, operation) => operation(db));
+
+  const response = await getTaskCommentReactionsBatch(batchReactionsRequest(), {
+    params: Promise.resolve({ projectId: "project-1", taskId: "task-1" }),
+  });
+
+  expect(response.status).toBe(200);
+  const payload = (await response.json()) as { reactionsByComment: Record<string, Array<{ emoji: string; count: number; reacted: boolean }>> };
+  expect(Object.keys(payload.reactionsByComment).sort()).toEqual(["comment-1", "comment-2"]);
+  expect(payload.reactionsByComment["comment-1"]).toContainEqual(expect.objectContaining({ emoji: "👍", count: 1, reacted: true }));
+  expect(payload.reactionsByComment["comment-2"]).toEqual([]);
+  expect(db.taskComment.findMany).toHaveBeenCalledTimes(1);
+});
+
+test("batched reactions route returns 404 for a foreign project without reading reactions", async () => {
+  const db = createMockDb({
+    task: { findUnique: vi.fn().mockResolvedValue({ id: "task-1", projectId: "other-project" }) },
+  });
+  rlsContextMock.withActorRlsContext.mockImplementationOnce(async (_actor, operation) => operation(db));
+
+  const response = await getTaskCommentReactionsBatch(batchReactionsRequest(), {
+    params: Promise.resolve({ projectId: "project-1", taskId: "task-1" }),
+  });
+
+  expect(response.status).toBe(404);
+  expect((await response.json()).error).toBe("task-not-found");
+  expect(db.taskComment.findMany).not.toHaveBeenCalled();
+  expect(db.taskCommentReaction.findMany).not.toHaveBeenCalled();
+});
 
 test.each(["GET", "POST", "DELETE"])("%s rejects every mismatched parent without reading or changing reactions", async method => {
   for (const mismatch of ["task", "project", ...(method === "DELETE" ? ["comment"] : [])]) {

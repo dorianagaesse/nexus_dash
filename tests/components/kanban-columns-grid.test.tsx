@@ -120,6 +120,7 @@ async function renderGrid(
   options: {
     canEdit?: boolean;
     isFiltering?: boolean;
+    isAwaitingSearchResults?: boolean;
     onKeyboardDropIntent?: (
       source: { droppableId: string; index: number },
       destination: { droppableId: string; index: number }
@@ -153,6 +154,7 @@ async function renderGrid(
         mentionUsers={[]}
         relatedTaskGraph={options.relatedTaskGraph ?? new Map()}
         isFiltering={options.isFiltering ?? false}
+        isAwaitingSearchResults={options.isAwaitingSearchResults ?? false}
         onDragEnd={vi.fn()}
         onKeyboardDropIntent={options.onKeyboardDropIntent ?? vi.fn()}
         onSelectTask={options.onSelectTask ?? vi.fn()}
@@ -457,6 +459,27 @@ describe("KanbanColumnsGrid bounded lanes", () => {
   });
 });
 
+describe("KanbanColumnsGrid task search loading", () => {
+  test("replaces lane cards and the archive group with skeletons while searching", async () => {
+    const { container, root } = createRenderer();
+    await renderGrid(root, { isAwaitingSearchResults: true });
+
+    expect(container.querySelectorAll("[data-kanban-task-card]")).toHaveLength(0);
+    expect(container.querySelectorAll(".animate-pulse").length).toBeGreaterThan(0);
+    expect(archiveDetails(container)).toBeNull();
+    expect(container.textContent).toContain("Searching tasks");
+
+    await renderGrid(root, { isAwaitingSearchResults: false });
+
+    expect(
+      container.querySelectorAll("[data-kanban-task-card]").length
+    ).toBeGreaterThan(0);
+    expect(archiveDetails(container)).not.toBeNull();
+
+    await act(async () => root.unmount());
+  });
+});
+
 describe("KanbanColumnsGrid filtered archive auto-open", () => {
   function openArchive(container: HTMLElement) {
     const details = archiveDetails(container);
@@ -640,6 +663,43 @@ describe("KanbanColumnsGrid keyboard drop intent", () => {
     });
     await pressSpace(card);
     expect(onKeyboardDropIntent).not.toHaveBeenCalled();
+
+    await act(async () => root.unmount());
+  });
+
+  test("switches mobile lanes in one tap via the lane pill strip with task counts", async () => {
+    const { container, root } = createRenderer();
+    await renderGrid(root);
+
+    const laneTabs = container.querySelector<HTMLElement>(
+      '[data-kanban-mobile-lane-tabs="true"]'
+    );
+    expect(laneTabs).not.toBeNull();
+    expect(laneTabs?.className).toContain("xl:hidden");
+
+    const backlogTab = container.querySelector<HTMLButtonElement>(
+      '[data-kanban-lane-tab="Backlog"]'
+    );
+    const doneTab = container.querySelector<HTMLButtonElement>(
+      '[data-kanban-lane-tab="Done"]'
+    );
+    expect(backlogTab?.getAttribute("aria-selected")).toBe("true");
+    expect(backlogTab?.textContent).toContain("2");
+    expect(doneTab?.textContent).toContain("2");
+
+    await act(async () => doneTab?.click());
+
+    expect(doneTab?.getAttribute("aria-selected")).toBe("true");
+    expect(
+      container
+        .querySelector<HTMLElement>('[data-kanban-lane="Done"]')
+        ?.classList.contains("hidden")
+    ).toBe(false);
+    expect(
+      container
+        .querySelector<HTMLElement>('[data-kanban-lane="Backlog"]')
+        ?.classList.contains("hidden")
+    ).toBe(true);
 
     await act(async () => root.unmount());
   });

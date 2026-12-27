@@ -7,6 +7,7 @@ import {
 } from "@/components/project-dashboard/project-section-chrome";
 import { ProjectCalendarPanel } from "@/components/project-calendar-panel";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface ProjectCalendarPanelSectionProps {
   projectId: string;
@@ -30,8 +31,8 @@ export function ProjectCalendarPanelSkeleton() {
         </CardTitle>
       </CardHeader>
       <CardContent className={`space-y-3 ${PROJECT_SECTION_CONTENT_CLASS}`}>
-        <div className="h-10 w-44 animate-pulse rounded-xl bg-muted" />
-        <div className="h-28 w-full animate-pulse rounded-xl bg-muted" />
+        <Skeleton className="h-10 w-44 rounded-xl" />
+        <Skeleton className="h-28 w-full rounded-xl" />
       </CardContent>
     </Card>
   );

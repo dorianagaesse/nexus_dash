@@ -21,6 +21,16 @@ Implemented today:
 - Branded 404 page for unknown URLs and unavailable pages, with a Go to projects
   recovery link, responsive layouts, and light/dark theme support
 - Project CRUD
+- The Projects page lists projects in compact, searchable rows with completion,
+  resource counts, access roles, and update dates. Completion counts Done and
+  archived tasks, and is visible only to members with task read access.
+  Owners can click the folder or emoji beside a project name to change the icon.
+  The create and edit forms and **Project settings** show the icon above the name field.
+  Choose **Use folder** in the picker to restore the default. Project icons
+  use the same emoji artwork as the picker across devices. The folder icon
+  appears when no emoji is set or its image cannot load. Artwork comes from
+  [Twemoji (CC BY 4.0)](https://github.com/jdecked/twemoji/tree/v17.0.3)
+  and [Google Noto Emoji (Apache 2.0)](https://github.com/googlefonts/noto-emoji/tree/v2026-09-24-unicode18_0).
 - Project Todos combines meeting actions and personal todos in one list. Add
   a todo for yourself with just text; edit, complete/reopen, or delete your own
   items. Personal todos show **Only you** and are hidden from other members,
@@ -33,7 +43,9 @@ Implemented today:
   three-day task due-date reminders through the shared outbound email foundation
 - Project-scoped agent access with owner-managed API credentials, short-lived bearer-token exchange, and audit trail
 - Project dashboard with:
-  - Context cards (CRUD + attachments)
+  - Context cards with create, edit, delete, and attachment support. Long lists
+    scroll vertically within the panel on wider screens. On phones, swipe
+    sideways to browse.
   - Epics listed in a bounded, scrollable view with title, completion, task count,
     and edit/archive/delete actions. Colored flags identify epics across the list,
     details dialog, and Kanban. **Active** and **Archived** show their epics
@@ -382,10 +394,17 @@ Supported kinds:
 Allowed file types:
 
 - PDF
-- JPEG / PNG / WebP
+- JPEG / PNG / WebP / HEIC / AVIF / GIF
+- Audio: WAV / MP3 / M4A / AAC / OGG / Opus / FLAC / WebM
+- Video: MP4 / WebM / MOV
 - TXT / Markdown
 - CSV
 - JSON
+- ZIP
+- Office documents: DOCX / XLSX / PPTX
+
+Images, PDFs, audio, and video open in an inline preview; other allowed types
+download directly.
 
 Upload limits:
 
