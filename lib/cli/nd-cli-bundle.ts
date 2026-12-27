@@ -22,6 +22,7 @@ export const CLI_PACKAGE_FILES: ReadonlyArray<{
   { relativePath: "src/commands/attachments.mjs" },
   { relativePath: "src/commands/attention.mjs" },
   { relativePath: "src/commands/cards.mjs" },
+  { relativePath: "src/commands/delegate.mjs" },
   { relativePath: "src/commands/epics.mjs" },
   { relativePath: "src/commands/misc.mjs" },
   { relativePath: "src/commands/notes.mjs" },

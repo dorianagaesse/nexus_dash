@@ -271,7 +271,40 @@ export async function verifyAgentRuntimeIsolation({
     ]);
   }
 
+  // ND-1224: Delegated worker ApiCredential rows remain strictly tenant-isolated under forced RLS.
+  const delegatedWorkerId = `delegated_worker_${ids.projectA}`;
+  const delegatedPublicId = `identity_delegated_${ids.projectA}`;
+  try {
+    await runtimeTransaction(ids.ownerA, async () => {
+      await runtime.query(
+        `UPDATE "ApiCredential" SET "canDelegateIdentities" = true WHERE id = $1`,
+        [ids.credentialA]
+      );
+      await runtime.query(
+        `INSERT INTO "ApiCredential" (id, "projectId", "createdByUserId", "identityMode", label, "publicId", "secretHash", "canDelegateIdentities", "delegatedByCredentialId", "expiresAt", "createdAt", "updatedAt")
+         VALUES ($1, $2, $3, true, 'Delegated Worker', $4, 'disabled:runtime-only', false, $5, now() + interval '8 hours', now(), now())`,
+        [delegatedWorkerId, ids.projectA, ids.ownerA, delegatedPublicId, ids.credentialA]
+      );
+      const visibleA = await runtime.query(
+        `SELECT id, "delegatedByCredentialId" FROM "ApiCredential" WHERE id = $1`,
+        [delegatedWorkerId]
+      );
+      assert.equal(visibleA.rowCount, 1);
+      assert.equal(visibleA.rows[0].delegatedByCredentialId, ids.credentialA);
+    });
+    const visibleB = await runtimeTransaction(ids.ownerB, () =>
+      runtime.query(`SELECT id FROM "ApiCredential" WHERE id = $1`, [delegatedWorkerId])
+    );
+    assert.equal(visibleB.rowCount, 0);
+  } finally {
+    await admin.query('DELETE FROM "ApiCredential" WHERE id = $1', [delegatedWorkerId]);
+    await admin.query(
+      'UPDATE "ApiCredential" SET "canDelegateIdentities" = false WHERE id = $1',
+      [ids.credentialA]
+    );
+  }
+
   console.log(
-    "ND-658 / ND-950 runtime RLS matrix passed: owner-only CRUD, immutable bindings, exact-proof bootstrap, CLI installation isolation, revocation and expiry."
+    "ND-658 / ND-950 / ND-1224 runtime RLS matrix passed: owner-only CRUD, immutable bindings, exact-proof bootstrap, CLI installation isolation, delegated worker isolation, revocation and expiry."
   );
 }

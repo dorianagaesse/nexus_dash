@@ -18,6 +18,7 @@ Use the standalone `nd` CLI for all NexusDash reads and writes. Never read `.con
 - Prefer typed commands first:
   - Tasks & comments: `nd tasks search|list|reorder|bulk`, `nd task show|create|update|status|delete|archive|unarchive|comment|comments`
   - Project structure: `nd project show`, `nd actors search`, `nd epics|epic`, `nd roadmap`, `nd notes|note`, `nd cards|card`, `nd attachment`, `nd attention`
+  - Orchestrator delegation: `nd delegate --name WORKER --as PROFILE [--scopes s1,s2] [--ttl 8h]` (only when owner-enabled)
   - Escape hatch (uncovered endpoints only): `nd api <GET|POST|PATCH|DELETE> <path> [--body JSON | --body-file FILE]`
 - Pass `--json` when parsing command output programmatically.
 

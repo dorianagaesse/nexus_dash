@@ -471,6 +471,30 @@ describe("nd CLI project API coverage", () => {
             ],
             nextCursor: null,
           });
+        case "POST /agent-identities/delegate":
+          return Response.json(
+            {
+              identity: {
+                id: "worker-1",
+                name: "Worker",
+                descriptiveLabels: [],
+                projectId: "proj-1",
+                projectName: "NexusDash",
+                delegatedByCredentialId: "oscar",
+                delegatedByName: "Oscar",
+                scopes: ["task:read"],
+                canMoveTasksToDone: false,
+                canDelegateIdentities: false,
+                expiresAt: "2026-12-27T08:00:00.000Z",
+              },
+              device: {
+                id: "dev-worker-1",
+                name: "Worker (delegated)",
+                expiresAt: "2026-12-27T08:00:00.000Z",
+              },
+            },
+            { status: 201 }
+          );
         default:
           throw new Error(`Unhandled API route: ${key}`);
       }
@@ -550,6 +574,7 @@ describe("nd CLI project API coverage", () => {
       ["attachment", "download", "ND-950", "att1", "--out", downloadOut],
       ["attention", "mentions", "--artifact-type", "task_comment", "--limit", "5"],
       ["attention", "assignments", "--state", "active", "--order", "desc"],
+      ["delegate", "--name", "Worker", "--as", "worker-1", "--scopes", "task:read", "--ttl", "4h"],
     ];
 
     for (const command of commands) {

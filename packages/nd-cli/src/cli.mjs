@@ -24,6 +24,7 @@ import { runNotesCommand } from "./commands/notes.mjs";
 import { runCardsCommand } from "./commands/cards.mjs";
 import { runAttachmentsCommand } from "./commands/attachments.mjs";
 import { runAttentionCommand } from "./commands/attention.mjs";
+import { runDelegateCommand } from "./commands/delegate.mjs";
 import { runSkillCommand } from "./commands/skill.mjs";
 import { CLI_VERSION } from "./version.mjs";
 
@@ -31,6 +32,7 @@ const MAIN_HELP = `nd - Standalone NexusDash CLI
 
 Operator setup:
   nd login [--base ORIGIN] [--profile NAME] [--name DEVICE] [--project ID] [--identity ID] [--replace] [--no-browser]
+  nd delegate --name WORKER --as PROFILE [--scopes s1,s2] [--ttl 8h] [--label LABEL] [--allow-done] [--replace]
   nd skill install|status|uninstall|show|path [--target agents|antigravity|claude|codex] [--all]
   nd status [--profile NAME] [--json]
   nd profiles [--json]
@@ -119,6 +121,8 @@ export async function runCli(argv, dependencies = {}) {
     downloadFor,
     readTextFile: (filePath) => readFile(filePath, "utf8"),
     userHome: dependencies.userHome,
+    homeDir: dependencies.homeDir,
+    vault,
   };
 
   if (!argv.length || argv[0] === "--help" || argv[0] === "-h" || argv[0] === "help") {
@@ -298,6 +302,10 @@ export async function runCli(argv, dependencies = {}) {
 
   if (topCommand === "skill") {
     return runSkillCommand(rest, context);
+  }
+
+  if (topCommand === "delegate") {
+    return runDelegateCommand(rest, context);
   }
 
   if (topCommand === "task" || topCommand === "tasks") {
