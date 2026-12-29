@@ -1,6 +1,6 @@
 # ND-159 · Hosted NexusDash integration
 
-Decision for the private pilot, 2026-12-29. The transport is stateless JSON responses over Streamable HTTP. ChatGPT and Codex connect to the same Next.js deployment. Retain the paired nd CLI and its skill for terminal agents. The CLI uses REST and the OS vault. The server calls ND services directly. Both share reference and summary functions from the distributable CLI package. No remote shell or CLI pairing is involved.
+Decision for the private pilot, 2026-12-29. The transport is stateless JSON responses over Streamable HTTP. ChatGPT and Codex connect to the same Next.js deployment. Retain the paired nd CLI and its skill for terminal agents. The CLI uses REST and the OS vault. The server calls ND services directly. Both use the same [typed JavaScript reference and summary helpers](../packages/nd-cli/src/operations.mjs) from the distributable CLI package. JSDoc keeps the standalone CLI dependency-free and gives the TypeScript service a checked contract without a separate build step. No remote shell or CLI pairing is involved.
 
 ## Identity and trust
 
@@ -13,4 +13,3 @@ A grant fixes the human, client, resource, selected project and original scope c
 Compact projections avoid putting whole boards in model context. Private notes, personal tasks, attachment URLs, raw files, calendars, agent administration, delete, bulk and archive are excluded. Write tools stage proposals, which can be applied only by a human browser action. Treat returned project content as untrusted. Release first to synthetic preview projects, then verified clients read-only, then separately approved writes. Measure latency, error rates, access refusals, approval outcomes and tokens per successful workflow. Disable writes or the whole endpoint and revoke grants on disclosure or duplicate effects. See the [operator guide](../docs/runbooks/hosted-connector.md).
 
 The optional Cloudflare experiment runs fixed programs over synthetic fixtures outside the application. Its SDK is experimental. Keep generated code, Worker credentials and unrestricted API access out of ND. Require independent security review and a measured end-to-end benefit over compact MCP before considering a runtime integration.
-
