@@ -159,6 +159,10 @@ export function getTaskDeadlineUrgency(input: {
   return "none";
 }
 
+// A board typically renders one locale at a time. Retain only the last
+// formatter so arbitrary caller-provided locales cannot grow the cache.
+let lastDeadlineFormat: { locale: string | undefined; formatter: Intl.DateTimeFormat } | undefined;
+
 export function formatTaskDeadlineForDisplay(
   deadlineDate: string,
   locale?: string
@@ -168,11 +172,17 @@ export function formatTaskDeadlineForDisplay(
     return deadlineDate;
   }
 
-  return new Intl.DateTimeFormat(locale, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(parsed);
+  if (!lastDeadlineFormat || lastDeadlineFormat.locale !== locale) {
+    lastDeadlineFormat = {
+      locale,
+      formatter: new Intl.DateTimeFormat(locale, {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        timeZone: "UTC",
+      }),
+    };
+  }
+  return lastDeadlineFormat.formatter.format(parsed);
 }
 
