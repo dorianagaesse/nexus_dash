@@ -44,7 +44,7 @@ test("issuer-aware ChatGPT and Codex public clients with fixed callback paths", 
     ).toBeTruthy();
   }
 });
-test.each([
+const invalid: Record<string, string>[] = [
   { client_id: "unknown" },
   { state: "" },
   { resource: "https://example.net/mcp" },
@@ -53,7 +53,8 @@ test.each([
   { code_challenge: "" },
   { scope: "task:write" },
   { client_id: codexClient, redirect_uri: "http://localhost.example:5555/callback" },
-])("invalid OAuth parameters %j", (override) => {
+];
+test.each(invalid)("invalid OAuth parameters %j", (override) => {
   expect(authorization(new URLSearchParams({ ...valid, ...override }), c)).toBeNull();
 });
 test("catalog only exposes permitted tools with strict arguments", () => {

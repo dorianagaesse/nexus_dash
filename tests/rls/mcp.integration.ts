@@ -106,7 +106,8 @@ test("MCP grants, content visibility and atomic human approvals under the runtim
       review(user, intent.id, c, "apply"),
       review(user, intent.id, c, "apply"),
     ]);
-    if (attempts.every((x) => x.status === "rejected")) throw attempts[0].reason;
+    if (attempts[0].status === "rejected" && attempts[1].status === "rejected")
+      throw attempts[0].reason;
     expect(attempts.filter((x) => x.status === "fulfilled")).toHaveLength(1);
     expect(
       (await admin.query('SELECT id FROM "Task" WHERE "projectId"=$1', [project])).rowCount

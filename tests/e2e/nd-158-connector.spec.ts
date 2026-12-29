@@ -42,10 +42,16 @@ test.describe("Private ND connector", () => {
     await page.route(redirectUri + "**", (route) =>
       route.fulfill({ contentType: "text/plain", body: "OAuth test callback" })
     );
-    async function connect() {
+    await page.goto("/connect/authorize?" + params);
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await page.waitForURL(redirectUri + "**");
+    expect(new URL(page.url()).searchParams.get("error")).toBe("access_denied");
+    expect(await prisma.mcpGrant.count({ where: { userId: ownerId } })).toBe(0);
+    async function connect(projectId = project.id, writes = true) {
       await page.goto("/connect/authorize?" + params);
-      await page.getByRole("combobox").selectOption(project.id);
-      await page.getByLabel(/Propose task/).check();
+      await page.getByRole("combobox").selectOption(projectId);
+      await expect(page.getByLabel(/Propose task/)).not.toBeChecked();
+      if (writes) await page.getByLabel(/Propose task/).check();
       await page.getByLabel(/Stay connected/).check();
       await page.getByRole("button", { name: "Allow access" }).click();
       await page.waitForURL(redirectUri + "**");
@@ -145,9 +151,27 @@ test.describe("Private ND connector", () => {
     expect((await request.post("/oauth/token", { form: refresh })).status()).toBe(400);
     expect((await rpc("tools/list")).status()).toBe(401);
     tokens = await connect();
+    const another = await prisma.project.create({ data: { ownerId, name: "Second project" } });
+    const second = await connect(another.id, false);
+    expect((await call("project_summary")).project.id).toBe(project.id);
     await page.goto("/connect");
-    await page.getByRole("button", { name: "Disconnect", exact: true }).click();
+    await page
+      .locator("form")
+      .filter({ hasText: project.name })
+      .getByRole("button", { name: "Disconnect", exact: true })
+      .click();
     await expect(page.getByRole("status")).toHaveText("Connection removed.");
+    expect((await rpc("tools/list")).status()).toBe(401);
+    tokens = second;
+    expect((await call("project_summary")).project.id).toBe(another.id);
+    expect((await call("search_tasks")).items).toHaveLength(0);
+    expect(
+      (await (await rpc("tools/list")).json()).result.tools.every(
+        (t: { annotations: { readOnlyHint: boolean } }) => t.annotations.readOnlyHint
+      )
+    ).toBe(true);
+    await page.getByRole("button", { name: "Disconnect", exact: true }).click();
+    await expect(page.getByText("No active connections.")).toBeVisible();
     expect((await rpc("tools/list")).status()).toBe(401);
   });
 });
