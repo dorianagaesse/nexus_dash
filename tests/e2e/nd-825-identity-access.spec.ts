@@ -73,6 +73,6 @@ test("owners manage active sessions and confirm device revocation with keyboard 
   await panel.getByRole("button", { name: "Edit identity" }).click();
   await expect(panel.getByLabel("Tasks edit", { exact: true })).toBeChecked();
   await expect(panel.getByText(/Done moves also require Tasks edit/)).toBeVisible();
-  await expect(panel.getByText("Reserved capabilities", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Reserved capabilities", { exact: true })).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("nd825-permissions-mobile.png"), fullPage: false });
 });

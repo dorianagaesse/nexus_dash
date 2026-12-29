@@ -880,7 +880,9 @@ outside this contract.
 ## Portable agent identities
 
 Owners manage persistent identities, device grants and concurrent sessions in
-Project Settings → Agent access. Select an identity to review its permissions and devices.
+Project Settings → Agent access. Choose **New identity** and select a task preset.
+Open **Customize permissions** to adjust individual grants.
+Select an identity to review its permissions and devices.
 Expand **Connect standalone nd CLI & agent skill** for the commands to run
 on each laptop. **Advanced & legacy** contains activity, pairing codes,
 identity deactivation and legacy API credentials.

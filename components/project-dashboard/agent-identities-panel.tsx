@@ -105,15 +105,16 @@ function ScopeChoices({
   scopes,
   onChange,
   allowed,
+  compact = false,
 }: {
+  compact?: boolean;
   scopes: AgentScope[];
   onChange: (v: AgentScope[]) => void;
   allowed?: AgentScope[];
 }) {
-  const reserved = AGENT_SCOPE_DEFINITIONS.filter(item => item.scope.startsWith("schedule:") &&
-    (!allowed || allowed.includes(item.scope) || scopes.includes(item.scope)));
-  return <fieldset className="min-w-0 space-y-3">
-    <legend className="mb-2 text-sm font-medium">Permissions</legend>
+  const fields = <ProjectAgentPermissionFields value={scopes} onChange={onChange} allowed={allowed} />;
+  return <fieldset className="min-w-0 space-y-2">
+    <legend className="sr-only">Permissions</legend>
     <label className="block space-y-1 text-sm">Task permission preset
       <select className={fieldClass} value={matchAgentCredentialPreset(scopes)?.id ?? "custom"} onChange={event => {
         const preset = AGENT_CREDENTIAL_PRESETS.find(item => item.id === event.target.value);
@@ -123,12 +124,19 @@ function ScopeChoices({
         {AGENT_CREDENTIAL_PRESETS.filter(preset => !allowed || preset.scopes.some(scope => allowed.includes(scope))).map(preset => <option key={preset.id} value={preset.id}>{preset.label}</option>)}
       </select>
     </label>
-    <p className="text-xs text-muted-foreground">Presets replace the selection with task permissions. Choose other modules below. Device grants stay within the selected identity permissions.</p>
-    <ProjectAgentPermissionFields value={scopes} onChange={onChange} allowed={allowed} />
-    {!!reserved.length && <details className="text-sm"><summary className="cursor-pointer">Reserved capabilities</summary>
-      <p className="my-2 text-xs text-muted-foreground">Shared schedule grants are reserved for future use. They do not grant personal Calendar access.</p>
-      {reserved.map(item => <label key={item.scope} className="flex min-h-11 items-center gap-2"><input type="checkbox" disabled={!!allowed && !allowed.includes(item.scope)} checked={scopes.includes(item.scope)} onChange={event => onChange(event.target.checked ? [...scopes, item.scope] : scopes.filter(scope => scope !== item.scope))} />{item.label}</label>)}
-    </details>}
+    <p className="text-xs text-muted-foreground">Choosing a preset replaces all module permissions.</p>
+    {compact ? (
+      <details className="group rounded-lg border px-3">
+        <summary className={quietSummaryClass}>
+          <span className="min-w-0">
+            <span className="block text-foreground">Customize permissions</span>
+            <span className="block py-1 text-xs font-normal">{describePermissions(scopes) || "No permissions selected"}</span>
+          </span>
+          <ChevronDown className="size-4 group-open:rotate-180" aria-hidden />
+        </summary>
+        {fields}
+      </details>
+    ) : fields}
   </fieldset>;
 }
 
@@ -303,61 +311,63 @@ export function AgentIdentitiesPanel({
   };
   return (
     <section aria-label="Agent identities" className="min-w-0 space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 flex-1 basis-72">
-          <h3 className="text-xl font-semibold tracking-tight">
-            Agent identities
-          </h3>
-          <p className="mt-1 max-w-md text-sm leading-relaxed text-muted-foreground">
-            Give each agent its own identity. Reuse it on every laptop where that agent works.
-          </p>
+      {!editing && (
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0 flex-1 basis-72">
+            <h3 className="text-xl font-semibold tracking-tight">
+              Agent identities
+            </h3>
+            <p className="mt-1 max-w-md text-sm leading-relaxed text-muted-foreground">
+              Give each agent its own identity. Reuse it on every laptop where that agent works.
+            </p>
+          </div>
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+            <Button
+              size="sm"
+              variant="ghost"
+              className="min-h-11 flex-1 sm:flex-none"
+              disabled={busy || loading}
+              onClick={async () => {
+                setBusy(true);
+                setError(null);
+                try {
+                  await refresh();
+                } catch (e) {
+                  setError(
+                    e instanceof Error ? e.message : "Refresh failed. Try again."
+                  );
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              <RefreshCw className="size-4" aria-hidden />
+              Refresh identities
+            </Button>
+            <Button
+              size="sm"
+              className="min-h-11 flex-1 sm:flex-none"
+              disabled={busy}
+              onClick={() => {
+                setSelectedId(null);
+                setConfirmDeactivate(false);
+                setName("");
+                setDescriptiveLabels([]);
+                setLabelDraft("");
+                setLabelError(null);
+                setScopes(initialScopes);
+                setDone(false);
+                setCanDelegate(false);
+                setEditing(true);
+                setPairing(null);
+              }}
+            >
+              <Plus className="size-4" aria-hidden />
+              New identity
+            </Button>
+          </div>
         </div>
-        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-          <Button
-            size="sm"
-            variant="ghost"
-            className="min-h-11 flex-1 sm:flex-none"
-            disabled={busy || loading}
-            onClick={async () => {
-              setBusy(true);
-              setError(null);
-              try {
-                await refresh();
-              } catch (e) {
-                setError(
-                  e instanceof Error ? e.message : "Refresh failed. Try again."
-                );
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            <RefreshCw className="size-4" aria-hidden />
-            Refresh identities
-          </Button>
-          <Button
-            size="sm"
-            className="min-h-11 flex-1 sm:flex-none"
-            disabled={busy}
-            onClick={() => {
-              setSelectedId(null);
-              setConfirmDeactivate(false);
-              setName("");
-              setDescriptiveLabels([]);
-              setLabelDraft("");
-              setLabelError(null);
-              setScopes(initialScopes);
-              setDone(false);
-              setCanDelegate(false);
-              setEditing(true);
-              setPairing(null);
-            }}
-          >
-            <Plus className="size-4" aria-hidden />
-            New identity
-          </Button>
-        </div>
-      </div>
+      )}
       {error && (
         <p
           role="alert"
@@ -385,7 +395,7 @@ export function AgentIdentitiesPanel({
           Choose New identity to name your first agent and set its permissions. Then connect it with the nd CLI.
         </p>
       ) : null}
-      <div className="max-h-64 divide-y divide-border overflow-y-auto rounded-lg empty:hidden">
+      <div hidden={editing} className="max-h-64 divide-y divide-border overflow-y-auto rounded-lg empty:hidden">
         {identities.map((identity) => (
           <button
             type="button"
@@ -431,7 +441,7 @@ export function AgentIdentitiesPanel({
       </div>
       {editing && (
         <form
-          className="space-y-5 border-t pt-6"
+          className="space-y-4"
           onSubmit={async (e) => {
             e.preventDefault();
             if (labelDraft.trim()) {
@@ -458,57 +468,63 @@ export function AgentIdentitiesPanel({
           <h4 className="text-lg font-semibold tracking-tight">
             {selected ? `Edit ${selected.name}` : "Create identity"}
           </h4>
-          <label className="block space-y-1 text-sm">
-            Name
-            <input
-              autoFocus
-              required
-              maxLength={80}
-              className={fieldClass}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+          <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+            <label className="block space-y-1 text-sm">
+              Name
+              <input
+                autoFocus
+                required
+                maxLength={80}
+                className={fieldClass}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </label>
+            <AgentCredentialLabelsField
+              id="agent-identity-labels"
+              label="Descriptive labels (optional)"
+              labels={descriptiveLabels}
+              onLabelsChange={setDescriptiveLabels}
+              draft={labelDraft}
+              onDraftChange={setLabelDraft}
+              error={labelError}
+              onErrorChange={setLabelError}
+              inputRef={labelInputRef}
+              disabled={busy}
             />
-          </label>
-          <AgentCredentialLabelsField
-            id="agent-identity-labels"
-            label="Descriptive labels (optional)"
-            labels={descriptiveLabels}
-            onLabelsChange={setDescriptiveLabels}
-            draft={labelDraft}
-            onDraftChange={setLabelDraft}
-            error={labelError}
-            onErrorChange={setLabelError}
-            inputRef={labelInputRef}
-            disabled={busy}
-          />
-          <ScopeChoices scopes={scopes} onChange={setScopes} />
-          <label className="flex min-h-11 cursor-pointer items-center gap-3 border-t pt-3 text-sm font-medium">
-            <input
-              className="size-4 shrink-0 accent-primary focus-visible:ring-2 focus-visible:ring-ring"
-              type="checkbox"
-              checked={done}
-              onChange={(e) => setDone(e.target.checked)}
-            />
-            Allow moving tasks to Done
-          </label>
-          <p className="text-xs text-muted-foreground">Done moves also require Tasks edit (Task Write). This option alone does not grant task editing.</p>
-          {!(selected && (!selected.identityMode || selected.delegatedByCredentialId)) && (
-            <>
-              <label className="flex min-h-11 cursor-pointer items-center gap-3 border-t pt-3 text-sm font-medium">
+          </div>
+          <ScopeChoices compact={!selected} scopes={scopes} onChange={setScopes} />
+          <div className="divide-y border-y">
+            <div className="py-2">
+              <label className="flex min-h-9 cursor-pointer items-center gap-3 text-sm font-medium">
                 <input
-                  className="size-4 shrink-0 accent-primary focus-visible:ring-2 focus-visible:ring-ring"
+                  className="size-4 shrink-0 accent-primary"
                   type="checkbox"
-                  checked={canDelegate}
-                  onChange={(e) => setCanDelegate(e.target.checked)}
+                  checked={done}
+                  onChange={(e) => setDone(e.target.checked)}
                 />
-                Allow delegating short-lived worker identities (orchestrator)
+                Allow moving tasks to Done
               </label>
-              <p className="text-xs text-muted-foreground">
-                Lets this identity mint capped worker identities (max 24h, scopes within its own grants) via <code>nd delegate</code>. Delegated workers cannot re-delegate and stop working immediately if this identity is deactivated.
-              </p>
-            </>
-          )}
-          <div className="flex flex-wrap gap-2 border-t pt-4">
+              <p className="pl-7 text-xs text-muted-foreground">Done moves also require Tasks edit.</p>
+            </div>
+            {!(selected && (!selected.identityMode || selected.delegatedByCredentialId)) && (
+              <div className="py-2">
+                <label className="flex min-h-9 cursor-pointer items-center gap-3 text-sm font-medium">
+                  <input
+                    className="size-4 shrink-0 accent-primary"
+                    type="checkbox"
+                    checked={canDelegate}
+                    onChange={(e) => setCanDelegate(e.target.checked)}
+                  />
+                  Allow delegation to temporary workers
+                </label>
+                <p className="pl-7 text-xs leading-relaxed text-muted-foreground">
+                  Workers can use a subset of this agent?s permissions for up to 24 hours. They cannot delegate.
+                </p>
+              </div>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
             <Button
               className="min-h-11"
               type="submit"
@@ -673,7 +689,7 @@ export function AgentIdentitiesPanel({
           )}
         </div>
       )}
-      {((selected && !editing) || legacyCredentialsSlot) && (
+      {!editing && (selected || legacyCredentialsSlot) && (
         <div className="border-t pt-4">
           <button
             type="button"

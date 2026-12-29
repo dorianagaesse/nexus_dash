@@ -12465,3 +12465,5 @@ checks and required gates are rerun; exact evidence is recorded in PR #693.
 ## 2026-12-29 - Agent access layout
 
 Grouped permissions above devices, made CLI setup expandable per identity and moved deactivation under Advanced & legacy. Added regression checks for switching agents during setup.
+
+Preview feedback led to a focused creation form with a compact permission summary and no reserved schedule controls.
