@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { withActorRlsContext } from "@/lib/services/rls-context";
-import { authenticate, digest, disconnect } from "@/lib/services/mcp/access";
+import { authenticate, digest, disconnect, quota } from "@/lib/services/mcp/access";
 import { propose, review } from "@/lib/services/mcp/changes";
 import { read } from "@/lib/services/mcp/read";
 import { codexClient } from "@/lib/mcp/oauth";
@@ -60,6 +60,32 @@ test("MCP grants, content visibility and atomic human approvals under the runtim
     await expect(
       read(p, { name: "search_tasks", args: { epicId: "hidden" } }, c.origin)
     ).rejects.toThrow("forbidden");
+    // Even the human author's own private actions must stay outside the connector.
+    for (const [target, visibility, title] of [
+      [project, "private", "Private"],
+      [project, "team", "Shared"],
+      [outside, "team", "Foreign"],
+    ]) {
+      const note = randomUUID();
+      const author = target === project ? user : other;
+      await admin.query(
+        `INSERT INTO "ProjectMeetingNote"
+        (id,"projectId",title,visibility,"createdByUserId","updatedByUserId","updatedAt")
+        VALUES ($1,$2,$3,$4,$5,$5,now())`,
+        [note, target, title, visibility, author]
+      );
+      await admin.query(
+        `INSERT INTO "ProjectMeetingNoteAction"
+        (id,"meetingNoteId",content,position,"updatedAt","createdByUserId","creatorKind")
+        VALUES ($1,$2,$3,0,now(),$4,'human')`,
+        [randomUUID(), note, title, author]
+      );
+    }
+    const actions = await read(p, { name: "team_actions", args: {} }, c.origin);
+    expect(actions).toMatchObject({ items: [{ text: "Shared" }], nextOffset: null });
+    await expect(authenticate("Bearer " + token, { ...c, pilot: other })).rejects.toThrow(
+      "unauthorized"
+    );
     const proposal = {
       name: "propose_create" as const,
       args: { requestKey: "once", title: "One change" },
@@ -85,7 +111,16 @@ test("MCP grants, content visibility and atomic human approvals under the runtim
     expect(
       (await admin.query('SELECT id FROM "Task" WHERE "projectId"=$1', [project])).rowCount
     ).toBe(1);
+    // A grant can span cold starts. Retry and revocation depend only on persisted state.
+    await propose(p, { ...proposal, args: { ...proposal.args, requestKey: "old" } }, c);
+    const old = (await find(user)).find((x) => x.requestKey === "old")!;
+    await admin.query('UPDATE "McpIntent" SET "expiresAt"=now() WHERE id=$1', [old.id]);
+    await expect(review(user, old.id, c, "apply")).rejects.toThrow("unavailable");
     await propose(p, { ...proposal, args: { ...proposal.args, requestKey: "no-more" } }, c);
+    expect((await find(user)).find((x) => x.id === old.id)).toMatchObject({
+      payload: null,
+      outcome: { status: "expired" },
+    });
     const pending = (await find(user)).find((x) => x.requestKey === "no-more")!;
     await admin.query('UPDATE "ProjectMembership" SET capabilities=$1::jsonb WHERE "userId"=$2', [
       JSON.stringify(["task:read"]),
@@ -93,6 +128,45 @@ test("MCP grants, content visibility and atomic human approvals under the runtim
     ]);
     expect((await get()).scopes).toEqual(["task:read"]);
     await expect(review(user, pending.id, c, "apply")).rejects.toThrow();
+    await admin.query(
+      `INSERT INTO "Task" (id,"projectId",title,status,"createdByUserId","updatedByUserId","updatedAt")
+       SELECT $1||'-'||n, $1, 'Blocked '||n, 'Blocked', $2, $2, now() FROM generate_series(1,31) n`,
+      [project, user]
+    );
+    const reader = await get();
+    const blocked = async (offset: number) =>
+      read(
+        reader,
+        {
+          name: "search_tasks",
+          args: { status: "Blocked", offset, limit: 25 },
+        },
+        c.origin
+      ) as Promise<{
+        items: { reference: string; status: string; title: string }[];
+        nextOffset: number | null;
+      }>;
+    const first = await blocked(0);
+    expect(first.nextOffset).toBe(25);
+    expect(first.items).toHaveLength(25);
+    const last = await blocked(first.nextOffset!);
+    expect(last.nextOffset).toBeNull();
+    const rows = first.items.concat(last.items);
+    expect(new Set(rows.map((r) => r.reference)).size).toBe(31);
+    expect(
+      rows.every(
+        (r) => r.status === "Blocked" && Object.keys(JSON.parse(JSON.stringify(r))).length === 3
+      )
+    ).toBe(true);
+    await expect(propose(reader, proposal, c)).rejects.toThrow("forbidden");
+    const subject = "trial:" + randomUUID();
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.now());
+    try {
+      await quota(subject, 1);
+      await expect(quota(subject, 1)).rejects.toThrow("rate_limited");
+    } finally {
+      now.mockRestore();
+    }
     await disconnect(other, grant.id);
     expect((await get()).projectId).toBe(project);
     await admin.query('DELETE FROM "ProjectMembership" WHERE "userId"=$1', [user]);

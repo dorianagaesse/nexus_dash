@@ -9,7 +9,6 @@ export async function resolveTaskIdentifier(identifier, requestFn) {
     return trimmed;
   }
 
-
   const searched = await requestFn({
     method: "GET",
     path: `tasks/search?q=${encodeURIComponent(upperRef)}&limit=25`,

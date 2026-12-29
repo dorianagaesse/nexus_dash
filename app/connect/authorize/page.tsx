@@ -24,8 +24,10 @@ export default async function Authorize({
 }) {
   const config = connectorConfig();
   const params = new URLSearchParams();
-  for (const [k, v] of Object.entries(await searchParams))
-    if (typeof v === "string") params.append(k, v);
+  if (!config) return <p>Connections are disabled.</p>;
+  const values = await searchParams;
+  if (Object.values(values).some(Array.isArray)) return <p>Invalid connection request.</p>;
+  for (const [k, v] of Object.entries(values)) if (typeof v === "string") params.append(k, v);
   const request = config && authorization(params, config);
   if (!request) return <p>Invalid connection request. Start again from the plugin.</p>;
   try {

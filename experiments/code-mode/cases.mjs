@@ -25,6 +25,8 @@ export const cases = {
   restricted: "async () => nd.tasks({projectId:'other'})",
   revoked: "async () => nd.tasks({})",
   mutation: "async () => nd.create({})",
+  wrongType: "async () => nd.tasks({take:'any'})",
+  logs: "async () => {console.log('untrusted');return 1}",
   excess: "async () => {for(let i=0;i<6;i++)await nd.tasks({take:1})}",
   oversized: "async () => 'x'.repeat(5000)",
 };

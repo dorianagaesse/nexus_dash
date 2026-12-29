@@ -151,6 +151,15 @@ export async function propose(p: Principal, call: Proposal, config: ConnectorCon
   return withActorRlsContext(p.userId, async (db) => {
     const { requestKey } = call.args;
     const where = { grantId_requestKey: { grantId: p.id, requestKey } };
+    await db.mcpIntent.updateMany({
+      where: {
+        grantId: p.id,
+        expiresAt: { lte: new Date() },
+        outcome: { equals: Prisma.DbNull },
+        payload: { not: Prisma.DbNull },
+      },
+      data: { payload: Prisma.DbNull, outcome: { status: "expired" } },
+    });
     const existing = await db.mcpIntent.findUnique({ where });
     if (existing?.outcome) {
       ensure(existing.payloadHash === digest(JSON.stringify(call)), "request_key_in_use");
@@ -213,6 +222,7 @@ async function apply(
     const { status, blockedNote } = call.args;
     const result = await moveTaskStatusForProject(projectId, taskId, { status }, actorUserId);
     ensure(result.ok, "move_failed");
+    let finalTask = result.data.task;
     if (blockedNote) {
       const updated = await updateTaskForProject(
         projectId,
@@ -221,6 +231,7 @@ async function apply(
         actorUserId
       );
       ensure(updated.ok, "note_failed");
+      finalTask = updated.data.task;
     }
     await recordProjectActivityEvent({
       db,
@@ -228,7 +239,7 @@ async function apply(
       domain: "task",
       action: "moved",
       entityId: taskId,
-      payload: { task: result.data.task },
+      payload: { task: finalTask },
     });
     return { reference: call.args.reference, lane: status };
   }
@@ -273,7 +284,8 @@ export async function review(
   decision?: "apply" | "cancel"
 ) {
   ensure(c.writes);
-  return withHumanUnitOfWork(userId, async (db) => {
+  let audit: Record<string, string> | undefined;
+  const result = await withHumanUnitOfWork(userId, async (db) => {
     const initial = await db.mcpIntent.findFirst({
       where: { id, userId },
       select: { grantId: true },
@@ -291,6 +303,15 @@ export async function review(
     const p = await principal(db, c, { id: intent.grantId, userId });
     ensure(p.projectId === intent.projectId && p.scopes.includes("task:write"));
     const call = storedCall(intent.payload);
+    if (decision)
+      audit = {
+        actor: userId,
+        client: p.clientId,
+        grant: p.id,
+        project: p.projectId,
+        tool: call.name,
+        id,
+      };
     if (decision === "cancel") {
       await db.mcpIntent.update({
         where: { id },
@@ -300,18 +321,25 @@ export async function review(
     }
     const prep = await prepare(db, p, call, !!decision);
     ensure(prep.fingerprint === intent.fingerprint, "stale");
-    if (!decision) return { status: "pending", client: p.clientId, preview: prep.preview } as const;
+    if (!decision) {
+      const account = await db.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: { name: true, email: true },
+      });
+      return {
+        status: "pending",
+        client: p.clientId,
+        actor: account.name || account.email || userId,
+        preview: prep.preview,
+      } as const;
+    }
     ensure(intent.expiresAt > new Date(), "expired");
     const change = await apply(db, p, call, prep);
     const outcome = { status: "applied", action: call.name, ...change } as const;
     await db.mcpIntent.update({ where: { id }, data: { outcome, payload: Prisma.DbNull } });
-    console.info("connector.approval", {
-      client: p.clientId,
-      actor: userId,
-      project: p.projectId,
-      tool: call.name,
-      id,
-    });
     return outcome;
   });
+  // Log an effect only after its transaction has committed.
+  if (audit) console.info("connector.approval", { ...audit, result: result.status });
+  return result;
 }

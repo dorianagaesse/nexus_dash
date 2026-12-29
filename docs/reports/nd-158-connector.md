@@ -6,8 +6,10 @@ The target is a personal account. A simulated callback proves the ND flow only. 
 | --- | --- |
 | ChatGPT web | [Private installation instructions](https://developers.openai.com/plugins/deploy/connect-chatgpt) reviewed. Browser callback intercepted locally in Playwright. Confirm actual Add custom MCP server access and consent. |
 | ChatGPT desktop and mobile | Check availability separately. No verified hosted install or PC-off result. |
-| Codex CLI | Local version 0.180.0. Check OAuth registration and client discovery on an enabled endpoint. |
+| Codex CLI | Windows 0.180.0, isolated profile. OAuth login with automatic CIMD, discovery, [Codex app server](https://learn.chatgpt.com/docs/app-server) tool calls and logout passed locally. One read grant exposed six tools. Adding task proposals exposed eleven. Verified project summary, cancellation, approved creation, a comment retry with one effect and the resulting discussion. The local browser supplied the loopback callback and review actions. No model used. |
 | Codex desktop, IDE and cloud | Verify each independently. No inherited support claim. |
+
+The official MCP TypeScript SDK 1.32.3 discovered nine read tools with all six module scopes. Project summary, epics, search, context, roadmap, team actions and actor lookup returned structured results. Browser tests separately exercised task detail, comments, all four proposal tools and change status. These checks used a local Next.js build and disposable PostgreSQL 16. The [first hosted preview](https://github.com/dorianagaesse/nexus_dash/actions/runs/52607876768) checked out 51a9f711 with access disabled. No personal account, production data or live model session was used.
 
 ## Evaluation script
 
@@ -28,16 +30,16 @@ Use a synthetic project with two epics, two similar titles, a private and a team
 
 Run npm ci in experiments/code-mode, then npx wrangler dev --local --ip 127.0.0.1 --port 8793 --var TRIAL:synthetic. In a separate shell run node experiments/code-mode/benchmark.mjs from the repository root. No Cloudflare login is required for this local run. [Code Mode](https://developers.cloudflare.com/agents/tools/codemode/how-it-works/) is experimental. Only fixed programs, local simulated reads and synthetic data are available. The Worker has no ND credentials, outbound networking or production routes.
 
-With @cloudflare/codemode 0.5.11 and Wrangler 4.177.0, six executions per case passed for lookup, listing, grouped overdue counts, milestone risks and empty results. All six repetitions denied each of the five invalid cases covering foreign project, revoked access, mutation, excessive calls and excessive output.
+With @cloudflare/codemode 0.5.11 and Wrangler 4.177.0, six executions per case passed for lookup, listing, grouped overdue counts, milestone risks and empty results. The loopback MCP harness denied all six repetitions of each negative case covering foreign project, revoked access, mutation, wrong input type, sandbox logs, excessive calls and excessive output. It rejected an extra code argument before execution. Stop Wrangler to shut down the trial. No deployed Worker, cloud billing or ND database is required. This fixture does not establish safety for arbitrary generated programs.
 
-| Case | CLI-style result | Compact result | Worker program + result | Worker reads | Local warm median |
+| Case | CLI-style result | Compact result | Worker program + result | Worker reads | Warm median / max |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Single task | 19 | 19 | 19 | 1 | 30 ms |
-| 20 references | 397 | 340 | 100 | 1 | 31 ms |
-| Grouped overdue work | 1,685 | 1,436 | 301 | 1 | 29 ms |
-| Milestone risks | 601 | 517 | 149 | 2 | 31 ms |
-| Empty | 0 | 1 | 15 | 1 | 30 ms |
+| Single task | 19 | 19 | 19 | 1 | 22 / 22 ms |
+| 20 references | 397 | 340 | 100 | 1 | 20 / 25 ms |
+| Grouped overdue work | 1,685 | 1,436 | 301 | 1 | 20 / 23 ms |
+| Milestone risks | 601 | 517 | 149 | 2 | 24 / 25 ms |
+| Empty | 0 | 1 | 15 | 1 | 19 / 22 ms |
 
-These are o200k_base token counts on synthetic representations. Only the Worker path was executed in the sandbox. The CLI and compact results are projections from equivalent filtered fixtures. Neither the timing nor counts measure full model sessions. First observed lookup took 289 ms. The Worker returns just requested values, which a purpose-built aggregate tool could also return.
+These are o200k_base token counts on synthetic representations. Only the Worker path was executed in the sandbox. The CLI and compact results are projections from equivalent filtered fixtures. Neither the timing nor counts measure full model sessions. First observed lookup took 77 ms. The Worker returns just requested values, which a purpose-built aggregate tool could also return.
 
 **Decision.** Keep direct tools for the pilot. For a future adoption decision, require at least 25% lower total tokens per correct answer on analytical cases, no accuracy loss, zero policy violations and no more than 500 ms additional p95 latency. Repeat with matched access and model, actual CLI + skill and MCP clients, cold and warm runs, schemas, discovery, generated code, retries, model cost and hosted Worker charges. No hosted cost or model savings claim is justified by this local experiment.

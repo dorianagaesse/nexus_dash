@@ -53,7 +53,8 @@ export function connections(userId: string, resource: string) {
   });
 }
 export async function disconnect(userId: string, id: string) {
-  await prisma.mcpGrant.deleteMany({ where: { userId, id } });
+  const deleted = await prisma.mcpGrant.deleteMany({ where: { userId, id } });
+  if (deleted.count) console.info("connector.disconnect", { actor: userId, grant: id });
 }
 export async function consent(
   userId: string,
@@ -171,6 +172,13 @@ export async function exchange(p: URLSearchParams, c: ConnectorConfig) {
     },
   });
   ensure(changed.count === 1, "invalid_grant");
+  console.info("connector.grant", {
+    client: grant.clientId,
+    actor: grant.userId,
+    project: grant.projectId,
+    grant: grant.id,
+    result: refreshing ? "renewed" : "connected",
+  });
   return {
     access_token: accessToken,
     token_type: "Bearer",
@@ -181,13 +189,13 @@ export async function exchange(p: URLSearchParams, c: ConnectorConfig) {
 }
 export async function revoke(p: URLSearchParams, c: ConnectorConfig) {
   const hash = digest(p.get("token") ?? "");
-  await prisma.mcpGrant.deleteMany({
-    where: {
-      clientId: p.get("client_id") ?? "",
-      resource: c.resource,
-      OR: [{ refreshHash: hash }, { accessHash: hash }],
-    },
-  });
+  const where = {
+    clientId: p.get("client_id") ?? "",
+    resource: c.resource,
+    OR: [{ refreshHash: hash }, { accessHash: hash }],
+  };
+  const grant = await prisma.mcpGrant.findFirst({ where, select: { id: true, userId: true } });
+  if (grant) await disconnect(grant.userId, grant.id);
 }
 
 export async function principal(

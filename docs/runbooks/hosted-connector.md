@@ -31,6 +31,27 @@ scopes = ["project:read", "task:read", "epic:read", "offline_access"]
 
 Run codex mcp login nexusdash, then codex mcp list. Test in a new conversation. In ND, open /connect to review and disconnect. To switch projects disconnect first and reconnect. Run codex mcp logout nexusdash to clear local access and codex mcp remove nexusdash to remove configuration. No ND process or repository checkout is required.
 
+## Permissions and example calls
+
+The [catalog](../../lib/mcp/catalog.ts) defines the tool argument schemas. Each request uses one live grant. The maximum access is the intersection of the original project consent, current module rights and deployment mode. A viewer with task access can search. An editor without task write access cannot propose a change. Removing a member prevents further requests and approvals. A later role upgrade cannot add scopes to an existing grant.
+
+| Tool | Required consent and effect |
+| --- | --- |
+| project_summary | project:read. Counts require the corresponding task or epic scope. |
+| search_tasks, get_task, task_comments | task:read. Epic IDs and epic filters also require epic:read. Only assigned project data is visible. |
+| find_actor | task:read. Returns up to ten assignable human or agent matches. Resolve ambiguous names with the user. |
+| epics | epic:read. Progress requires task:read. |
+| context_cards, roadmap | context:read and roadmap:read respectively. Use a card or phase ID for detail. |
+| team_actions | meeting:read. Only open actions on team-visible notes. No private notes or personal todos. |
+| propose_create, propose_edit, propose_move, propose_comment | task:read and task:write. Store a ten-minute proposal. The signed-in ND user must approve each change. Normal project activity and notifications can follow approval. Assigning an epic also requires epic:read. |
+| change_status | task:read and task:write. Read the receipt under the originating grant only. |
+
+Use an offset and a limit of 1–25 for paginated tools. The default limit is ten. Continue from nextOffset until null. Lists may change between calls. Get a fresh task revision before an edit. A task description is capped at 5,000 characters, a comment at 800, context at 4,000 and related references at 50. Reduce the limit on an oversized result. Return only verified references and mention truncation or inaccessible modules.
+
+For example, search_tasks with `{"status":"Blocked","limit":1}` can return `{"items":[{"reference":"ND-7","status":"Blocked","title":"Review copy"}],"nextOffset":null}`. Fetch get_task for ND-7 to see the revision. If revision is 3, propose_edit with `{"reference":"ND-7","revision":3,"title":"Review the launch copy","requestKey":"edit-7-01"}` preserves other fields. Show the pending review URL to the person. The caller cannot approve. Read change_status with `{"requestKey":"edit-7-01"}` before reporting an applied change. If the task changed, reload it and obtain new approval with a new key. Reusing an identical request after a timeout returns its existing receipt.
+
+For a team action, confirm the user wants a task, search for duplicates and resolve the assignee before propose_create. For a comment use propose_comment with the reference, exact text in content and a fresh requestKey. Never infer permission to move work to Done from a note. Unavailable scopes require a new grant. No archive, delete, bulk operation, identity management or file access is available.
+
 ## Verify and diagnose
 
 1. Run node scripts/check-connector.mjs HTTPS_ORIGIN read. Check the discovered issuer, authorization, token and revocation URLs, PKCE S256, scopes and unauthenticated 401 challenge. The expected issuer has no trailing slash. Check the [documented issuer-bound callbacks](https://developers.openai.com/plugins/build/auth) when diagnosing client registration. ND accepts only the pinned public clients and does not provide dynamic registration.

@@ -27,7 +27,12 @@ edit("plugin", (plugin) => {
     plugin.version += "-preview.1";
     ui.displayName += " Preview";
   }
-  if (!extra.includes("--writes")) ui.capabilities = ["Read"];
+  if (extra.includes("--writes")) {
+    ui.capabilities.push("Write");
+    ui.shortDescription = "Review project work and propose task changes";
+    plugin.description =
+      "Ask about one NexusDash project and review proposed task changes in NexusDash.";
+  }
 });
 edit("mcp", (config) => {
   const server = config.mcpServers.nexusdash;

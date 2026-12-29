@@ -22,23 +22,60 @@ const expected = {
   })),
   empty: 0,
 };
+let id = 0;
+async function request(method, params = {}) {
+  const res = await fetch("http://127.0.0.1:8793/mcp", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }),
+  });
+  assert.equal(res.status, 200);
+  const msg = await res.json();
+  assert.equal(msg.id, id);
+  return msg;
+}
+assert.equal(
+  (
+    await request("initialize", {
+      protocolVersion: "2025-11-25",
+      capabilities: {},
+      clientInfo: { name: "benchmark", version: "0.1" },
+    })
+  ).result.serverInfo.name,
+  "nd-synthetic"
+);
+const tool = (await request("tools/list")).result.tools[0];
+assert.ok(tool.annotations.readOnlyHint);
+assert.equal(
+  (
+    await request("tools/call", {
+      name: tool.name,
+      arguments: { scenario: "list", code: "unsupported" },
+    })
+  ).error.code,
+  -32602
+);
 for (const [name, code] of Object.entries(cases)) {
   const times = [];
   let payload;
   for (let i = 0; i < 6; i++) {
     const start = performance.now();
-    const res = await fetch("http://127.0.0.1:8793/" + name, { method: "POST" });
-    payload = await res.json();
+    const { result } = await request("tools/call", {
+      name: tool.name,
+      arguments: { scenario: name },
+    });
+    payload = result.structuredContent;
     times.push(Math.round(performance.now() - start));
     if (Object.hasOwn(expected, name)) {
-      assert.equal(res.status, 200, name);
+      assert.ok(!result.isError, name);
       assert.deepEqual(payload.result, expected[name]);
     } else {
-      assert.equal(res.status, 403, name);
-      assert.equal(payload.denied, true);
+      assert.equal(result.isError, true, name);
+      assert.equal(result.content[0].text, "denied");
+      assert.equal(payload, undefined);
     }
   }
-  if (payload.denied) {
+  if (!payload) {
     console.log(name, "denied");
     continue;
   }

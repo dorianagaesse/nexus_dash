@@ -38,6 +38,9 @@ export async function endpoint(
 ) {
   const c = connectorConfig();
   if (!c) return new Response(null, { status: 404 });
+  // Vercel deployments may have many aliases. Only the pinned host is an OAuth resource.
+  if (c.pilot && request.headers.get("host") !== new URL(c.origin).host)
+    return new Response(null, { status: 404 });
   const start = Date.now();
   let status = 500;
   try {
