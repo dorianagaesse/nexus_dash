@@ -309,8 +309,7 @@ export function AgentIdentitiesPanel({
             Agent identities
           </h3>
           <p className="mt-1 max-w-md text-sm leading-relaxed text-muted-foreground">
-            Reuse one identity across devices and coding clients with the standalone{" "}
-            <code className="font-mono text-xs text-foreground">nd</code> CLI.
+            Give each agent its own identity. Reuse it on every laptop where that agent works.
           </p>
         </div>
         <div className="flex w-full flex-wrap gap-2 sm:w-auto">
@@ -342,6 +341,7 @@ export function AgentIdentitiesPanel({
             disabled={busy}
             onClick={() => {
               setSelectedId(null);
+              setConfirmDeactivate(false);
               setName("");
               setDescriptiveLabels([]);
               setLabelDraft("");
@@ -382,11 +382,10 @@ export function AgentIdentitiesPanel({
         </p>
       ) : !identities.length && !editing ? (
         <p className="rounded-xl border border-dashed border-border px-5 py-6 text-sm leading-relaxed text-muted-foreground">
-          Create an identity, choose its permissions, then authorize a device to
-          start working.
+          Choose New identity to name your first agent and set its permissions. Then connect it with the nd CLI.
         </p>
       ) : null}
-      <div className="divide-y divide-border">
+      <div className="max-h-64 divide-y divide-border overflow-y-auto rounded-lg empty:hidden">
         {identities.map((identity) => (
           <button
             type="button"
@@ -395,7 +394,7 @@ export function AgentIdentitiesPanel({
             aria-pressed={selectedId === identity.id}
             disabled={busy}
             onClick={() => select(identity)}
-            className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${selectedId === identity.id ? "bg-muted ring-1 ring-inset ring-border" : ""}`}
+            className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${selectedId === identity.id ? "bg-primary/10 ring-1 ring-inset ring-primary/40" : ""}`}
           >
             <Bot
               className="size-5 shrink-0 text-muted-foreground"
@@ -578,8 +577,8 @@ export function AgentIdentitiesPanel({
               Edit identity
             </Button>
           </div>
-          <dl className="grid gap-3 rounded-lg bg-muted/30 px-4 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_auto]">
-            <div className="min-w-0">
+          <dl className="grid grid-cols-2 gap-3 rounded-lg bg-muted/40 px-4 py-3 text-sm [overflow-wrap:anywhere]">
+            <div className="col-span-2 min-w-0">
               <dt className="text-xs font-medium text-muted-foreground">Permissions</dt>
               <dd className="mt-0.5 leading-relaxed text-foreground">
                 {describePermissions(selected.scopes)}
@@ -592,8 +591,8 @@ export function AgentIdentitiesPanel({
               </dd>
             </div>
             <div>
-              <dt className="font-medium">Delegate workers</dt>
-              <dd className="mt-1 text-muted-foreground">
+              <dt className="text-xs font-medium text-muted-foreground">Delegate workers</dt>
+              <dd className="mt-0.5 font-medium text-foreground">
                 {selected.delegatedByName
                   ? selected.expiresAt
                     ? `Delegated by ${selected.delegatedByName} · Expires ${date(selected.expiresAt)}`
@@ -607,53 +606,54 @@ export function AgentIdentitiesPanel({
           {!selected.revokedAt && canLaunch && (
             <section
               aria-label="Connect standalone nd CLI"
-              className="space-y-3 rounded-lg border border-border bg-muted/20 p-4"
+              className="rounded-lg border border-border px-4 py-1"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h5 className="text-sm font-semibold text-foreground">
+              <details key={selected.id} className="group">
+                <summary className={quietSummaryClass}>
                   Connect standalone nd CLI &amp; agent skill
-                </h5>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="min-h-9"
-                  onClick={() => void copyCliCommands()}
-                >
-                  {copiedCli ? (
-                    <>
-                      <Check className="size-3.5" aria-hidden />
-                      Copied
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="size-3.5" aria-hidden />
-                      Copy commands
-                    </>
+                  <ChevronDown className="size-4 shrink-0 group-open:rotate-180" aria-hidden />
+                </summary>
+                <div className="mt-3 min-w-0 space-y-3">
+                  <p className="text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+                    Run these commands in a terminal on each laptop. Approve access for <strong>{selected.name}</strong> in your browser, then finish installing the nexusdash skill.
+                  </p>
+                  <code className="block min-w-0 max-w-full overflow-x-auto whitespace-pre-wrap break-all rounded-md border border-border bg-background px-3 py-2.5 font-mono text-xs leading-relaxed text-foreground">
+                    {cliSetupCommands}
+                  </code>
+                  {copyCliError && (
+                    <p role="alert" className="text-xs text-destructive">
+                      {copyCliError}
+                    </p>
                   )}
-                </Button>
-              </div>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Run on any machine outside the repo to pair {selected.name} via browser and install the global{" "}
-                <code className="font-mono text-foreground">nexusdash</code> skill.
-              </p>
-              <code className="block min-w-0 max-w-full overflow-x-auto whitespace-pre-wrap break-all rounded-md border border-border bg-background px-3 py-2.5 font-mono text-xs leading-relaxed text-foreground">
-                {cliSetupCommands}
-              </code>
-              {copyCliError && (
-                <p role="alert" className="text-xs text-destructive">
-                  {copyCliError}
-                </p>
-              )}
-              <p className="text-xs text-muted-foreground">
-                Skill file:{" "}
-                <a
-                  href={`${appOrigin || ""}/api/cli/skill`}
-                  className="underline underline-offset-4 hover:text-foreground"
-                >
-                  /api/cli/skill
-                </a>
-              </p>
+                  <p className="text-xs text-muted-foreground">
+                    Skill file:{" "}
+                    <a
+                      href={`${appOrigin || ""}/api/cli/skill`}
+                      className="underline underline-offset-4 hover:text-foreground"
+                    >
+                      /api/cli/skill
+                    </a>
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="min-h-10"
+                    onClick={() => void copyCliCommands()}
+                  >
+                    {copiedCli ? (
+                      <>
+                        <Check className="size-3.5" aria-hidden />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="size-3.5" aria-hidden />
+                        Copy commands
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </details>
             </section>
           )}
           <AgentDeviceAccess key={selected.id} identity={selected} now={now} busy={busy} mutate={mutate}
@@ -670,40 +670,6 @@ export function AgentIdentitiesPanel({
               identityState={selectedIdentityState ?? "Active"}
               onDismiss={() => setPairing(null)}
             />
-          )}
-          {!selected.revokedAt && (
-            <div className="flex flex-wrap items-center gap-3 border-t pt-5">
-              <p className="min-w-0 flex-1 basis-64 text-xs leading-relaxed text-muted-foreground">
-                Deactivating ends all access. Assignments, mentions and
-                historical contributions remain attached to this identity.
-              </p>
-              <Button
-                variant="outline"
-                className="min-h-11 max-w-full whitespace-normal text-destructive hover:text-destructive"
-                disabled={busy}
-                onClick={() => {
-                  if (!confirmDeactivate) setConfirmDeactivate(true);
-                  else
-                    void mutate({
-                      operation: "deactivate",
-                      identityId: selected.id,
-                    });
-                }}
-              >
-                {confirmDeactivate
-                  ? `Confirm deactivate ${selected.name}`
-                  : "Deactivate identity"}
-              </Button>
-              {confirmDeactivate && (
-                <Button
-                  variant="ghost"
-                  className="min-h-11"
-                  onClick={() => setConfirmDeactivate(false)}
-                >
-                  Cancel
-                </Button>
-              )}
-            </div>
           )}
         </div>
       )}
@@ -827,6 +793,40 @@ export function AgentIdentitiesPanel({
                   ))}
                 </ul>
               </details>
+            )}
+            {selected && !editing && !selected.revokedAt && (
+              <div className="flex flex-wrap items-center gap-3 border-t pt-5">
+                <p className="min-w-0 flex-1 basis-64 text-xs leading-relaxed text-muted-foreground">
+                  Deactivating ends all access. Assignments, mentions and
+                  historical contributions remain attached to this identity.
+                </p>
+                <Button
+                  variant="outline"
+                  className="min-h-11 max-w-full whitespace-normal text-destructive hover:text-destructive"
+                  disabled={busy}
+                  onClick={() => {
+                    if (!confirmDeactivate) setConfirmDeactivate(true);
+                    else
+                      void mutate({
+                        operation: "deactivate",
+                        identityId: selected.id,
+                      });
+                  }}
+                >
+                  {confirmDeactivate
+                    ? `Confirm deactivate ${selected.name}`
+                    : "Deactivate identity"}
+                </Button>
+                {confirmDeactivate && (
+                  <Button
+                    variant="ghost"
+                    className="min-h-11"
+                    onClick={() => setConfirmDeactivate(false)}
+                  >
+                    Cancel
+                  </Button>
+                )}
+              </div>
             )}
             {legacyCredentialsSlot}
           </div>

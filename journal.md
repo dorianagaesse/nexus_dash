@@ -12461,3 +12461,7 @@ checks and required gates are rerun; exact evidence is recorded in PR #693.
 - Claimed ND-1224 (`cmy52u9xg000608l2o5i8bg1r`), moved it to In Progress, and built in dedicated worktree `../nexus_dash_nd1224` (`feature/nd-1224-orchestrator-delegation`).
 - Added `canDelegateIdentities` (default `false`, owner-only) and `delegatedByCredentialId` self-relation on `ApiCredential` (`20261227010000_nd1224_orchestrator_delegation`), with live parent liveness/scope/Done ceiling enforcement and cascade session termination on parent deactivation in `lib/services/agent-runtime-service.ts`.
 - Added `POST /api/projects/{projectId}/agent-identities/delegate` (`app/api/projects/[projectId]/agent-identities/delegate/route.ts`), OpenAPI spec entry in `lib/agent-onboarding.ts`, owner UI toggle + delegated badge in `components/project-dashboard/agent-identities-panel.tsx`, and `nd delegate --name WORKER --as PROFILE` in `@nexusdash/nd-cli` `v0.3.0` (`packages/nd-cli/src/commands/delegate.mjs`, `packages/nd-cli/skill/SKILL.md`).
+
+## 2026-12-29 - Agent access layout
+
+Grouped permissions above devices, made CLI setup expandable per identity and moved deactivation under Advanced & legacy. Added regression checks for switching agents during setup.
