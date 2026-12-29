@@ -10,8 +10,8 @@ const base = "e93218f5208236fde49a935c337b9afbe57695be";
 
 async function loadFormatter(source) {
   const js = stripTypeScriptTypes(source);
-  const module = await import(`data:text/javascript,${encodeURIComponent(js)}`);
-  return module.formatTaskDeadlineForDisplay;
+  const { formatTaskDeadlineForDisplay } = await import(`data:text/javascript,${encodeURIComponent(js)}`);
+  return formatTaskDeadlineForDisplay;
 }
 
 const before = await loadFormatter(execFileSync("git", ["show", `${base}:${file}`], {
