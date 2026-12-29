@@ -40,6 +40,8 @@ test("owners manage active sessions and confirm device revocation with keyboard 
   await expect(advancedToggle).toHaveAttribute("aria-expanded", "false");
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   const copyButton = panel.getByRole("button", { name: "Copy commands", exact: true });
+  await expect(copyButton).toBeHidden();
+  await panel.getByText("Connect standalone nd CLI & agent skill", { exact: true }).press("Enter");
   await expect(copyButton).toBeVisible();
   await copyButton.click();
   await expect(panel.getByRole("button", { name: "Copied", exact: true })).toBeVisible();
