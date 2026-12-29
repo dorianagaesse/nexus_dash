@@ -101,6 +101,13 @@ const deviceSummary = (identity: Identity, now: number) => {
   return `${permissions} · ${pairedDevicesLabel(identity, now)} · ${pending} pending`;
 };
 
+const presetCopy: Record<string, [string, string]> = {
+  "read-only": ["View tasks", "Read project details and tasks."],
+  "attention-read": ["Mentions and assignments", "See only this agent's mentions and assigned work."],
+  "read-write": ["Edit tasks", "View project details and edit tasks without deleting them."],
+  "full-access": ["Edit and delete tasks", "View project details, edit tasks and delete tasks."],
+};
+
 function ScopeChoices({
   scopes,
   onChange,
@@ -113,18 +120,44 @@ function ScopeChoices({
   allowed?: AgentScope[];
 }) {
   const fields = <ProjectAgentPermissionFields value={scopes} onChange={onChange} allowed={allowed} />;
+  const current = matchAgentCredentialPreset(scopes);
+  const presets = AGENT_CREDENTIAL_PRESETS.filter(
+    preset => !allowed || preset.scopes.every(scope => allowed.includes(scope))
+  );
   return <fieldset className="min-w-0 space-y-2">
-    <legend className="sr-only">Permissions</legend>
-    <label className="block space-y-1 text-sm">Task permission preset
-      <select className={fieldClass} value={matchAgentCredentialPreset(scopes)?.id ?? "custom"} onChange={event => {
-        const preset = AGENT_CREDENTIAL_PRESETS.find(item => item.id === event.target.value);
-        if (preset) onChange(preset.scopes.filter(scope => !allowed || allowed.includes(scope)));
-      }}>
-        <option value="custom" disabled>Custom permissions</option>
-        {AGENT_CREDENTIAL_PRESETS.filter(preset => !allowed || preset.scopes.some(scope => allowed.includes(scope))).map(preset => <option key={preset.id} value={preset.id}>{preset.label}</option>)}
-      </select>
-    </label>
-    <p className="text-xs text-muted-foreground">Choosing a preset replaces all module permissions.</p>
+    <legend className="text-sm font-medium">Permissions</legend>
+    {presets.length > 0 && (
+      <>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {presets.map(preset => {
+            const [title, description] = presetCopy[preset.id] ?? [preset.label, preset.description];
+            const checked = current?.id === preset.id;
+            return (
+              <label
+                key={preset.id}
+                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors focus-within:ring-2 focus-within:ring-ring ${checked ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"}`}
+              >
+                <input
+                  type="radio"
+                  name="permission-preset"
+                  value={preset.id}
+                  checked={checked}
+                  onChange={() => onChange([...preset.scopes])}
+                  className="mt-0.5 size-4 shrink-0 accent-primary"
+                />
+                <span>
+                  <span className="block text-sm font-medium">{title}</span>
+                  <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">{description}</span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {!current && "Custom permissions selected. "}Choosing a preset replaces all module permissions.
+        </p>
+      </>
+    )}
     {compact ? (
       <details className="group rounded-lg border px-3">
         <summary className={quietSummaryClass}>
@@ -508,7 +541,11 @@ export function AgentIdentitiesPanel({
               <p className="pl-7 text-xs text-muted-foreground">Done moves also require Tasks edit.</p>
             </div>
             {!(selected && (!selected.identityMode || selected.delegatedByCredentialId)) && (
-              <div className="py-2">
+              <details className="group pb-2">
+                <summary className={quietSummaryClass}>
+                  <span>Advanced permissions{canDelegate && " (delegation enabled)"}</span>
+                  <ChevronDown className="size-4 group-open:rotate-180" aria-hidden />
+                </summary>
                 <label className="flex min-h-9 cursor-pointer items-center gap-3 text-sm font-medium">
                   <input
                     className="size-4 shrink-0 accent-primary"
@@ -516,12 +553,12 @@ export function AgentIdentitiesPanel({
                     checked={canDelegate}
                     onChange={(e) => setCanDelegate(e.target.checked)}
                   />
-                  Allow delegation to temporary workers
+                  Allow this agent to create temporary agent identities
                 </label>
                 <p className="pl-7 text-xs leading-relaxed text-muted-foreground">
-                  Workers can use a subset of this agent?s permissions for up to 24 hours. They cannot delegate.
+                  Temporary identities expire within 24 hours. They cannot exceed the permissions of this agent or create other identities.
                 </p>
-              </div>
+              </details>
             )}
           </div>
           <div className="flex flex-wrap gap-2">

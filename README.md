@@ -880,8 +880,10 @@ outside this contract.
 ## Portable agent identities
 
 Owners manage persistent identities, device grants and concurrent sessions in
-Project Settings → Agent access. Choose **New identity** and select a task preset.
+Project Settings → Agent access. Choose **New identity** and choose a permission card.
 Open **Customize permissions** to adjust individual grants.
+Under **Advanced permissions**, you can allow an agent to create temporary
+agent identities for up to 24 hours. This is off by default.
 Select an identity to review its permissions and devices.
 Expand **Connect standalone nd CLI & agent skill** for the commands to run
 on each laptop. **Advanced & legacy** contains activity, pairing codes,
