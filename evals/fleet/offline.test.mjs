@@ -92,10 +92,13 @@ test("unknown tools cannot execute", () => {
 test("summary refuses incomplete and duplicate trial sets", () => {
   const rows = development.map(({ id }) => ({
     id, repeat: 1, stage: "baseline", split: "development", ms: 10,
+    model: "test", version: "1", digest: "fixture",
     usage: { totalTokens: 7, cachedInputTokens: 1 },
     interventions: 0, excess: 0, pass: true, resolved: true,
   }));
   assert.equal(summarize(rows)[0].percent, 100);
   assert.throws(() => summarize(rows.slice(1)), /incomplete/);
   assert.throws(() => summarize([...rows, ...rows]), /Duplicate/);
+  assert.throws(() => summarize([...rows, { ...rows[0], version: "2" }]), /Mixed/);
+  assert.throws(() => summarize([...rows, { ...rows[0], digest: "changed", repeat: 2 }]), /digest/);
 });

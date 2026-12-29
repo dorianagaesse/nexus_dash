@@ -4,6 +4,7 @@ This is a set of small, synthetic decision points based on recurring tool errors
 A clean run means the agent completed the requested step without hitting the
 error or needing extra operator help. A recovered run can still be useful.
 This does not measure end-to-end software delivery.
+See the [case evidence and limits](evidence.md) for historical coverage.
 
 ## Run
 
@@ -30,7 +31,8 @@ absolute path. Arguments are split, comma-separated stages, repetitions
 new ephemeral thread with no host environment, inherited instructions,
 MCP or built-in tools. The in-memory handlers do not execute model arguments.
 Quota is checked before each batch. The runner stops at 25% remaining or
-missing window data. Concurrent sessions can spend quota between checks.
+when no windows are available. Only windows reported by Codex are checked.
+Concurrent sessions can spend quota between checks.
 Budget is a percentage window, not a guaranteed number of tokens.
 
 After fixing the candidate, compare it with baseline on the reserved cases.
@@ -41,7 +43,8 @@ node evals/fleet/summarize.mjs .tmp/fleet/holdout-REPLACE.jsonl
 ```
 
 Use the actual printed filename. Pass multiple files to summarize disjoint
-groups. The summary rejects duplicate and incomplete sets of cases within
+groups. The summary rejects mixed clients, differing digests for repeats
+of a case in one stage, and duplicate or incomplete sets of cases within
 a repeat. Verify that the expected repeat count was reached. After an
 interruption, append the original relative JSONL filename as the fifth
 argument to the original run command. Stop the old process first. Resume

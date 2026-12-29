@@ -40,10 +40,12 @@ function trial(c, stage) {
   const digest = createHash("sha256").update(JSON.stringify([ctx, sim.tools, c, simulator])).digest("hex");
   return { sim, ctx, digest };
 }
+const priorVersions = new Set();
 if (resume) {
   if (!/^\.tmp\/fleet\/(development|holdout)-\d+\.jsonl$/.test(resume)) throw Error("Invalid resume path");
   for (const line of read(resume).trim().split("\n")) {
     const row = JSON.parse(line);
+    priorVersions.add(row.version);
     const index = queue.findIndex(q => q.c.id === row.id && q.stage === row.stage && q.repeat === row.repeat);
     if (index < 0 || row.model !== model || row.split !== split || trial(queue[index].c, row.stage).digest !== row.digest)
       throw Error("Duplicate or incompatible resume data");
@@ -54,6 +56,8 @@ const client = connect();
 const timer = setTimeout(client.stop, 240_000);
 try {
   const version = await client.init();
+  if (priorVersions.size && (priorVersions.size !== 1 || !priorVersions.has(version)))
+    throw Error("Different Codex version in resume file");
   console.log({ version, model, out, trials: queue.length });
   while (queue.length) {
     timer.refresh();
