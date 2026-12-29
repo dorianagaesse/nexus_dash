@@ -1,3 +1,4 @@
+import { shouldUseActorRlsContext } from "@/lib/env.server";
 import { Prisma } from "@prisma/client";
 
 import type {
@@ -225,7 +226,7 @@ export async function touchProjectActivity(
     return occurredAt;
   }
 
-  if (process.env.NODE_ENV !== "test" && canCallRawProjectActivityTouch(input.db)) {
+  if (shouldUseActorRlsContext() && canCallRawProjectActivityTouch(input.db)) {
     const rows = await input.db.$queryRaw<Array<{ updated_at: Date }>>(
       Prisma.sql`SELECT app.touch_project_activity(${projectId}, ${occurredAt}) AS updated_at`
     );
@@ -258,7 +259,7 @@ export async function touchProjectMembershipActivity(
   }
 
   if (
-    process.env.NODE_ENV !== "test" &&
+    shouldUseActorRlsContext() &&
     canCallRawProjectMembershipActivityTouch(input.db)
   ) {
     const rows = await input.db.$queryRaw<Array<{ updated_at: Date }>>(
@@ -313,7 +314,7 @@ export async function recordProjectActivityEvent(
   }
 
   if (
-    process.env.NODE_ENV !== "test" &&
+    shouldUseActorRlsContext() &&
     canCallRawProjectActivityEvent(input.db)
   ) {
     const rows = await input.db.$queryRaw<RawProjectActivityEventRecord[]>(

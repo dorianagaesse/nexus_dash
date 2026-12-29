@@ -1,5 +1,11 @@
 # Development Journal
 
+## 2026-12-29 - ND-158 hosted connector and Code Mode trial
+
+- Added opt-in human OAuth, compact MCP tools and single-use task proposals. Preserved the paired CLI identity and shared its task reference and summary functions.
+- Exercised browser consent, approval, conflict, cancellation and revocation on disposable PostgreSQL 16. The runtime matrix exposed a test-only activity path mismatch and a proposal field-order issue. Both were corrected. Concurrent approval committed once.
+- Ran the [synthetic Code Mode experiment](docs/reports/nd-158-connector.md). Keep direct MCP as the pilot default pending matched client measurements.
+
 ## 2026-12-17 - Media and document attachment types
 
 - Extended the central attachment allowlist with audio (WAV, MP3, M4A, AAC,

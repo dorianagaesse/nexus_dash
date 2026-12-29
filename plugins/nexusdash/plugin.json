@@ -1,0 +1,31 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "nexusdash",
+  "version": "0.1.0",
+  "description": "Ask about one NexusDash project and review proposed task changes in NexusDash.",
+  "author": {
+    "name": "NexusDash",
+    "url": "https://nexus-dash.app"
+  },
+  "homepage": "https://nexus-dash.app",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "NexusDash",
+        "shortDescription": "Review project work and propose task changes",
+        "developerName": "NexusDash",
+        "category": "Productivity",
+        "capabilities": [
+          "Read",
+          "Write"
+        ],
+        "websiteURL": "https://nexus-dash.app",
+        "composerIcon": "./assets/icon.svg",
+        "brandColor": "#2563eb",
+        "defaultPrompt": [
+          "Summarize blocked tasks by epic and link to the source tasks."
+        ]
+      }
+    }
+  }
+}

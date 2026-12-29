@@ -27,6 +27,19 @@ on:
         required: false
         default: "main"
         type: string
+      preview_connector:
+        description: "Private MCP trial on this preview only"
+        required: false
+        default: "off"
+        type: choice
+        options:
+          - "off"
+          - read
+          - write
+      preview_connector_user:
+        description: "Synthetic preview user ID for MCP trial"
+        required: false
+        type: string
       preview_realtime_transport:
         description: "Optional per-deployment Preview transport override: broadcast or polling"
         required: false
@@ -198,6 +211,8 @@ jobs:
       VERCEL_SCOPE: ${{ secrets.VERCEL_ORG_ID }}
       EXPECTED_SUPABASE_PROJECT_REF: ${{ vars.EXPECTED_SUPABASE_PROJECT_REF }}
       PREVIEW_AUTH_ORIGIN: ${{ vars.PREVIEW_AUTH_ORIGIN }}
+      PREVIEW_CONNECTOR: ${{ inputs.preview_connector }}
+      PREVIEW_CONNECTOR_USER: ${{ inputs.preview_connector_user }}
       PREVIEW_REALTIME_TRANSPORT: ${{ inputs.preview_realtime_transport }}
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       DIRECT_URL: ${{ secrets.DIRECT_URL }}
@@ -384,6 +399,15 @@ jobs:
           deployment_env=()
           if [ -n "$PREVIEW_REALTIME_TRANSPORT" ]; then
             deployment_env=(-e "REALTIME_TRANSPORT=$PREVIEW_REALTIME_TRANSPORT")
+          fi
+          if [ -n "$PREVIEW_CONNECTOR" ] && [ "$PREVIEW_CONNECTOR" != "off" ]; then
+            if [[ ! "$PREVIEW_CONNECTOR" =~ ^(read|write)$ || ! "$PREVIEW_CONNECTOR_USER" =~ ^[a-zA-Z0-9_-]{10,64}$ || "$COMMIT_SHA" != "$GITHUB_SHA" ]]; then
+              echo "::error::Preview MCP requires a pilot user and the exact workflow revision."
+              exit 1
+            fi
+            deployment_env+=(-e "ND_MCP_ENV=preview" -e "ND_MCP_REVISION=$COMMIT_SHA" -e "ND_MCP_MODE=$PREVIEW_CONNECTOR" -e "ND_MCP_ORIGIN=$PREVIEW_AUTH_ORIGIN" -e "ND_MCP_PILOT_USER=$PREVIEW_CONNECTOR_USER")
+          else
+            deployment_env+=(-e "ND_MCP_MODE=off")
           fi
           if [ "$PREVIEW_REALTIME_TRANSPORT" = "broadcast" ]; then
             deployment_env+=(-e "SUPABASE_REALTIME_TOKEN_TTL_SECONDS=60")

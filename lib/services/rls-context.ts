@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { Prisma } from "@prisma/client";
 
 import { shouldUseActorRlsContext } from "@/lib/env.server";
@@ -29,6 +30,14 @@ export async function withActorRlsContext<T>(
     throw new Error("unauthorized");
   }
 
+  const unit = humanUnit.getStore();
+  if (unit) {
+    if (unit.actor !== normalizedActorUserId || options?.actorKind === "agent" || options?.allowPrivateNoteTodoContext) {
+      throw new Error("transaction-actor-mismatch");
+    }
+    return operation(unit.db);
+  }
+
   const useActorContext = shouldUseActorRlsContext();
   if (!useActorContext && !options?.forceTransaction) {
     return operation(prisma as unknown as Prisma.TransactionClient);
@@ -58,4 +67,10 @@ export async function withActorRlsContext<T>(
       maxWait: RLS_CONTEXT_TRANSACTION_MAX_WAIT_MS,
     }
   );
+}
+
+// Explicit opt-in for composing multiple human service operations atomically.
+const humanUnit = new AsyncLocalStorage<{actor:string;db:Prisma.TransactionClient}>();
+export function withHumanUnitOfWork<T>(actor:string,run:(db:Prisma.TransactionClient)=>Promise<T>){
+  return withActorRlsContext(actor,db=>humanUnit.run({actor,db},()=>run(db)),{forceTransaction:true,actorKind:"human"});
 }

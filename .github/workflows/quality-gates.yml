@@ -138,6 +138,12 @@ jobs:
       - name: Run E2E smoke suite
         run: npm run build && npx playwright test
 
+      - name: Exercise local MCP OAuth and approved writes
+        env:
+          ND_MCP_MODE: write
+          ND_MCP_ORIGIN: http://127.0.0.1:3000
+        run: npx playwright test tests/e2e/nd-158-connector.spec.ts
+
       - name: Upload Playwright report (on failure)
         if: failure()
         uses: actions/upload-artifact@v7

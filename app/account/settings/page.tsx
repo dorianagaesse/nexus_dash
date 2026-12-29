@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { connectorConfig } from "@/lib/mcp/config";
 import { AccountSettingsShell } from "@/components/account/account-settings-shell";
 import { AppAboutCard } from "@/components/account/app-about-card";
 import {
@@ -71,6 +73,7 @@ export default async function AccountSettingsPage({
           />
         </CardContent>
       </Card>
+      {connectorConfig() && <Link className="text-sm underline" href="/connect">Manage ChatGPT and Codex connections</Link>}
       <AppAboutCard />
     </AccountSettingsShell>
   );

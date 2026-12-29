@@ -72,6 +72,8 @@ NexusDash is a personal/team execution workspace that keeps project planning, de
   - Request ID propagation (`x-request-id`)
   - Structured server logging
 
+The optional [hosted MCP connector](adr/nd-159-hosted-connector.md) is a human OAuth surface. One grant selects a project. Reads use bounded service projections, and a separate signed-in ND approval commits proposed changes. Local CLI identities remain independent.
+
 ## 3. Architecture and Stack
 
 - Framework: Next.js 16 App Router + TypeScript strict

@@ -1,3 +1,4 @@
+import { taskSummary } from "./operations.mjs";
 export function stripHtml(value) {
   return String(value ?? "")
     .replace(/<\/(p|div|li|h[1-6])>/gi, "\n")
@@ -14,7 +15,7 @@ export function stripHtml(value) {
 }
 
 export function formatTaskSummaryLine(task) {
-  const ref = task.reference ?? task.id;
+  const { reference: ref } = taskSummary(task);
   const assignee = task.assignee?.displayName
     ? ` · assignee: ${task.assignee.displayName}`
     : "";

@@ -14,6 +14,7 @@ export const CLI_PACKAGE_FILES: ReadonlyArray<{
   { relativePath: "src/args.mjs" },
   { relativePath: "src/files.mjs" },
   { relativePath: "src/format.mjs" },
+  { relativePath: "src/operations.mjs" },
   { relativePath: "src/profiles.mjs" },
   { relativePath: "src/runtime.mjs" },
   { relativePath: "src/task-ref.mjs" },
