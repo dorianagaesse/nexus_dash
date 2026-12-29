@@ -12461,3 +12461,11 @@ checks and required gates are rerun; exact evidence is recorded in PR #693.
 - Claimed ND-1224 (`cmy52u9xg000608l2o5i8bg1r`), moved it to In Progress, and built in dedicated worktree `../nexus_dash_nd1224` (`feature/nd-1224-orchestrator-delegation`).
 - Added `canDelegateIdentities` (default `false`, owner-only) and `delegatedByCredentialId` self-relation on `ApiCredential` (`20261227010000_nd1224_orchestrator_delegation`), with live parent liveness/scope/Done ceiling enforcement and cascade session termination on parent deactivation in `lib/services/agent-runtime-service.ts`.
 - Added `POST /api/projects/{projectId}/agent-identities/delegate` (`app/api/projects/[projectId]/agent-identities/delegate/route.ts`), OpenAPI spec entry in `lib/agent-onboarding.ts`, owner UI toggle + delegated badge in `components/project-dashboard/agent-identities-panel.tsx`, and `nd delegate --name WORKER --as PROFILE` in `@nexusdash/nd-cli` `v0.3.0` (`packages/nd-cli/src/commands/delegate.mjs`, `packages/nd-cli/skill/SKILL.md`).
+
+## 2026-12-30 - Local fleet replay harness
+
+- Added synthetic tool-failure cases, offline controls and a subscription-only
+  Codex runner with a reserved split, quota checks and resumable measurements.
+- Ran repeated GPT-6.3 Astra trials against the original instructions and
+  candidate guidance in an isolated worktree. Only the offline controls run
+  in CI. The [guide](evals/fleet/README.md) explains the scoring limitations.

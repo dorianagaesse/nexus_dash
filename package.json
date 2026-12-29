@@ -12,6 +12,8 @@
     "postinstall": "prisma generate",
     "start": "npm run db:migrate && next start",
     "lint": "eslint .",
+    "eval:fleet": "node evals/fleet/run.mjs",
+    "eval:fleet:test": "node --test evals/fleet/offline.test.mjs",
     "rls:check": "node scripts/check-rls-inventory.mjs",
     "test:rls:setup": "node scripts/setup-rls-test-role.mjs",
     "test:rls:realtime-stub": "node scripts/setup-realtime-rls-stub.mjs",
