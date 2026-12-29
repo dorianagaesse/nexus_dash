@@ -159,8 +159,8 @@ export function getTaskDeadlineUrgency(input: {
   return "none";
 }
 
-// A board typically renders one locale at a time. Retain only the last
-// formatter so arbitrary caller-provided locales cannot grow the cache.
+// Share one formatter within a synchronous batch of labels. A later render
+// must resolve the browser's default locale again, even in the same tab.
 let lastDeadlineFormat: { locale: string | undefined; formatter: Intl.DateTimeFormat } | undefined;
 
 export function formatTaskDeadlineForDisplay(
@@ -173,15 +173,18 @@ export function formatTaskDeadlineForDisplay(
   }
 
   if (!lastDeadlineFormat || lastDeadlineFormat.locale !== locale) {
-    lastDeadlineFormat = {
-      locale,
-      formatter: new Intl.DateTimeFormat(locale, {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-        timeZone: "UTC",
-      }),
-    };
+    const formatter = new Intl.DateTimeFormat(locale, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+    if (!lastDeadlineFormat) {
+      queueMicrotask(() => {
+        lastDeadlineFormat = undefined;
+      });
+    }
+    lastDeadlineFormat = { locale, formatter };
   }
   return lastDeadlineFormat.formatter.format(parsed);
 }

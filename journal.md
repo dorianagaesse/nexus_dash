@@ -2,13 +2,16 @@
 
 ## 2026-12-30 - Task deadline display
 
-- Reused the most recent UTC deadline formatter across dates. Tests cover
-  constructor calls, locale switches, leap day and invalid inputs.
+- Shared one UTC deadline formatter per synchronous batch of labels. Review
+  reproduced a stale default locale after an in-page browser locale change,
+  so the formatter now expires at the next microtask. Tests cover grid
+  rendering, locale switches, leap day and invalid inputs.
 - Ran `node scripts/benchmark-task-deadlines.mjs` on Node 24.15.0 (fr-FR)
   against `e93218f5`. For 50, 500 and 2,500 labels the helper took
-  4.862 → 0.282 ms, 107.035 → 3.275 ms and 375.425 → 7.081 ms respectively.
+  19.386 → 0.589 ms, 180.806 → 2.801 ms and 660.051 → 18.472 ms respectively.
   These are medians of ten runs per version with alternating order after one
-  warmup each. Outputs matched throughout. Host load varied during the run.
+  warmup each and a microtask between batches. Outputs matched throughout.
+  Host load varied during the run.
 
 ## 2026-12-17 - Media and document attachment types
 

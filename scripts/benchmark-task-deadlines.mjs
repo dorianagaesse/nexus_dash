@@ -33,6 +33,7 @@ for (const count of [50, 500, 2500]) {
   const render = (format) => dates.map((date) => format(date));
   const expected = render(before);
   assert.deepEqual(render(after), expected);
+  await Promise.resolve();
 
   const baseline = [];
   const candidate = [];
@@ -47,6 +48,8 @@ for (const count of [50, 500, 2500]) {
     if (pass % 2 === 0) measure(before, baseline);
     measure(after, candidate);
     if (pass % 2 !== 0) measure(before, baseline);
+    // Let the synchronous batch finish before measuring another render.
+    await Promise.resolve();
   }
   const oldMs = median(baseline);
   const newMs = median(candidate);

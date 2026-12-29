@@ -107,6 +107,27 @@ describe("task-deadline helpers", () => {
     }
   });
 
+  test("rechecks the default locale between synchronous batches", async () => {
+    const Original = Intl.DateTimeFormat;
+    let defaultLocale = "en-US";
+    const constructor = vi.spyOn(Intl, "DateTimeFormat").mockImplementation(
+      function (locale, options) {
+        return new Original(locale ?? defaultLocale, options);
+      }
+    );
+    try {
+      expect(formatTaskDeadlineForDisplay("2024-02-29")).toBe("Feb 29, 2024");
+      expect(formatTaskDeadlineForDisplay("2024-03-01")).toBe("Mar 1, 2024");
+      expect(constructor).toHaveBeenCalledTimes(1);
+      await Promise.resolve();
+      defaultLocale = "fr-FR";
+      expect(formatTaskDeadlineForDisplay("2024-02-29")).toBe("29 févr. 2024");
+      expect(constructor).toHaveBeenCalledTimes(2);
+    } finally {
+      constructor.mockRestore();
+    }
+  });
+
   test("validates the date before the locale and recovers after a locale error", () => {
     expect(formatTaskDeadlineForDisplay("2026-02-30", "bad_locale")).toBe("2026-02-30");
     expect(() => formatTaskDeadlineForDisplay("2026-04-24", "bad_locale")).toThrow(RangeError);
