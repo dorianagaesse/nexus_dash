@@ -146,10 +146,13 @@ async function expectControlsAnchoredAtTopRight(dialog: Locator) {
       return { x, y, width, height };
     }
 
+    const badges = root.querySelectorAll("[data-task-assignee-badge='true']");
+    if (badges.length !== 1) throw new Error("Expected exactly one assignee row");
+
     return {
       dialogBox: measure(root, "task dialog"),
       titleBox: measure(root.querySelector("h3"), "task title"),
-      assigneeBox: measure(root.querySelector("[data-task-assignee-badge='true']"), "assignee row"),
+      assigneeBox: measure(badges[0], "assignee row"),
       optionsBox: measure(root.querySelector("button[aria-label='Task options']"), "overflow control"),
       closeBox: measure(root.querySelector("button[aria-label='Close task']"), "close control"),
     };
