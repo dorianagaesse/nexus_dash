@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import {
   addCalendarDaysToDateString,
@@ -81,6 +81,56 @@ describe("task-deadline helpers", () => {
   });
 
   test("formats stored deadlines for display", () => {
+    expect(formatTaskDeadlineForDisplay("2026-04-24", "en-US")).toBe("Apr 24, 2026");
+  });
+
+  test("reuses a formatter across dates without mixing locales or days", () => {
+    const dates = ["2024-02-29", "2024-03-01"];
+    for (const locale of ["ja-JP", undefined, "en-US", "ja-JP"]) {
+      const expected = new Intl.DateTimeFormat(locale, {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        timeZone: "UTC",
+      });
+      const constructor = vi.spyOn(Intl, "DateTimeFormat");
+      try {
+        for (const date of dates) {
+          expect(formatTaskDeadlineForDisplay(date, locale)).toBe(
+            expected.format(new Date(date))
+          );
+        }
+        expect(constructor).toHaveBeenCalledTimes(1);
+      } finally {
+        constructor.mockRestore();
+      }
+    }
+  });
+
+  test("rechecks the default locale between synchronous batches", async () => {
+    const Original = Intl.DateTimeFormat;
+    let defaultLocale = "en-US";
+    const constructor = vi.spyOn(Intl, "DateTimeFormat").mockImplementation(
+      function (locale, options) {
+        return new Original(locale ?? defaultLocale, options);
+      }
+    );
+    try {
+      expect(formatTaskDeadlineForDisplay("2024-02-29")).toBe("Feb 29, 2024");
+      expect(formatTaskDeadlineForDisplay("2024-03-01")).toBe("Mar 1, 2024");
+      expect(constructor).toHaveBeenCalledTimes(1);
+      await Promise.resolve();
+      defaultLocale = "fr-FR";
+      expect(formatTaskDeadlineForDisplay("2024-02-29")).toBe("29 févr. 2024");
+      expect(constructor).toHaveBeenCalledTimes(2);
+    } finally {
+      constructor.mockRestore();
+    }
+  });
+
+  test("validates the date before the locale and recovers after a locale error", () => {
+    expect(formatTaskDeadlineForDisplay("2026-02-30", "bad_locale")).toBe("2026-02-30");
+    expect(() => formatTaskDeadlineForDisplay("2026-04-24", "bad_locale")).toThrow(RangeError);
     expect(formatTaskDeadlineForDisplay("2026-04-24", "en-US")).toBe("Apr 24, 2026");
   });
 });
