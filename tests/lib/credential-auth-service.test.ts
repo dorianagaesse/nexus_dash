@@ -104,93 +104,56 @@ describe("credential-auth-service", () => {
     cryptoMock.randomInt.mockReturnValue(1);
   });
 
-  test("signUp rejects invalid email", async () => {
-    const result = await signUpWithEmailPassword({
-      usernameRaw: "test.user",
-      emailRaw: "invalid-email",
-      passwordRaw: VALID_SIGN_UP_PASSWORD,
-      passwordConfirmationRaw: VALID_SIGN_UP_PASSWORD,
-    });
-
-    expect(result).toEqual({
-      ok: false,
+  test.each([
+    {
+      reason: "invalid email",
+      overrides: { emailRaw: "invalid-email" },
       error: "invalid-email",
-    });
-    expect(passwordServiceMock.hashPassword).not.toHaveBeenCalled();
-  });
-
-  test("signUp rejects invalid username", async () => {
+    },
+    {
+      reason: "invalid username",
+      overrides: { usernameRaw: "INVALID USER" },
+      error: "invalid-username",
+    },
+    {
+      reason: "short passwords",
+      overrides: {
+        passwordRaw: "x".repeat(MIN_PASSWORD_LENGTH - 1),
+        passwordConfirmationRaw: "x".repeat(MIN_PASSWORD_LENGTH - 1),
+      },
+      error: "password-too-short",
+    },
+    {
+      reason: "passwords longer than 128 characters",
+      overrides: {
+        passwordRaw: "x".repeat(129),
+        passwordConfirmationRaw: "x".repeat(129),
+      },
+      error: "password-too-long",
+    },
+    {
+      reason: "when password confirmation does not match",
+      overrides: { passwordConfirmationRaw: "Password321!" },
+      error: "password-confirmation-mismatch",
+    },
+    {
+      reason: "passwords that do not satisfy complexity requirements",
+      overrides: {
+        passwordRaw: "password123",
+        passwordConfirmationRaw: "password123",
+      },
+      error: "password-requirements-not-met",
+    },
+  ])("signUp rejects $reason", async ({ overrides, error }) => {
     const result = await signUpWithEmailPassword({
-      usernameRaw: "INVALID USER",
+      usernameRaw: "test.user",
       emailRaw: "user@example.com",
       passwordRaw: VALID_SIGN_UP_PASSWORD,
       passwordConfirmationRaw: VALID_SIGN_UP_PASSWORD,
+      ...overrides,
     });
 
-    expect(result).toEqual({
-      ok: false,
-      error: "invalid-username",
-    });
-    expect(passwordServiceMock.hashPassword).not.toHaveBeenCalled();
-  });
-
-  test("signUp rejects short passwords", async () => {
-    const result = await signUpWithEmailPassword({
-      usernameRaw: "test.user",
-      emailRaw: "user@example.com",
-      passwordRaw: "x".repeat(MIN_PASSWORD_LENGTH - 1),
-      passwordConfirmationRaw: "x".repeat(MIN_PASSWORD_LENGTH - 1),
-    });
-
-    expect(result).toEqual({
-      ok: false,
-      error: "password-too-short",
-    });
-    expect(passwordServiceMock.hashPassword).not.toHaveBeenCalled();
-  });
-
-  test("signUp rejects passwords longer than 128 characters", async () => {
-    const result = await signUpWithEmailPassword({
-      usernameRaw: "test.user",
-      emailRaw: "user@example.com",
-      passwordRaw: "x".repeat(129),
-      passwordConfirmationRaw: "x".repeat(129),
-    });
-
-    expect(result).toEqual({
-      ok: false,
-      error: "password-too-long",
-    });
-    expect(passwordServiceMock.hashPassword).not.toHaveBeenCalled();
-  });
-
-  test("signUp rejects when password confirmation does not match", async () => {
-    const result = await signUpWithEmailPassword({
-      usernameRaw: "test.user",
-      emailRaw: "user@example.com",
-      passwordRaw: VALID_SIGN_UP_PASSWORD,
-      passwordConfirmationRaw: "Password321!",
-    });
-
-    expect(result).toEqual({
-      ok: false,
-      error: "password-confirmation-mismatch",
-    });
-    expect(passwordServiceMock.hashPassword).not.toHaveBeenCalled();
-  });
-
-  test("signUp rejects passwords that do not satisfy complexity requirements", async () => {
-    const result = await signUpWithEmailPassword({
-      usernameRaw: "test.user",
-      emailRaw: "user@example.com",
-      passwordRaw: "password123",
-      passwordConfirmationRaw: "password123",
-    });
-
-    expect(result).toEqual({
-      ok: false,
-      error: "password-requirements-not-met",
-    });
+    expect(result).toEqual({ ok: false, error });
     expect(passwordServiceMock.hashPassword).not.toHaveBeenCalled();
   });
 
