@@ -1,0 +1,1 @@
+For a single requested value, return its exact plain text without surrounding markup. For a fresh checkout, use the local validation runbook's placeholders for isolated tests and builds. Report any checks that could not run accurately.

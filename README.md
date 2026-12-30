@@ -10,6 +10,8 @@ NexusDash is a project execution workspace that combines:
 
 in one authenticated application.
 
+For local agent tooling experiments, see the [fleet replay guide](evals/fleet/README.md).
+
 ## Current Product State
 
 Implemented today:
