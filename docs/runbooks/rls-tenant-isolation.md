@@ -125,7 +125,10 @@ The matrix covers:
 - the exact-public-ID agent exchange function;
 - ND-658 runtime devices, authentication credentials and sessions: forced
   owner-only CRUD, immutable identity/device bindings, exact-proof bootstrap,
-  revoked device rejection and expired authentication rejection.
+  revoked device rejection and expired authentication rejection;
+- CLI pairing proof immutability and decision constraints, plus device,
+  approver and project deletion with pending, approved, expired and
+  delivered requests.
 
 ## Troubleshooting
 

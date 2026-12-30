@@ -12346,6 +12346,16 @@ Physical second-laptop and actual VS Code evidence remain ND-658 gaps.
 - Hosted onboarding inspection found a pre-existing unshrinkable scope-badge row and a key-only introduction. A narrow Impeccable adaptation corrected both; desktop/mobile confirmation (1440px/390px), detector and 23 onboarding checks passed. Next dev's unrelated generated AGENTS block was removed after stopping the review server.
 - The extra entire-app restricted-role browser run exposed existing meeting-note child-revision RLS failures during ND-179 offboarding. A minimal two-user SQL reproduction returned 42501; affected migration/policy/service files are identical to main. Searched the board, created and read back ND-857 with source links and criteria. This expanded run is not reported as green; standard baseline and dedicated ND-658 restricted-role checks remain separate evidence.
 
+## 2026-12-30 - D1 CLI pairing cleanup on parent deletion
+
+- Reproduced PostgreSQL error `23514` when deleting an approved device, its
+  approver or its project, including after pairing expiry and delivery.
+- Added a forward migration to delete linked requests with either parent.
+  Unapproved requests remain independent. Kept the decision check and all
+  three immutable proof digests.
+- The PostgreSQL isolation matrix passed after migration, including all 15
+  deletion cases under the NOBYPASSRLS role.
+
 ## 2026-11-09 - ND-824 pairing completion
 Built against ND-658 PR #669. Added accurate authorization states/counts, bounded pending refresh, consumed/expired code hiding, copy feedback and bound launch guidance. Component regressions cover completion and expiry; browser regression includes keyboard focus and desktop/mobile captures.
 

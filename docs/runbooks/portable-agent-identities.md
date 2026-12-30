@@ -284,6 +284,10 @@ never silently restarts: launch explicitly again after correcting authorization.
   Permission increases beyond a session's original grants require a new session.
 - Revoking a device ends that device's sessions and revokes its credentials.
   Other devices continue. Ending a session affects only that session.
+- Deleting a device or its approving user also removes the associated browser
+  pairing request, even after expiry or delivery. Project deletion removes
+  requests through its devices. Pending requests have no approved device or
+  user and remain subject to the pairing deadline.
 - Deactivation preserves actor records, assignments, mentions and historical
   contributions. The actor is shown inactive and cannot be selected for new
   assignments. Owners can reassign outstanding work separately.
