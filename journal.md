@@ -13,15 +13,6 @@
   warmup each and a microtask between batches. Outputs matched throughout.
   Host load varied during the run.
 
-## 2026-12-30 - Protect finalized context attachments
-
-- Reproduced duplicate cleanup and deletion of a referenced file after a
-  lost finalize response. Serialized cleanup and finalize by storage key
-  and tested both retry paths. After review, the lock precedes a single
-  card and attachment count query so revoked access cannot look like an
-  orphan. All 41 focused tests passed. Browser coverage exercises retry,
-  cleanup refusal, downloaded bytes and intentional deletion.
-
 ## 2026-12-17 - Media and document attachment types
 
 - Extended the central attachment allowlist with audio (WAV, MP3, M4A, AAC,
@@ -35,6 +26,15 @@
   updated every upload surface error message, and added `accept` attributes to
   the task create/edit and context card create/edit file inputs.
 - Kept the 4MB form and 25MB direct upload limits unchanged.
+
+## 2026-12-30 - Protect finalized context attachments
+
+- Reproduced duplicate cleanup and deletion of a referenced file after a
+  lost finalize response. Serialized cleanup and finalize by storage key
+  and tested both retry paths. After review, the lock precedes a single
+  card and attachment count query so revoked access cannot look like an
+  orphan. All 41 focused tests passed. Browser coverage exercises retry,
+  cleanup refusal, downloaded bytes and intentional deletion.
 
 ## 2026-12-15 - Confirm human task-comment mentions
 
