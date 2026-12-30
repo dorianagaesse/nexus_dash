@@ -6,13 +6,16 @@ import {
   requirePositional,
 } from "../args.mjs";
 
+const ACTION_UPDATE_USAGE =
+  "nd note action update <noteId> <actionId> (--completed true|false | --assignee none|human:<id>|agent:<id>) [--json]";
+
 const NOTES_HELP = `Usage:
   nd notes list [--q TEXT] [--json] [--profile NAME]
   nd note show <noteId> [--json] [--profile NAME]
   nd note create --title TITLE [--scheduled-at ISO] [--status STATUS] [--input-notes TEXT] [--output-notes TEXT] [--decisions TEXT] [--label LABEL] [--participant NAME] [--action CONTENT] [--json]
   nd note update <noteId> [--title TITLE] [--scheduled-at ISO] [--status STATUS] [--input-notes TEXT] [--output-notes TEXT] [--decisions TEXT] [--label LABEL] [--json]
   nd note delete <noteId> [--json] [--profile NAME]
-  nd note action update <noteId> <actionId> (--completed true|false | --assignee none|human:<id>|agent:<id>) [--json]
+  ${ACTION_UPDATE_USAGE}
 All commands accept --profile NAME.`;
 
 async function readTextField(flags, name, context) {
@@ -250,16 +253,19 @@ export async function runNotesCommand(args, context) {
 
   if (subcommand === "action") {
     const [actionCommand, ...actionArgs] = rest;
-    if (actionCommand !== "update" || !actionArgs.length || actionArgs[0] === "--help") {
-      context.writeOut(
-        "Usage: nd note action update <noteId> <actionId> (--completed true|false | --assignee none|human:<id>|agent:<id>)"
-      );
+    const usage = `Usage: ${ACTION_UPDATE_USAGE} [--profile NAME]`;
+    if (actionCommand !== "update" || !actionArgs.length) {
+      context.writeOut(usage);
       return 0;
     }
     const { flags, positionals } = parseFlags(actionArgs, {
       booleans: ["json"],
       strings: ["completed", "assignee", "profile"],
     });
+    if (flags.help) {
+      context.writeOut(usage);
+      return 0;
+    }
     const noteId = requirePositional(positionals, 0, "Note ID is required");
     const actionId = requirePositional(positionals, 1, "Action ID is required");
     const hasCompleted = flags.completed !== undefined;

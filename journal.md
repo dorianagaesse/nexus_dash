@@ -12442,6 +12442,11 @@ checks and required gates are rerun; exact evidence is recorded in PR #693.
 
 - Reconciled permission and session management with the updated pairing flow, preserving the final ND-658 runtime and authorization behavior.
 
+## 2026-12-30 - Standalone CLI help safety (audit O09)
+
+- Fixed `--help` and `-h` for card attachment commands, note action updates and actor searches. Help now returns before requests or file writes, even with complete arguments.
+- Reproduced 14 failing cases with mocked I/O and added regression tests for help placement, literal option values and the `--` separator.
+
 ## 2026-11-27 - ND-950: Reuse an existing agent identity with browser-approved CLI pairing
 
 - Claimed ND-950 (`cmwy96qnb000807laptepkgay`), moved it to In Progress, and built on `feature/nd-950-browser-cli-pairing` in a dedicated `../nexus_dash_nd950` worktree branched from `origin/main` (`e44e2304`).
