@@ -861,6 +861,11 @@ Use it for important implementation milestones, blockers, validation runs, and r
 - Replied to and resolved all seven review threads on PR #660. The final
   follow-up commit records evidence in this journal only.
 
+# 2026-12-30 - L56a unused project service results
+
+- Removed three private result types and the unused error helper from the
+  project service after confirming they had no callers. Exports are unchanged.
+
 # 2026-10-30 - ND-541: define Tasks/Kanban domain boundary and migration seams
 
 - Authored `adr/nd-541-tasks-kanban-domain-boundary.md` and recorded the summary
