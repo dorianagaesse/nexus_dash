@@ -12,6 +12,7 @@ import {
   createTaskCommentForProject,
   listTaskCommentsForProject,
 } from "@/lib/services/project-task-comment-service";
+import { parseAgentMentionSelections } from "@/lib/task-comment";
 
 interface TaskCommentCreateRequestBody {
   content?: unknown;
@@ -69,36 +70,6 @@ function parseMentionSelections(
       username,
       discriminator: discriminator || null,
     });
-  }
-
-  return selections;
-}
-
-function parseAgentMentionSelections(
-  value: unknown
-): Array<{ credentialId: string }> {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-
-  const selections: Array<{ credentialId: string }> = [];
-
-  for (const entry of value.slice(0, 50)) {
-    if (!entry || typeof entry !== "object") {
-      continue;
-    }
-
-    const candidate = entry as Record<string, unknown>;
-    const credentialId =
-      typeof candidate.credentialId === "string"
-        ? candidate.credentialId.trim()
-        : "";
-
-    if (!credentialId) {
-      continue;
-    }
-
-    selections.push({ credentialId });
   }
 
   return selections;

@@ -3334,6 +3334,11 @@ Use it for important implementation milestones, blockers, validation runs, and r
   runtime-role `FOR UPDATE` privilege probe, and the full Playwright suite
   (61 passed, 1 skipped).
 
+# 2026-12-30 - A04 share comment agent mention parsing
+
+- Both comment routes now use the same request parser. They inspect the first 50 entries before discarding malformed or blank IDs, preserving order and duplicates for service validation.
+- Added POST and PATCH coverage with repeated IDs, malformed values and valid selections in positions 50 and 51.
+
 # 2026-09-12 - ND-383: Tagged-agent comment mentions with durable events
 
 - Onboarded from the live ND-383 card and implemented on
