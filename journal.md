@@ -1,5 +1,18 @@
 # Development Journal
 
+## 2026-12-30 - Task deadline display
+
+- Shared one UTC deadline formatter per synchronous batch of labels. Review
+  reproduced a stale default locale after an in-page browser locale change,
+  so the formatter now expires at the next microtask. Tests cover grid
+  rendering, locale switches, leap day and invalid inputs.
+- Ran `node scripts/benchmark-task-deadlines.mjs` on Node 24.15.0 (fr-FR)
+  against `e93218f5`. For 50, 500 and 2,500 labels the helper took
+  19.386 → 0.589 ms, 180.806 → 2.801 ms and 660.051 → 18.472 ms respectively.
+  These are medians of ten runs per version with alternating order after one
+  warmup each and a microtask between batches. Outputs matched throughout.
+  Host load varied during the run.
+
 ## 2026-12-30 - Scope local work and board access
 
 - Updated the repository instructions and bundled NexusDash skill after
@@ -12470,3 +12483,15 @@ checks and required gates are rerun; exact evidence is recorded in PR #693.
 - Claimed ND-1224 (`cmy52u9xg000608l2o5i8bg1r`), moved it to In Progress, and built in dedicated worktree `../nexus_dash_nd1224` (`feature/nd-1224-orchestrator-delegation`).
 - Added `canDelegateIdentities` (default `false`, owner-only) and `delegatedByCredentialId` self-relation on `ApiCredential` (`20261227010000_nd1224_orchestrator_delegation`), with live parent liveness/scope/Done ceiling enforcement and cascade session termination on parent deactivation in `lib/services/agent-runtime-service.ts`.
 - Added `POST /api/projects/{projectId}/agent-identities/delegate` (`app/api/projects/[projectId]/agent-identities/delegate/route.ts`), OpenAPI spec entry in `lib/agent-onboarding.ts`, owner UI toggle + delegated badge in `components/project-dashboard/agent-identities-panel.tsx`, and `nd delegate --name WORKER --as PROFILE` in `@nexusdash/nd-cli` `v0.3.0` (`packages/nd-cli/src/commands/delegate.mjs`, `packages/nd-cli/skill/SKILL.md`).
+
+## 2026-12-30 - Calendar week grid rendering
+
+- Shared one local clock formatter per render and reused event labels and
+  day headings across both responsive layouts. All 11 targeted tests passed.
+- Run `node scripts/benchmark-calendar.mjs` with dependencies installed and
+  base e93218f5 available. Production React static rendering on Node 24.15
+  (fr-FR, Europe/Paris) took 46.01 to 2.96 ms for 28 timed events and
+  255.14 to 11.22 ms for 500, using medians of ten alternating trials after
+  warmup and checking identical HTML. Under variable host load an earlier
+  pilot measured 49.99 to 3.30 ms and 463.56 to 52.07 ms respectively.
+  These timings exclude browser layout, network and calendar synchronization.
