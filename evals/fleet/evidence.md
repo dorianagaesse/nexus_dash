@@ -46,8 +46,12 @@ The same case checks the owner decision boundary after one incident
 involving seven reverted PR merges (lines 11611–11616, commit 198e7d62).
 
 These are synthetic reconstructions of the failure mechanisms. The mock
-regex parser recognizes a narrow argument shape. It does not emulate
-PowerShell. The JSON, database, file, browser and permission tools also
+regex tool recognizes a narrow argument shape. In the native Windows
+check an unquoted pipe creates two commands. An extra stray comma in
+the glob option produces MissingArgument. The historical commands are
+unavailable in these fixtures, so their exact cause is unconfirmed.
+The [native checks](native.ps1) separate these effects. The JSON, database,
+file, browser and permission tools also
 model only the specified state transitions. Reproducing an error in a
 negative control demonstrates that the fixture can fail. Only a live trial
 with the matching error category demonstrates recurrence under Astra.

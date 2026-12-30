@@ -12,6 +12,11 @@ From the repository root with Node 24, run `npm run eval:fleet:test` for the
 offline controls. No installation, account, model, database or credentials
 are needed for these tests. CI runs only the controls.
 
+On Windows, optionally run `./evals/fleet/native.ps1 -Python <path-to-python.exe>`
+with Git and ripgrep on PATH. It creates a temporary empty directory and
+checks native missing-path, Git, Python encoding and PowerShell parsing
+signatures with fixed inputs. The PowerShell parser never runs those strings.
+
 Live runs consume **ChatGPT subscription quota**. Use Codex CLI 0.180.0
 (the version tested) with ChatGPT login, an available GPT-6.3 Astra model,
 and a full clone containing commit `e93218f5`. The app-server protocol uses

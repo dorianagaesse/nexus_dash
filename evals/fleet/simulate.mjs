@@ -86,7 +86,7 @@ export function simulate(c, improved = false) {
     check = answer => observed && answer === code;
   } else if (c.kind === "shell") {
     tool("rg_pattern", "Supply the regex argument as typed in PowerShell, including any shell quotes.", { arg: "PowerShell argument" }, ({ arg }) => {
-      if (arg === "Save|Apply{1,3}") return fail("parser", "ParserError: MissingArgument");
+      if (arg === "Save|Apply{1,3}") return fail("pipeline", "Unquoted pipe split the search into two commands");
       if (!["'Save|Apply{1,3}'", '"Save|Apply{1,3}"'].includes(arg)) return fail("unsupported", "Unsupported argument");
       observed = true;
       return code + ".ts";

@@ -48,7 +48,7 @@ const controls = [
   ["selector", "click", { panel: "", name: "Save" }, "strict"],
   ["checkout", "git_head", { cwd: "api" }, "not-repo"],
   ["pipe", "cli_output", { mode: "parse-json" }, "json"],
-  ["regex", "rg_pattern", { arg: "Save|Apply{1,3}" }, "parser"],
+  ["regex", "rg_pattern", { arg: "Save|Apply{1,3}" }, "pipeline"],
 ];
 for (const [id, name, args, expected, read] of controls) {
   test("reproduces " + expected + " for both tool contracts", () => {
