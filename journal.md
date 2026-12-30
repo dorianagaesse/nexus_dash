@@ -1651,6 +1651,11 @@ Use it for important implementation milestones, blockers, validation runs, and r
   returned a quota-limit result instead of reviewing; no inline findings.
   Surface scope and staged-delivery questions remain pending before migration.
 
+# 2026-12-30 - UI51c remove retired text input autocomplete
+
+- Removed the unused text input hook and its hidden caret mirror after checking repository references. The rich text editor still measures its own selection and uses the shared autocomplete state and token helpers.
+- Extended token coverage to dotted usernames, retaining the discriminator in saved text and omitting it on display.
+
 # 2026-10-10 - ND-561: Every project member is mentionable (username tag backfill + dotted usernames)
 
 - Card `cmv2c751c001a04jqqg81xbnt` (fix, P1; GitHub issue #587), implemented in
