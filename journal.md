@@ -9972,6 +9972,11 @@ Low-value entries to avoid going forward:
   colors for light/dark themes, no underline, and a pointer hover affordance.
   The CSS-only icon stays out of copied text, accessible names, and stored HTML.
 
+# 2026-12-30 - ND-466 measure task controls in one frame
+
+- After assignment, reloading comments can recenter the desktop dialog between separate layout reads. The failing run measured 98 px from the top while the screenshot showed a 25 px inset.
+- The desktop and mobile checks now measure the dialog, title, assignee and both controls together. They retain the 96 px corner band, 36 px minimum target, overlap checks and keyboard interactions.
+
 # 2026-09-16 - ND-466 task modal overflow and close controls top-right
 
 - Moved ND-466 to In Progress and created the dedicated
