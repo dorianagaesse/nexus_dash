@@ -13,6 +13,15 @@
   warmup each and a microtask between batches. Outputs matched throughout.
   Host load varied during the run.
 
+## 2026-12-30 - Scope local work and board access
+
+- Updated the repository instructions and bundled NexusDash skill after
+  local agent history showed repeated disconnected profiles, missing paths
+  and edits against stale context. Clarified owner-controlled PR handoff.
+- Checked the skill contract and replayed the instructions in isolated
+  Codex threads. No live board, merge or deployment actions were used in
+  the replay.
+
 ## 2026-12-17 - Media and document attachment types
 
 - Extended the central attachment allowlist with audio (WAV, MP3, M4A, AAC,

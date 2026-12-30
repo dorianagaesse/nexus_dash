@@ -9,7 +9,7 @@ Use the standalone `nd` CLI for all NexusDash reads and writes. Never read `.con
 
 ## 1. Confirm identity and profile before writing
 
-- Run `nd status` (or `nd status --profile <name>`) to verify the active project, identity, and granted scopes before modifying board state.
+- For board work, run `nd status` (or `nd status --profile <name>`) separately. Check its result before issuing a task command. Verify the project, identity, and granted scopes before writing. Local work that needs no board access can proceed independently.
 - Respect isolated profiles: each invocation resolves `ND_PROFILE` (default `default`) or `--profile <name>`. Never alter another execution's actor; use `--profile <name>` or `ND_PROFILE=<name>` for concurrent identities.
 
 ## 2. Discover commands progressively
@@ -47,4 +47,4 @@ nd task status ND-123 "In Progress"
   nd login
   nd skill install
   ```
-- If `nd` reports expired or revoked authorization, stop and ask the operator to run the `nd login` command printed by `nd`. Never fall back to another profile or a legacy `.env` file.
+- If `nd` reports a disconnected profile or expired or revoked authorization, stop board operations. Ask the operator once to run the `nd login` command printed by `nd` in their terminal. Wait for reconnection before retrying. Never fall back to another profile or a legacy `.env` file.

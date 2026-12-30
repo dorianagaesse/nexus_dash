@@ -137,6 +137,11 @@ SOLID principles where they help shape services, components, and utilities.
 
 ## Branch, PR, and review
 
+For a delegated step, report its result to the coordinating agent. Keep
+branch creation, review and delivery with the owner of the full task unless
+they delegate those steps too. A missing board login blocks board operations.
+Run `nd status` separately and wait for its result before task commands.
+
 An issue should map to one Nexus Dash task; identify or create its card before
 implementation. Use one branch and one PR per task. For a board card, include
 its ID in the branch and PR title; do not use generic titles such as `[codex]`.
@@ -161,7 +166,9 @@ change genuinely is not reviewable yet. Wait for the initial automated review
 outcome. Address relevant comments, reply and resolve addressed threads, and
 explain suggestions that are intentionally declined. The handoff identifies
 the commit SHA and validation performed. A completed Copilot review with no
-comments is a clean review state with nothing to address. Reuse the same PR
+comments is a clean review state with nothing to address. A quota notice
+means the review was unavailable. Leave merging and automatic merging to
+the owner unless explicitly asked to perform that action. Reuse the same PR
 for further work on that task and keep its remote branch current.
 
 ## Validation and preview
