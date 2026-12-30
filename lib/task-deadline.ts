@@ -159,6 +159,10 @@ export function getTaskDeadlineUrgency(input: {
   return "none";
 }
 
+// Share one formatter within a synchronous batch of labels. A later render
+// must resolve the browser's default locale again, even in the same tab.
+let lastDeadlineFormat: { locale: string | undefined; formatter: Intl.DateTimeFormat } | undefined;
+
 export function formatTaskDeadlineForDisplay(
   deadlineDate: string,
   locale?: string
@@ -168,11 +172,20 @@ export function formatTaskDeadlineForDisplay(
     return deadlineDate;
   }
 
-  return new Intl.DateTimeFormat(locale, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(parsed);
+  if (!lastDeadlineFormat || lastDeadlineFormat.locale !== locale) {
+    const formatter = new Intl.DateTimeFormat(locale, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+    if (!lastDeadlineFormat) {
+      queueMicrotask(() => {
+        lastDeadlineFormat = undefined;
+      });
+    }
+    lastDeadlineFormat = { locale, formatter };
+  }
+  return lastDeadlineFormat.formatter.format(parsed);
 }
 

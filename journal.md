@@ -1,5 +1,18 @@
 # Development Journal
 
+## 2026-12-30 - Task deadline display
+
+- Shared one UTC deadline formatter per synchronous batch of labels. Review
+  reproduced a stale default locale after an in-page browser locale change,
+  so the formatter now expires at the next microtask. Tests cover grid
+  rendering, locale switches, leap day and invalid inputs.
+- Ran `node scripts/benchmark-task-deadlines.mjs` on Node 24.15.0 (fr-FR)
+  against `e93218f5`. For 50, 500 and 2,500 labels the helper took
+  19.386 → 0.589 ms, 180.806 → 2.801 ms and 660.051 → 18.472 ms respectively.
+  These are medians of ten runs per version with alternating order after one
+  warmup each and a microtask between batches. Outputs matched throughout.
+  Host load varied during the run.
+
 ## 2026-12-17 - Media and document attachment types
 
 - Extended the central attachment allowlist with audio (WAV, MP3, M4A, AAC,
@@ -12469,3 +12482,15 @@ checks and required gates are rerun; exact evidence is recorded in PR #693.
 - Ran repeated GPT-6.3 Astra trials against the original instructions and
   candidate guidance in an isolated worktree. Only the offline controls run
   in CI. The [guide](evals/fleet/README.md) explains the scoring limitations.
+
+## 2026-12-30 - Calendar week grid rendering
+
+- Shared one local clock formatter per render and reused event labels and
+  day headings across both responsive layouts. All 11 targeted tests passed.
+- Run `node scripts/benchmark-calendar.mjs` with dependencies installed and
+  base e93218f5 available. Production React static rendering on Node 24.15
+  (fr-FR, Europe/Paris) took 46.01 to 2.96 ms for 28 timed events and
+  255.14 to 11.22 ms for 500, using medians of ten alternating trials after
+  warmup and checking identical HTML. Under variable host load an earlier
+  pilot measured 49.99 to 3.30 ms and 463.56 to 52.07 ms respectively.
+  These timings exclude browser layout, network and calendar synchronization.
