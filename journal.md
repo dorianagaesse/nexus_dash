@@ -5934,6 +5934,11 @@ rls:check` passed; documentation diff checks passed.
   details before returning to notifications; the focused flow passed three
   consecutive local runs.
 
+# 2026-12-30 - Retired home background styles (audit A19a)
+
+- Removed the unused gradient, its keyframes and its reduced-motion override. The home page renders the interactive canvas with a separate class.
+- Verified that the active canvas rules, including dark mode and reduced motion, remain unchanged.
+
 # 2026-07-16 - TASK-129 login/home page UI polish started
 
 - Created dedicated worktree `nexus_dash_task129` from `origin/main` on
