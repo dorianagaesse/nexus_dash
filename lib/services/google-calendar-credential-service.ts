@@ -14,13 +14,21 @@ import { withActorRlsContext } from "@/lib/services/rls-context";
 export const DEFAULT_GOOGLE_CALENDAR_ID = "primary";
 export const MAX_GOOGLE_CALENDAR_ID_LENGTH = 255;
 
+interface DisconnectTarget {
+  id: string;
+  userId: string;
+  revokedAt: Date;
+}
+
 export class GoogleCalendarCredentialTokenDecryptionError extends Error {
   readonly originalError: unknown;
+  readonly target: DisconnectTarget;
 
-  constructor(originalError: unknown) {
+  constructor(originalError: unknown, target: DisconnectTarget) {
     super("google-calendar-credential-token-decryption-failed");
     this.name = "GoogleCalendarCredentialTokenDecryptionError";
     this.originalError = originalError;
+    this.target = target;
   }
 }
 
@@ -108,34 +116,58 @@ export async function updateGoogleCalendarCredentialCalendarId(input: {
 
 export async function markGoogleCalendarCredentialRevokedForDisconnect(
   userId: string
-): Promise<{ refreshToken: string } | null> {
-  let connection: Awaited<ReturnType<typeof findCalendarConnection>>;
-  try {
-    connection = await findCalendarConnection(userId);
-  } catch (error) {
-    throw new GoogleCalendarCredentialTokenDecryptionError(error);
-  }
-  if (!connection) return null;
-  await withActorRlsContext(userId, (db) =>
-    db.calendarConnection.updateMany({
-      where: { id: connection.id, userId, revokedAt: null },
-      data: { revokedAt: new Date() },
+): Promise<{ target: DisconnectTarget; refreshToken: string } | null> {
+  // The user's single preference identifies at most one active default.
+  const revokedAt = new Date();
+  const [connection] = await withActorRlsContext(userId, (db) =>
+    db.calendarConnection.updateManyAndReturn({
+      where: {
+        userId,
+        provider: GOOGLE_CALENDAR_PROVIDER,
+        revokedAt: null,
+        defaultPreferences: { some: { userId } },
+      },
+      data: { revokedAt },
+      select: { id: true, refreshToken: true },
     })
   );
-  return { refreshToken: connection.refreshToken };
+  if (!connection) return null;
+
+  const target = { id: connection.id, userId, revokedAt };
+  try {
+    return { target, refreshToken: decryptGoogleToken(connection.refreshToken) };
+  } catch (error) {
+    throw new GoogleCalendarCredentialTokenDecryptionError(error, target);
+  }
 }
 
-export async function deleteGoogleCalendarCredential(userId: string): Promise<void> {
-  await withActorRlsContext(userId, async (db) => {
-    const preference = await db.calendarPreference.findUnique({ where: { userId } });
-    const connectionId = preference?.defaultConnectionId;
-    if (!connectionId) return;
-    await db.calendarPreference.updateMany({
-      where: { userId },
-      data: { defaultConnectionId: null, writeSourceId: null },
-    });
-    await db.calendarConnection.deleteMany({ where: { id: connectionId, userId } });
-  });
+export async function deleteGoogleCalendarCredential(
+  target: DisconnectTarget
+): Promise<void> {
+  const { id, userId, revokedAt } = target;
+  await withActorRlsContext(
+    userId,
+    async (db) => {
+      // Reconnecting resets revokedAt. Lock only this revocation while removing
+      // references, after the provider request has completed.
+      const rows = await db.$queryRaw<{ id: string }[]>`
+        SELECT id FROM "CalendarConnection"
+        WHERE id = ${id} AND "userId" = ${userId} AND "revokedAt" = ${revokedAt}
+        FOR UPDATE
+      `;
+      if (!rows.length) return;
+      await db.calendarPreference.updateMany({
+        where: { userId, defaultConnectionId: id },
+        data: { defaultConnectionId: null },
+      });
+      await db.calendarPreference.updateMany({
+        where: { userId, writeSource: { connectionId: id } },
+        data: { writeSourceId: null },
+      });
+      await db.calendarConnection.deleteMany({ where: { id, userId, revokedAt } });
+    },
+    { forceTransaction: true }
+  );
 }
 
 // Compatibility helper for callers that have not yet adopted provider identity.
