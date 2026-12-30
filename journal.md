@@ -17,7 +17,10 @@
 
 - Reproduced duplicate cleanup and deletion of a referenced file after a
   lost finalize response. Serialized cleanup and finalize by storage key
-  and tested both retry paths. The two focused suites passed all 40 tests.
+  and tested both retry paths. After review, the lock precedes a single
+  card and attachment count query so revoked access cannot look like an
+  orphan. All 41 focused tests passed. Browser coverage exercises retry,
+  cleanup refusal, downloaded bytes and intentional deletion.
 
 ## 2026-12-17 - Media and document attachment types
 

@@ -1190,10 +1190,26 @@ export async function createContextAttachmentUploadTarget(input: {
   });
 }
 
-async function lockAndFindContextAttachment(db: DbClient, storageKey: string) {
-  // Hold the same lock through the database write or storage deletion.
+async function checkContextUpload(
+  db: DbClient,
+  input: { cardId: string; projectId: string },
+  storageKey: string
+): Promise<ServiceErrorResult | null> {
+  // Read the card and its matching attachment in one snapshot after waiting.
+  // Loss of card visibility must never look like an unreferenced object.
   await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${storageKey}, 0))`;
-  return db.resourceAttachment.findFirst({ where: { storageKey }, select: { id: true } });
+  const card = await db.resource.findUnique({
+    where: { id: input.cardId },
+    select: {
+      projectId: true,
+      type: true,
+      _count: { select: { attachments: { where: { storageKey } } } },
+    },
+  });
+  if (!card || card.projectId !== input.projectId || card.type !== RESOURCE_TYPE_CONTEXT_CARD) {
+    return createError(404, "Context card not found");
+  }
+  return card._count.attachments > 0 ? createError(409, "Upload already finalized") : null;
 }
 
 export async function finalizeContextAttachmentDirectUpload(input: {
@@ -1232,19 +1248,6 @@ export async function finalizeContextAttachmentDirectUpload(input: {
       return createError(access.status, access.error);
     }
 
-    const card = await db.resource.findUnique({
-      where: { id: input.cardId },
-      select: { id: true, projectId: true, type: true },
-    });
-
-    if (
-      !card ||
-      card.projectId !== input.projectId ||
-      card.type !== RESOURCE_TYPE_CONTEXT_CARD
-    ) {
-      return createError(404, "Context card not found");
-    }
-
     const normalizedStorageKey = input.storageKey.trim();
     if (
       !hasExpectedStoragePrefix(
@@ -1280,9 +1283,8 @@ export async function finalizeContextAttachmentDirectUpload(input: {
       ? agentUploader.actor.displayNameSnapshot
       : await resolveUploaderDisplaySnapshot({ db, actorUserId });
 
-    if (await lockAndFindContextAttachment(db, normalizedStorageKey)) {
-      return createError(409, "Upload already finalized");
-    }
+    const uploadError = await checkContextUpload(db, input, normalizedStorageKey);
+    if (uploadError) return uploadError;
 
     try {
       const metadata = await readAttachmentStoredFileMetadata(normalizedStorageKey);
@@ -1465,19 +1467,6 @@ export async function cleanupContextDirectUploadObject(input: {
       return createError(access.status, access.error);
     }
 
-    const card = await db.resource.findUnique({
-      where: { id: input.cardId },
-      select: { id: true, projectId: true, type: true },
-    });
-
-    if (
-      !card ||
-      card.projectId !== input.projectId ||
-      card.type !== RESOURCE_TYPE_CONTEXT_CARD
-    ) {
-      return createError(404, "Context card not found");
-    }
-
     const normalizedStorageKey = input.storageKey.trim();
     if (
       !hasExpectedStoragePrefix(
@@ -1491,9 +1480,8 @@ export async function cleanupContextDirectUploadObject(input: {
       return createError(400, "Invalid storage key");
     }
 
-    if (await lockAndFindContextAttachment(db, normalizedStorageKey)) {
-      return createError(409, "Upload already finalized");
-    }
+    const uploadError = await checkContextUpload(db, input, normalizedStorageKey);
+    if (uploadError) return uploadError;
 
     try {
       await deleteAttachmentFile(normalizedStorageKey).catch((error) => {
