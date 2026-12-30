@@ -3,6 +3,13 @@ import { expect, test } from "@playwright/test";
 import { signInAsVerifiedUser } from "./helpers/auth-helpers";
 import { createProjectFromProjectsPage, openNewestProjectDashboard, uniqueProjectName } from "./helpers/project-helpers";
 import { prisma } from "../../lib/prisma";
+import {
+  expectAgentError,
+  expectAgentResponseOk,
+  protectAgentReports,
+} from "./helpers/agent-reporting";
+
+protectAgentReports();
 
 test("owner grants Done moves to one credential with immediate token enforcement", async ({ page }) => {
   const ownerId = await signInAsVerifiedUser(page);
@@ -45,7 +52,7 @@ test("owner grants Done moves to one credential with immediate token enforcement
   for (const agentHeaders of [headers, otherHeaders]) {
     const denied = await page.request.post(path, { headers: agentHeaders, data: { status: "Done" } });
     expect(denied.status()).toBe(403);
-    expect(await denied.json()).toEqual({ error: "agent-done-move-disabled" });
+    expectAgentError(await denied.json(), "agent-done-move-disabled");
     expect((await page.request.post(`${root}/tasks/reorder`, { headers: agentHeaders, data: { columns } })).status()).toBe(403);
     const bulk = await page.request.post(`${root}/tasks/bulk`, {
       headers: agentHeaders, data: { operations: [{ type: "status", taskId: task.id, status: "Done" }] },
@@ -133,7 +140,7 @@ for (const previousOwnerLeaves of [false, true]) {
       const transferred = await page.request.post(`${root}/ownership/transfer`, {
         data: { newOwnerMembershipId: membership.id, previousOwnerLeaves },
       });
-      expect(transferred.ok(), await transferred.text()).toBeTruthy();
+      expectAgentResponseOk(transferred, "Transfer ownership");
       const capabilityPath = `${root}/agent-access/${credential.id}`;
       const summary = await newOwnerPage.request.get(`${root}/agent-access`);
       expect(summary.ok()).toBeTruthy();
@@ -142,7 +149,7 @@ for (const previousOwnerLeaves of [false, true]) {
         const update = await newOwnerPage.request.patch(capabilityPath, {
           data: { canMoveTasksToDone: allowed },
         });
-        expect(update.status(), await update.text()).toBe(200);
+        expect(update.status(), "Update agent capabilities").toBe(200);
         const saved = await prisma.apiCredential.findUniqueOrThrow({ where: { id: credential.id } });
         expect(saved.canMoveTasksToDone).toBe(allowed);
         expect(saved.createdByUserId).toBe(previousOwnerId);

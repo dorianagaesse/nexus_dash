@@ -129,6 +129,20 @@ Record the actual provider and transcripts separately from synthetic client
 labels. The `Native Agent Identity` workflow supplies reproducible headless
 Linux vault setup and a separate native macOS Keychain check.
 
+### Agent credential test reports
+
+Playwright includes assertion messages in HTML reports even on success.
+Use `expectAgentResponseOk` with an operation label for issuance and delegation
+requests. Compare sensitive values before calling `expect` so failures only
+show a boolean or status code. Keep one-time URLs out of navigation titles.
+
+Call `protectAgentReports()` from `tests/e2e/helpers/agent-reporting.ts` in
+specs that handle credentials. It disables automatic traces, screenshots,
+videos and failure page snapshots for those specs. Keep manual screenshots
+masked and attach only selected non-secret fields. To verify a change, use
+a synthetic marker in a local response and check list output, the HTML
+report?s embedded ZIP and failure attachments after a pass and a failed retry.
+
 ## App + Database Through Docker Compose
 
 To run the full app and local Postgres through Docker Compose:

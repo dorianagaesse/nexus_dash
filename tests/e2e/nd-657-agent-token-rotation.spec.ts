@@ -34,6 +34,10 @@ for (const milliseconds of [0, 1, 999]) {
         if (!result.ok) throw new Error(result.error);
         return result.data.accessToken;
       };
+      const expectRejectedKey = async (apiKey: string) => {
+        const { ok, status } = await exchangeAgentApiKeyForAccessToken({ apiKey });
+        expect({ ok, status }).toEqual({ ok: false, status: 401 });
+      };
       const authorizeToken = async (accessToken: string) => {
         const verified = verifyAgentAccessToken(accessToken);
         if (!verified.ok) return verified;
@@ -70,8 +74,7 @@ for (const milliseconds of [0, 1, 999]) {
         for (const stale of staleTokens) {
           expect(await authorizeToken(stale)).toMatchObject({ ok: false, status: 401 });
         }
-        expect(await exchangeAgentApiKeyForAccessToken({ apiKey: previousKey }))
-          .toMatchObject({ ok: false, status: 401 });
+        await expectRejectedKey(previousKey);
         previousKey = rotated.data.apiKey;
         staleTokens.push(token);
       }
@@ -88,12 +91,10 @@ for (const milliseconds of [0, 1, 999]) {
       const currentToken = staleTokens.at(-1)!;
       await prisma.apiCredential.update({ where: { id: credentialId }, data: { expiresAt: new Date(now) } });
       expect(await authorizeToken(currentToken)).toMatchObject({ ok: false, status: 401 });
-      expect(await exchangeAgentApiKeyForAccessToken({ apiKey: previousKey }))
-        .toMatchObject({ ok: false, status: 401 });
+      await expectRejectedKey(previousKey);
       await prisma.apiCredential.update({ where: { id: credentialId }, data: { expiresAt: null, revokedAt: new Date(now) } });
       expect(await authorizeToken(currentToken)).toMatchObject({ ok: false, status: 401 });
-      expect(await exchangeAgentApiKeyForAccessToken({ apiKey: previousKey }))
-        .toMatchObject({ ok: false, status: 401 });
+      await expectRejectedKey(previousKey);
     } finally {
       mock.timers.reset();
       if (projectId) await prisma.project.delete({ where: { id: projectId } });

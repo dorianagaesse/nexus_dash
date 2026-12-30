@@ -5,6 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { signInAsVerifiedUser } from "./helpers/auth-helpers";
+import { expectAgentResponseOk, protectAgentReports } from "./helpers/agent-reporting";
+
+protectAgentReports();
 
 function spawnCrossPlatform(
   command: string,
@@ -52,7 +55,7 @@ test(
         `${projectApi}/agent-identities`,
         { data: command }
       );
-      expect(response.ok(), await response.text()).toBeTruthy();
+      expectAgentResponseOk(response, "Manage agent identity");
       return response.json();
     };
 
@@ -196,7 +199,8 @@ test(
         );
 
         const authorizeUrl = await urlReady;
-        await page.goto(authorizeUrl);
+        // page.goto records the entire one-time URL in the HTML step title.
+        await page.evaluate((url) => window.location.assign(url), authorizeUrl);
         await expect(
           page.getByRole("heading", { name: "Approve CLI installation" })
         ).toBeVisible();
@@ -223,10 +227,11 @@ test(
         await expect(page.locator("main")).toContainText(deviceLabel);
 
         const finished = await childPromise;
-        expect(finished.code, finished.stdout + finished.stderr).toBe(0);
-        expect(finished.stdout + finished.stderr).not.toMatch(
-          /accessToken|runtimeCredential|pollSecret/i
-        );
+        expect(finished.code, "nd login").toBe(0);
+        expect(
+          /accessToken|runtimeCredential|pollSecret/i.test(finished.stdout + finished.stderr),
+          "Login output omits credentials"
+        ).toBe(false);
       };
 
       // Pair Laptop A (default profile -> Oscar) and Laptop B (default profile -> same Oscar).
@@ -258,7 +263,7 @@ test(
         join(homeLaptopA, "cli", "profiles", "default.json"),
         "utf8"
       );
-      expect(profileRaw).not.toMatch(/Secret|Token|Bearer/i);
+      expect(/Secret|Token|Bearer/i.test(profileRaw), "Profile omits credentials").toBe(false);
 
       // Both installations search and comment using plain task commands with zero session/broker args.
       const searchA = await runNd(homeLaptopA, actualCwdA, [
@@ -266,8 +271,8 @@ test(
         "search",
         task.reference,
       ]);
-      expect(searchA.code, searchA.stderr).toBe(0);
-      expect(searchA.stdout).toContain("ND950 browser-paired task target");
+      expect(searchA.code, "Search on laptop A").toBe(0);
+      expect(searchA.stdout.includes("ND950 browser-paired task target")).toBe(true);
 
       const commentA = await runNd(homeLaptopA, actualCwdA, [
         "task",
@@ -276,7 +281,7 @@ test(
         "Contribution from Laptop A without session ceremony",
         "--json",
       ]);
-      expect(commentA.code, commentA.stderr).toBe(0);
+      expect(commentA.code, "Comment on laptop A").toBe(0);
 
       const commentB = await runNd(homeLaptopB, actualCwdB, [
         "task",
@@ -285,7 +290,7 @@ test(
         "Contribution from Laptop B reusing Oscar",
         "--json",
       ]);
-      expect(commentB.code, commentB.stderr).toBe(0);
+      expect(commentB.code, "Comment on laptop B").toBe(0);
 
       // Concurrent Nova profile acts as Nova, cannot move to Done, and never changes default Oscar actor.
       const novaDoneDenied = await runNd(
@@ -295,7 +300,7 @@ test(
         { ND_PROFILE: "nova" }
       );
       expect(novaDoneDenied.code).toBe(1);
-      expect(novaDoneDenied.stderr).toContain("Permission denied");
+      expect(novaDoneDenied.stderr.includes("Permission denied")).toBe(true);
 
       const commentNova = await runNd(
         homeLaptopA,
@@ -303,7 +308,7 @@ test(
         ["task", "comment", task.reference, "Review note from Nova", "--json"],
         { ND_PROFILE: "nova" }
       );
-      expect(commentNova.code, commentNova.stderr).toBe(0);
+      expect(commentNova.code, "Comment as Nova").toBe(0);
 
       const commentAAgain = await runNd(homeLaptopA, actualCwdA, [
         "task",
@@ -312,7 +317,7 @@ test(
         "Second note from Laptop A still Oscar",
         "--json",
       ]);
-      expect(commentAAgain.code, commentAAgain.stderr).toBe(0);
+      expect(commentAAgain.code, "Comment again as Oscar").toBe(0);
 
       const parsedA = JSON.parse(commentA.stdout);
       const parsedB = JSON.parse(commentB.stdout);
@@ -348,8 +353,8 @@ test(
         task.reference,
       ]);
       expect(blockedA.code).toBe(1);
-      expect(blockedA.stderr.toLowerCase()).toContain('run "nd login"');
-      expect(blockedA.stderr).not.toMatch(/accessToken|runtimeCredential/i);
+      expect(blockedA.stderr.toLowerCase().includes('run "nd login"')).toBe(true);
+      expect(/accessToken|runtimeCredential/i.test(blockedA.stderr), "Revocation message omits credentials").toBe(false);
 
       // Laptop B continues working uninterrupted as Oscar!
       const stillWorkingB = await runNd(homeLaptopB, actualCwdB, [
@@ -359,7 +364,7 @@ test(
         "Laptop B still active after Laptop A revocation",
         "--json",
       ]);
-      expect(stillWorkingB.code, stillWorkingB.stderr).toBe(0);
+      expect(stillWorkingB.code, "Comment after revoking laptop A").toBe(0);
       expect(JSON.parse(stillWorkingB.stdout).comment.author.id).toBe(
         oscar.identityId
       );

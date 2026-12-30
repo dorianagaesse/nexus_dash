@@ -3,6 +3,9 @@ import { prisma } from "../../lib/prisma";
 import { signInAsVerifiedUser } from "./helpers/auth-helpers";
 import { uniqueProjectName } from "./helpers/project-helpers";
 import { copyAndCloseAgentKey } from "./helpers/agent-access-helpers";
+import { protectAgentReports } from "./helpers/agent-reporting";
+
+protectAgentReports();
 
 test("owners manage current author labels across all comments and credential lifecycle changes", async ({ page, playwright }) => {
   await page.setViewportSize({ width: 375, height: 812 });
@@ -48,8 +51,8 @@ test("owners manage current author labels across all comments and credential lif
     const summary = await (await page.request.get(`${prefix}/agent-access`)).json();
     const credential = summary.credentials.find((entry: {label: string}) => entry.label === name);
     expect(credential.descriptiveLabels).toEqual(["GPT-6", "Codex"]);
-    expect(JSON.stringify(summary)).not.toContain("secretHash");
-    expect(JSON.stringify(summary)).not.toContain(apiKey);
+    expect(JSON.stringify(summary).includes("secretHash"), "Summary omits secret hash").toBe(false);
+    expect(JSON.stringify(summary).includes(apiKey), "Summary omits API key").toBe(false);
     await expect(page.getByRole("group", { name: "Descriptive labels", exact: true })).toContainText("GPT-6");
     await expect(page.getByRole("group", { name: "Descriptive labels", exact: true })).toContainText("Codex");
     const originalLabelColor = await page.getByRole("group", { name: "Descriptive labels", exact: true })

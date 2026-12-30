@@ -3,6 +3,9 @@ import { prisma } from "../../lib/prisma";
 import { signInAsVerifiedUser } from "./helpers/auth-helpers";
 import { uniqueProjectName } from "./helpers/project-helpers";
 import { copyAndCloseAgentKey } from "./helpers/agent-access-helpers";
+import { expectAgentResponseOk, protectAgentReports } from "./helpers/agent-reporting";
+
+protectAgentReports();
 
 let projectId: string | null = null;
 let ownerId: string | null = null;
@@ -11,7 +14,7 @@ async function createWorkspace(page: Page) {
   const response = await page.request.post("/api/projects", {
     data: { name: uniqueProjectName("nd655-agent-access") },
   });
-  expect(response.ok(), await response.text()).toBeTruthy();
+  expectAgentResponseOk(response, "Create workspace");
   projectId = (await response.json()).project.id;
   await page.goto(`/projects/${projectId}`);
   return `/api/projects/${projectId}/agent-access`;
@@ -50,7 +53,7 @@ test("ND-655: readable directory, focused management flows, and independent comp
     ["Revoked worker", ["task:write"]],
   ] as const) {
     const response = await page.request.post(path, { data: { label, scopes } });
-    expect(response.ok(), await response.text()).toBeTruthy();
+    expectAgentResponseOk(response, "Issue agent credential");
     const { credential } = await response.json();
     if (label.endsWith("worker"))
       await prisma.apiCredential.update({
@@ -187,7 +190,7 @@ test("ND-655: readable directory, focused management flows, and independent comp
     .getByRole("button", { name: `Rotate key for ${longName}`, exact: true })
     .click();
   await expect(key).toBeVisible();
-  expect(await key.inputValue()).not.toBe(originalKey);
+  expect((await key.inputValue()) !== originalKey, "API key changed").toBe(true);
   expect(
     (
       await page.request.post("/api/auth/agent/token", {

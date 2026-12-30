@@ -12469,6 +12469,12 @@ checks and required gates are rerun; exact evidence is recorded in PR #693.
 - Claimed ND-1225 (`cmy52ubnr000207l8xqgjf53g`), moved it to In Progress, and worked in dedicated worktree `../nexus_dash_nd1225` (`feature/nd-1225-refine-agent-access-ui`).
 - Distilled `components/project-dashboard/agent-identities-panel.tsx` and `components/project-dashboard/agent-device-access.tsx` into a calm Operate-mode hierarchy: identity list with semantic `Active` status pills, compact permissions summary, a primary copy-ready `Connect standalone nd CLI & agent skill` section (with clipboard copy feedback + `/api/cli/skill` link), device authorizations with collapsed `Permissions & device details`, single-line `Active sessions (0)` empty state, and visually quiet collapsed secondary/legacy disclosures (`Authorize a device`, `Recent activity`, and `Legacy API credentials`).
 
+## 2026-12-30 - Protect Playwright agent reports (audit TB16)
+
+- A local synthetic probe reproduced a dummy value in a passing assertion title, a navigation subtitle and failure diagnostics.
+- Replaced raw response and CLI output diagnostics with operation labels, status codes and boolean checks. Disabled automatic recordings and failure snapshots in the affected browser specs.
+- Repeated the probe with a passing case, a deliberate failure and a retry. The marker was absent from list output, decoded HTML report data and failure attachments. No trace was retained.
+
 ## 2026-12-27 - ND-1224: Orchestrator-delegated short-lived worker identities via `nd delegate`
 
 - Claimed ND-1224 (`cmy52u9xg000608l2o5i8bg1r`), moved it to In Progress, and built in dedicated worktree `../nexus_dash_nd1224` (`feature/nd-1224-orchestrator-delegation`).

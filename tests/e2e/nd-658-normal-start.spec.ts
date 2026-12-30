@@ -8,6 +8,9 @@ import { createVault } from "../../scripts/agent-runtime/vault.mjs";
 import { pairDevice } from "../../scripts/agent-runtime/client.mjs";
 import { signInAsVerifiedUser } from "./helpers/auth-helpers";
 import { runOrdinaryClientSmoke } from "./helpers/agent-client-smoke";
+import { expectAgentResponseOk, protectAgentReports } from "./helpers/agent-reporting";
+
+protectAgentReports();
 
 // Native stores require an unlocked desktop vault. The dedicated native job
 // enables this on Linux/macOS; Windows runs it with the signed-in user's DPAPI.
@@ -23,7 +26,7 @@ test("independent CLI processes select and retain runtime identities through the
   const scopes = ["task:read", "task:write"];
   const manage = async (command: Record<string, unknown>) => {
     const response = await page.request.post(`${root}/agent-identities`, { data: command });
-    expect(response.ok(), await response.text()).toBeTruthy();
+    expectAgentResponseOk(response, "Manage agent identity");
     return response.json();
   };
   const oscar = await manage({ operation: "create", name: "Oscar", descriptiveLabels: ["Orchestrator"], scopes, canMoveTasksToDone: true });
@@ -48,8 +51,8 @@ test("independent CLI processes select and retain runtime identities through the
       execFile(process.execPath, [resolve("scripts/nd-agent.mjs"), "session", command, "--broker", directory, ...args],
         { env, windowsHide: true, timeout: 60_000 }, (error, stdout, stderr) => accept({ code: error ? Number(error.code) || 1 : 0, stdout, stderr }));
     });
-    expect(result.stderr).not.toMatch(/nd_agent_|accessToken|runtimeCredential|pairingCode/);
-    expect(result.code, result.stdout + result.stderr).toBe(expectedCode);
+    expect(/nd_agent_|accessToken|runtimeCredential|pairingCode/.test(result.stderr), "CLI errors omit credentials").toBe(false);
+    expect(result.code, `nd-agent session ${command}`).toBe(expectedCode);
     return result.stdout.trim() ? JSON.parse(result.stdout) : null;
   };
   const open = (identityId: string, client: string) => cli("open", ["--base", base, "--project", project.id, "--identity", identityId, "--client", client]);
@@ -73,13 +76,16 @@ test("independent CLI processes select and retain runtime identities through the
     expect(a.identityId).toBe(b.identityId);
     expect(a.canMoveTasksToDone).toBe(true);
     expect(n.canMoveTasksToDone).toBe(false);
-    expect(JSON.stringify(a)).not.toMatch(/accessToken|runtimeCredential|capability/);
+    expect(/accessToken|runtimeCredential|capability/.test(JSON.stringify(a)), "Session omits credentials").toBe(false);
     if (process.env.ND_ACTUAL_CLIENT_TEST === "1") {
       const clients = await runOrdinaryClientSmoke({ directory, base, projectId: project.id, oscarId: oscar.identityId, novaId: nova.identityId });
-      await testInfo.attach("actual-client-smoke", { body: JSON.stringify(clients, null, 2), contentType: "application/json" });
-      for (const client of clients) {
-        expect(client.code, client.output).toBe(0);
-        expect(client.output).toMatch(/"passed"\s*:\s*true/);
+      const results = clients.map(({ client, code, output }) => ({
+        client, code, passed: /"passed"\s*:\s*true/.test(output),
+      }));
+      await testInfo.attach("actual-client-smoke", { body: JSON.stringify(results, null, 2), contentType: "application/json" });
+      for (const result of results) {
+        expect(result.code, result.client).toBe(0);
+        expect(result.passed, result.client).toBe(true);
       }
       const snapshot = await (await page.request.get(`${root}/agent-identities`)).json();
       const clientSessions = snapshot.identities.flatMap((identity: { devices: { sessions: { id: string; client: string }[] }[] }) => identity.devices.flatMap((device) => device.sessions))
@@ -128,7 +134,7 @@ test("independent CLI processes select and retain runtime identities through the
     const retained = await request(n.sessionId, "GET", `${root}/tasks/${task.id}/comments`);
     expect(retained.comments.find((entry: { id: string }) => entry.id === comment.comment.id).author.id).toBe(oscar.identityId);
     const journal = await readFile(join(directory, "sessions.json"), "utf8");
-    expect(journal).not.toMatch(/accessToken|runtimeCredential|capability/);
+    expect(/accessToken|runtimeCredential|capability/.test(journal), "Journal omits credentials").toBe(false);
     await testInfo.attach("native-cli-evidence", { body: JSON.stringify({ platform: process.platform, oscarId: oscar.identityId,
       sessions: [a.sessionId, b.sessionId, n.sessionId], broker: "independent", commandProcesses: "fresh per invocation",
       clientNames: "descriptive test labels; this does not prove real IDE conversations or physical laptops" }, null, 2), contentType: "application/json" });
