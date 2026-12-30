@@ -4,9 +4,23 @@ import { development, holdout } from "./cases.mjs";
 import { simulate } from "./simulate.mjs";
 import { summarize } from "./summarize.mjs";
 import { scan } from "./inventory.mjs";
+import { selectStages, stages } from "./stages.mjs";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+test("the default uses only lean guidance, local instructions and basic tools", () => {
+  assert.deepEqual(selectStages(), ["lean"]);
+  assert.deepEqual(stages.lean, { local: true, tools: false, prompts: ["lean"] });
+  assert.deepEqual(selectStages("baseline,concise"), ["baseline", "concise"]);
+  assert.deepEqual(stages.concise, { local: true, tools: true, prompts: ["guidance", "output"] });
+});
+
+test("invalid or duplicate stage requests fail before starting live trials", () => {
+  for (const value of ["", "lean,lean", "unknown", "toString"]) {
+    assert.throws(() => selectStages(value), /distinct stages/);
+  }
+});
 
 test("inventory ignores prompts, deduplicates results and never returns text", async t => {
   const dir = await mkdtemp(join(tmpdir(), "fleet-test-"));

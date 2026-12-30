@@ -12482,6 +12482,8 @@ checks and required gates are rerun; exact evidence is recorded in PR #693.
 - Ran repeated GPT-6.3 Astra trials against the original instructions and
   candidate guidance in an isolated worktree. Only the offline controls run
   in CI. The [guide](evals/fleet/README.md) explains the scoring limitations.
+- Made the short guidance from the six-case follow-up the default replay
+  stage. Explicit stage names preserve the original comparison.
 
 ## 2026-12-30 - Calendar week grid rendering
 

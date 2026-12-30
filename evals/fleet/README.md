@@ -27,8 +27,12 @@ Codex. On Windows with the npm installation, point Node at the native binary.
 ```powershell
 $env:CODEX_BIN = (Get-ChildItem "$env:APPDATA/npm/node_modules/@openai/codex" -Recurse -Filter codex.exe | Select-Object -First 1).FullName
 codex login status
-npm run eval:fleet -- development baseline,prompt,workflow,tools,concise 3 4
+npm run eval:fleet -- development
 ```
+
+Specifying only the split runs the `lean` stage three times per case with
+four parallel trials. This is a live run. To compare it with the original
+configuration, use `npm run eval:fleet -- development baseline,lean 3 4`.
 
 On other systems use a native `codex` on PATH or set `CODEX_BIN` to its
 absolute path. Arguments are split, comma-separated stages, repetitions
@@ -43,7 +47,7 @@ Budget is a percentage window, not a guaranteed number of tokens.
 After fixing the candidate, compare it with baseline on the reserved cases.
 
 ```sh
-npm run eval:fleet -- holdout baseline,concise 3 4
+npm run eval:fleet -- holdout baseline,lean 3 4
 node evals/fleet/summarize.mjs .tmp/fleet/holdout-REPLACE.jsonl
 ```
 
@@ -60,13 +64,20 @@ without yielding token telemetry.
 
 ## Change one layer at a time
 
-| Stage | Cumulative change |
+| Stage | Configuration |
 | --- | --- |
 | baseline | [Base prompt](system.md), original AGENTS.md and bundled NexusDash skill from e93218f5, simple tool descriptions |
 | prompt | Add [execution guidance](guidance.md) |
 | workflow | Load AGENTS.md and packages/nd-cli/skill/SKILL.md from the checkout |
 | tools | Describe file read preconditions, search and board access in the tool contracts |
 | concise | Add [output and validation guidance](output.md) |
+| lean (default) | Base prompt plus [short guidance](lean.md), checkout instructions and basic tool descriptions |
+
+The first five stages retain the original cumulative experiment. The lean
+stage replaces the guidance in `workflow`. It uses the shorter prompt from
+the [six-case follow-up](https://github.com/dorianagaesse/nexus_dash/pull/748).
+That comparison used different cases and structured checks for two outcomes.
+The default changes only the local replay, not any installed agent.
 
 Use `FLEET_WORKFLOW_ROOT` to point the workflow stage at another trusted
 worktree. For the original experiment that worktree held `40815268`

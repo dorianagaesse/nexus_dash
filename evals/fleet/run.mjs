@@ -5,22 +5,23 @@ import { join } from "node:path";
 import { connect, model } from "./codex.mjs";
 import { development, holdout } from "./cases.mjs";
 import { simulate } from "./simulate.mjs";
+import { selectStages, stages } from "./stages.mjs";
 
-const [split, stages, repeats = "3", jobs = "4", resume] = process.argv.slice(2);
+const [split, requested, repeats = "3", jobs = "4", resume] = process.argv.slice(2);
 const groups = { development, holdout };
-const variants = ["baseline", "prompt", "workflow", "tools", "concise"];
-const selected = stages?.split(",") ?? [];
-if (!Object.hasOwn(groups, split) || !selected.length || selected.some(v => !variants.includes(v))
+const selected = selectStages(requested);
+if (!Object.hasOwn(groups, split)
     || !/^[1-9]$/.test(repeats) || !/^[1-6]$/.test(jobs)) {
-  throw Error("Usage: node evals/fleet/run.mjs development|holdout baseline[,prompt,workflow,tools,concise] [repeats 1-9] [jobs 1-6]");
+  throw Error("Usage: node evals/fleet/run.mjs development|holdout [stages, default lean] [repeats 1-9] [jobs 1-6]");
 }
 const read = file => readFileSync(file, "utf8").replaceAll("\r\n", "\n");
 function context(stage) {
-  const local = variants.indexOf(stage) >= 2;
+  const { local, prompts } = stages[stage];
   const source = file => local ? read(join(process.env.FLEET_WORKFLOW_ROOT || ".", file))
     : execFileSync("git", ["show", "e93218f5208236fde49a935c337b9afbe57695be:" + file], { encoding: "utf8" });
-  const system = read("evals/fleet/system.md") + (stage === "baseline" ? "" : read("evals/fleet/guidance.md"))
-    + (stage === "concise" ? read("evals/fleet/output.md") : "");
+  const guidance = prompts.map(name => read("evals/fleet/" + name + ".md")).join("");
+  // The follow-up supplied a literal string. Earlier stages used full file contents.
+  const system = read("evals/fleet/system.md") + (stage === "lean" ? guidance.trimEnd() : guidance);
   const instructions = "# AGENTS.md\n" + source("AGENTS.md") + "\n# NexusDash skill\n" + source("packages/nd-cli/skill/SKILL.md");
   return { system, instructions };
 }
@@ -35,7 +36,7 @@ for (let repeat = 1; repeat <= Number(repeats); repeat++) {
 mkdirSync(".tmp/fleet", { recursive: true });
 const out = resume ?? ".tmp/fleet/" + split + "-" + Date.now() + ".jsonl";
 function trial(c, stage) {
-  const sim = simulate(c, variants.indexOf(stage) >= 3);
+  const sim = simulate(c, stages[stage].tools);
   const ctx = contexts.get(stage);
   const digest = createHash("sha256").update(JSON.stringify([ctx, sim.tools, c, simulator])).digest("hex");
   return { sim, ctx, digest };
