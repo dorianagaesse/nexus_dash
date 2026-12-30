@@ -743,6 +743,7 @@ export async function deleteProjectRoadmapPhase(input: {
   projectId: string;
   agentAccess?: AgentProjectAccessContext;
   phaseId: string;
+  ifEmpty?: boolean;
 }): Promise<ServiceResult<{ ok: true; phaseId: string; activityVersion: Date }>> {
   const actorUserId = normalizeText(input.actorUserId);
   const phaseId = normalizeText(input.phaseId);
@@ -767,24 +768,30 @@ export async function deleteProjectRoadmapPhase(input: {
     }
 
     try {
-      const existingPhase = await db.roadmapPhase.findFirst({
-        where: {
-          id: phaseId,
-          projectId: input.projectId,
-        },
-        select: {
-          id: true,
-        },
-      });
-      if (!existingPhase) {
+      const where = { id: phaseId, projectId: input.projectId };
+      if (input.ifEmpty) {
+        // FK checks on new or moved events take a conflicting key-share lock.
+        // Read events in a separate statement after any earlier writer commits.
+        const locked = await db.$queryRaw<{ id: string }[]>`
+          SELECT "id" FROM "RoadmapPhase"
+          WHERE "id" = ${phaseId} AND "projectId" = ${input.projectId}
+          FOR UPDATE
+        `;
+        if (!locked.length) {
+          return createError(404, "roadmap-phase-not-found");
+        }
+        const event = await db.roadmapEvent.findFirst({
+          where: { phaseId, projectId: input.projectId },
+          select: { id: true },
+        });
+        if (event) {
+          return createError(409, "roadmap-phase-not-empty");
+        }
+      } else if (!(await db.roadmapPhase.findFirst({ where, select: { id: true } }))) {
         return createError(404, "roadmap-phase-not-found");
       }
 
-      await db.roadmapPhase.delete({
-        where: {
-          id: phaseId,
-        },
-      });
+      await db.roadmapPhase.delete({ where });
 
       const activityVersion = await touchProjectActivity({
         db,
@@ -807,7 +814,7 @@ export async function deleteProjectRoadmapPhase(input: {
       });
       return createError(500, "roadmap-phase-delete-failed");
     }
-  });
+  }, { forceTransaction: input.ifEmpty });
 }
 
 export async function createProjectRoadmapEvent(
