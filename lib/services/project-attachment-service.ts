@@ -1190,6 +1190,12 @@ export async function createContextAttachmentUploadTarget(input: {
   });
 }
 
+async function lockAndFindContextAttachment(db: DbClient, storageKey: string) {
+  // Hold the same lock through the database write or storage deletion.
+  await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${storageKey}, 0))`;
+  return db.resourceAttachment.findFirst({ where: { storageKey }, select: { id: true } });
+}
+
 export async function finalizeContextAttachmentDirectUpload(input: {
   actorUserId: string;
   projectId: string;
@@ -1274,6 +1280,10 @@ export async function finalizeContextAttachmentDirectUpload(input: {
       ? agentUploader.actor.displayNameSnapshot
       : await resolveUploaderDisplaySnapshot({ db, actorUserId });
 
+    if (await lockAndFindContextAttachment(db, normalizedStorageKey)) {
+      return createError(409, "Upload already finalized");
+    }
+
     try {
       const metadata = await readAttachmentStoredFileMetadata(normalizedStorageKey);
       if (!metadata) {
@@ -1348,7 +1358,7 @@ export async function finalizeContextAttachmentDirectUpload(input: {
       logServerError("finalizeContextAttachmentDirectUpload", error);
       return createError(500, "Failed to upload attachment");
     }
-  });
+  }, { forceTransaction: true });
 }
 
 export async function cleanupTaskDirectUploadObject(input: {
@@ -1481,6 +1491,10 @@ export async function cleanupContextDirectUploadObject(input: {
       return createError(400, "Invalid storage key");
     }
 
+    if (await lockAndFindContextAttachment(db, normalizedStorageKey)) {
+      return createError(409, "Upload already finalized");
+    }
+
     try {
       await deleteAttachmentFile(normalizedStorageKey).catch((error) => {
         logServerError("cleanupContextDirectUploadObject.cleanup", error);
@@ -1494,7 +1508,7 @@ export async function cleanupContextDirectUploadObject(input: {
       logServerError("cleanupContextDirectUploadObject", error);
       return createError(500, "Failed to cleanup uploaded file");
     }
-  });
+  }, { forceTransaction: true });
 }
 
 export async function deleteTaskAttachmentForProject(input: {

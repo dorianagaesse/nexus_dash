@@ -27,6 +27,7 @@ const prismaMock = vi.hoisted(() => ({
   },
   apiCredential: { findFirst: vi.fn() },
   resourceAttachment: {
+    findFirst: vi.fn(),
     createMany: vi.fn(),
     create: vi.fn(),
   },
@@ -76,6 +77,7 @@ import {
   createTaskAttachmentFromForm,
   deleteTaskAttachmentForProject,
   getTaskAttachmentDownload,
+  cleanupContextDirectUploadObject,
   finalizeContextAttachmentDirectUpload,
   finalizeTaskAttachmentDirectUpload,
 } from "@/lib/services/project-attachment-service";
@@ -86,6 +88,7 @@ describe("project-attachment-service", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     prismaMock.taskAttachment.findFirst.mockResolvedValue(null);
+    prismaMock.resourceAttachment.findFirst.mockResolvedValue(null);
     prismaMock.apiCredential.findFirst.mockResolvedValue({
       id: "credential-1", projectId: "project-1", label: "TellmetrY agent",
       revokedAt: null, expiresAt: null,
@@ -484,6 +487,35 @@ describe("project-attachment-service", () => {
         }),
       })
     );
+  });
+
+  test("lost context finalize responses cannot delete or duplicate the stored file", async () => {
+    const input = {
+      actorUserId, projectId: "project-1", cardId: "card-1",
+      storageKey: "v1/user-1/project-1/context-card/card-1/spec.pdf",
+      name: "spec.pdf", mimeType: "application/pdf", sizeBytes: 2048,
+    };
+    prismaMock.resource.findUnique.mockResolvedValue({
+      id: input.cardId, projectId: input.projectId, type: RESOURCE_TYPE_CONTEXT_CARD,
+    });
+    attachmentStorageMock.readAttachmentStoredFileMetadata.mockResolvedValueOnce({
+      sizeBytes: input.sizeBytes, mimeType: input.mimeType,
+    });
+    prismaMock.resourceAttachment.create.mockImplementationOnce(async ({ data }) => {
+      prismaMock.resourceAttachment.findFirst.mockImplementation(async ({ where }) =>
+        where.storageKey === data.storageKey ? { id: "saved" } : null
+      );
+      return { id: "saved", ...data };
+    });
+
+    expect(await finalizeContextAttachmentDirectUpload(input)).toMatchObject({ ok: true });
+    const conflict = { ok: false, status: 409 };
+    expect(await cleanupContextDirectUploadObject(input)).toMatchObject(conflict);
+    expect(await finalizeContextAttachmentDirectUpload(input)).toMatchObject(conflict);
+    expect(attachmentStorageMock.deleteAttachmentFile).not.toHaveBeenCalled();
+    expect(prismaMock.resourceAttachment.create).toHaveBeenCalledTimes(1);
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(3);
+    expect(prismaMock.$executeRaw.mock.calls.map(([, key]) => key)).toEqual(Array(3).fill(input.storageKey));
   });
 
   test.each([false, true])("finalizes context direct upload with uploader identity (agent=%s)", async (isAgent) => {

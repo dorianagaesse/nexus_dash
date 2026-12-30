@@ -416,6 +416,10 @@ Provider behavior:
 - `local`: filesystem-backed (`/storage/uploads`)
 - `r2`: Cloudflare R2 with signed download URLs and direct upload support
 
+For both tasks and context cards, direct upload cleanup and repeat
+finalization return HTTP 409 if the storage key already belongs to a saved
+attachment. Refresh the attachment list after a lost finalization response.
+
 ## Docker (Dev)
 
 ```bash

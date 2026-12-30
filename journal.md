@@ -13,6 +13,12 @@
   warmup each and a microtask between batches. Outputs matched throughout.
   Host load varied during the run.
 
+## 2026-12-30 - Protect finalized context attachments
+
+- Reproduced duplicate cleanup and deletion of a referenced file after a
+  lost finalize response. Serialized cleanup and finalize by storage key
+  and tested both retry paths. The two focused suites passed all 40 tests.
+
 ## 2026-12-17 - Media and document attachment types
 
 - Extended the central attachment allowlist with audio (WAV, MP3, M4A, AAC,
