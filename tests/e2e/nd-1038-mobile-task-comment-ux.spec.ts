@@ -123,9 +123,16 @@ test.describe("ND-1038 mobile task modal, comments, and board UX", () => {
       await addCommentButton.click();
       const commentResponse = await commentResponsePromise;
       expect(commentResponse.status()).toBe(201);
+      // A 201 can arrive before React replaces the optimistic comment.
+      // Verify the exact saved body, then reject any lingering duplicate.
+      const { comment } = await commentResponse.json();
+      const thread = page.getByTestId("task-comments-panel");
       await expect(
-        page.locator("article").getByText("Posted cleanly from mobile")
+        thread.locator(`[id="task-comment-body-${comment.id}"]`).getByText("Posted cleanly from mobile")
       ).toBeVisible();
+      await expect(thread.locator('[id^="task-comment-body-optimistic-comment-"]')).toHaveCount(0);
+      await expect(thread.locator("article").getByText("Posted cleanly from mobile")).toHaveCount(1);
+      expect(await prisma.taskComment.count({ where: { taskId: task.id } })).toBe(6);
 
       // Verify Task options -> Move to submenu stays within the 390px mobile viewport.
       await page.getByRole("button", { name: "Task options" }).click();
