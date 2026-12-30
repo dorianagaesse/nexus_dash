@@ -12469,6 +12469,18 @@ checks and required gates are rerun; exact evidence is recorded in PR #693.
 - Claimed ND-1225 (`cmy52ubnr000207l8xqgjf53g`), moved it to In Progress, and worked in dedicated worktree `../nexus_dash_nd1225` (`feature/nd-1225-refine-agent-access-ui`).
 - Distilled `components/project-dashboard/agent-identities-panel.tsx` and `components/project-dashboard/agent-device-access.tsx` into a calm Operate-mode hierarchy: identity list with semantic `Active` status pills, compact permissions summary, a primary copy-ready `Connect standalone nd CLI & agent skill` section (with clipboard copy feedback + `/api/cli/skill` link), device authorizations with collapsed `Permissions & device details`, single-line `Active sessions (0)` empty state, and visually quiet collapsed secondary/legacy disclosures (`Authorize a device`, `Recent activity`, and `Legacy API credentials`).
 
+## 2026-12-30 - Board search invalidation
+
+- Removed the full-board JSON revision built on every task change. Active
+  searches now compare immutable task snapshots by ID and searchable fields.
+  The combined task list remains available to navigation and related tasks.
+- Rejected an initial query gate that delayed the first keystroke by 88 ms
+  at 10,000 tasks. With the new comparison, `node scripts/benchmark-board-search.mjs`
+  measured a 10,000-task idle edit at 99.96 to 4.32 ms and search activation
+  at 0.07 to 0.11 ms on Node 24.15 (production React hook in jsdom, medians
+  of ten alternating trials against e93218f5). Card rendering and network
+  time are excluded. All 20 focused filter and search tests passed.
+
 ## 2026-12-27 - ND-1224: Orchestrator-delegated short-lived worker identities via `nd delegate`
 
 - Claimed ND-1224 (`cmy52u9xg000608l2o5i8bg1r`), moved it to In Progress, and built in dedicated worktree `../nexus_dash_nd1224` (`feature/nd-1224-orchestrator-delegation`).

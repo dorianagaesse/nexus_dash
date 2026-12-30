@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import {
   NO_EPIC_FILTER_VALUE,
   applyFilteredTaskDrop,
-  buildKanbanSearchRevision,
+  haveSearchableTasksChanged,
   filterKanbanColumns,
   taskMatchesEpicFilters,
   taskMatchesSelectedLabels,
@@ -43,7 +43,7 @@ function columns(overrides?: Partial<TaskColumns<TestTask>>): TaskColumns<TestTa
   };
 }
 
-describe("buildKanbanSearchRevision", () => {
+describe("haveSearchableTasksChanged", () => {
   test("refreshes for searchable mutations but not pure reorders", () => {
     const baseTask = {
       id: "task-a",
@@ -69,18 +69,24 @@ describe("buildKanbanSearchRevision", () => {
       title: "Beta",
       position: 1,
     };
-    const initialRevision = buildKanbanSearchRevision([baseTask, secondTask]);
-    const reorderedRevision = buildKanbanSearchRevision([
+    const initial = [baseTask, secondTask];
+    expect(haveSearchableTasksChanged(initial, [
       { ...secondTask, position: 0, updatedAt: "2026-08-30T01:00:00.000Z" },
       { ...baseTask, position: 1, updatedAt: "2026-08-30T01:00:00.000Z" },
-    ]);
-    const commentRevision = buildKanbanSearchRevision([
-      { ...baseTask, commentCount: 1 },
-      secondTask,
-    ]);
-
-    expect(reorderedRevision).toBe(initialRevision);
-    expect(commentRevision).not.toBe(initialRevision);
+    ])).toBe(false);
+    expect(haveSearchableTasksChanged(initial, structuredClone(initial))).toBe(false);
+    expect(haveSearchableTasksChanged(initial, [baseTask])).toBe(true);
+    for (const change of [
+      { id: "another" }, { reference: "ND-3" }, { title: "New" },
+      { description: "content" }, { status: "Done" }, { labels: ["Bug"] },
+      { epic: { id: "e", name: "Epic" } }, { commentCount: 1 },
+      { archivedAt: "2026-09-01" }, { assignee: { id: "u" } },
+      { blockedFollowUps: [{ content: "follow up" }] },
+      { attachments: [{ name: "note.txt" }] }, { relatedTasks: [{ title: "New" }] },
+    ]) {
+      const updated = { ...baseTask, ...change } as KanbanTask;
+      expect(haveSearchableTasksChanged(initial, [updated, secondTask])).toBe(true);
+    }
   });
 });
 
