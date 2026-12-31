@@ -2,6 +2,8 @@ import { z } from "zod";
 import {
   allowed,
   catalog,
+  direct,
+  type Direct,
   instructions,
   isTool,
   schemas,
@@ -12,7 +14,7 @@ import {
 import { boundedBody, endpoint, json, privateHeaders } from "@/lib/mcp/http";
 import { authenticate, ConnectorError, quota } from "@/lib/services/mcp/access";
 import { read } from "@/lib/services/mcp/read";
-import { propose } from "@/lib/services/mcp/changes";
+import { execute, propose } from "@/lib/services/mcp/changes";
 
 const versions = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const rpc = z.object({
@@ -65,7 +67,7 @@ export function POST(request: Request) {
     await quota("user:" + p.userId, 100);
     await quota(
       "tool:" + p.userId + ":" + p.projectId + ":" + name,
-      Object.hasOwn(writes, name) ? 15 : 60
+      Object.hasOwn(writes, name) || Object.hasOwn(direct, name) ? 15 : 60
     );
     const audit = {
       tool: name,
@@ -76,9 +78,11 @@ export function POST(request: Request) {
     };
     try {
       const call = { name, args: args.data };
-      const value = Object.hasOwn(writes, name)
-        ? await propose(p, call as Proposal, c)
-        : await read(p, call as Read, c.origin);
+      const value = Object.hasOwn(direct, name)
+        ? await execute(p, call as Direct, c)
+        : Object.hasOwn(writes, name)
+          ? await propose(p, call as Proposal, c)
+          : await read(p, call as Read, c.origin);
       const text = JSON.stringify(value);
       if (text.length > 32000) throw new ConnectorError("result_too_large_reduce_limit");
       console.info("connector.call", { ...audit, result: "ok" });

@@ -44,6 +44,51 @@ test("issuer-aware ChatGPT and Codex public clients with fixed callback paths", 
     ).toBeTruthy();
   }
 });
+test("chat uses separate preview-only consent with precise mutation hints", () => {
+  vi.stubEnv("ND_MCP_MODE", "chat")
+    .stubEnv("ND_MCP_ORIGIN", c.origin)
+    .stubEnv("VERCEL", "")
+    .stubEnv("VERCEL_ENV", "");
+  const config = connectorConfig()!;
+  expect(config.scopes).toContain("task:execute");
+  expect(config.scopes).not.toContain("task:write");
+  const scope = "task:read task:execute";
+  expect(authorization(new URLSearchParams({ ...valid, scope }), config)).toBeTruthy();
+  expect(
+    authorization(
+      new URLSearchParams({
+        ...valid,
+        scope,
+        client_id: codexClient,
+        redirect_uri: "http://127.0.0.1:1234/callback",
+      }),
+      config
+    )
+  ).toBeNull();
+  expect(catalog(["task:execute"])).toEqual([]);
+  expect(catalog(["task:read", "task:write"]).some((t) => t.name === "create_task")).toBe(false);
+  expect(
+    catalog(config.scopes)
+      .filter((t) => !t.annotations.readOnlyHint)
+      .map((t) => [t.name, t.annotations.destructiveHint])
+  ).toEqual([
+    ["create_task", false],
+    ["move_task", true],
+  ]);
+  expect(
+    schemas.move_task.safeParse({ requestKey: "move", reference: "ND-1", status: "Done" }).success
+  ).toBe(false);
+  expect(
+    schemas.create_task.safeParse({ requestKey: "create", title: "Test task", related: ["ND-1"] })
+      .success
+  ).toBe(false);
+  vi.stubEnv("VERCEL_ENV", "production")
+    .stubEnv("ND_MCP_ENV", "production")
+    .stubEnv("ND_MCP_PILOT_USER", "pilot")
+    .stubEnv("COMMIT_SHA", "revision")
+    .stubEnv("ND_MCP_REVISION", "revision");
+  expect(connectorConfig()).toBeNull();
+});
 const invalid: Record<string, string>[] = [
   { client_id: "unknown" },
   { state: "" },

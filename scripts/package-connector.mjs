@@ -7,9 +7,10 @@ if (
   new URL(origin).origin !== origin ||
   new URL(origin).protocol !== "https:" ||
   (target === "production") !== (origin === "https://nexus-dash.app") ||
-  extra.some((x) => !["--writes", "--meetings"].includes(x))
+  (extra.includes("--chat") && (target !== "preview" || extra.includes("--writes"))) ||
+  extra.some((x) => !["--writes", "--chat", "--meetings"].includes(x))
 ) {
-  throw Error("Use preview|production HTTPS_ORIGIN [--writes] [--meetings]");
+  throw Error("Use preview|production HTTPS_ORIGIN [--writes|--chat] [--meetings]");
 }
 const out = path.resolve(".tmp", "nexusdash-" + target);
 if (existsSync(out)) throw Error("Choose a clean build directory before packaging again");
@@ -27,6 +28,12 @@ edit("plugin", (plugin) => {
     plugin.version += "-preview.1";
     ui.displayName += " Preview";
   }
+  if (extra.includes("--chat")) {
+    ui.capabilities.push("Write");
+    ui.shortDescription = "Create and move tasks in ChatGPT";
+    plugin.description =
+      "Ask about one NexusDash project and create or move tasks directly in ChatGPT.";
+  }
   if (extra.includes("--writes")) {
     ui.capabilities.push("Write");
     ui.shortDescription = "Review project work and propose task changes";
@@ -40,6 +47,7 @@ edit("mcp", (config) => {
   server.url = origin + "/mcp";
   auth.authorizationUrl = origin + "/connect/authorize";
   auth.tokenUrl = origin + "/oauth/token";
+  if (extra.includes("--chat")) auth.baseScopes.push("task:execute");
   if (extra.includes("--writes")) auth.baseScopes.push("task:write");
   if (extra.includes("--meetings")) auth.baseScopes.push("meeting:read");
   if (target === "preview") {

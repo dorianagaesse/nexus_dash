@@ -1,5 +1,11 @@
 # Development Journal
 
+## 2026-12-31 - ND-166 native ChatGPT actions and ND-1262 hosted trial
+
+- Dorian verified the personal ChatGPT connection and prompts. Added a separate, opt-in preview for direct task creation and status changes. Kept existing grants and the ND proposal flow separate.
+- Exercised fresh consent, immediate receipts, duplicate and stale requests, blocked notes and revocation against the restricted database role.
+- Ran and stopped a temporary Cloudflare preview with synthetic data. The [comparison](docs/reports/nd-158-connector.md) supports further testing on analytical questions. Direct MCP remains the default.
+
 ## 2026-12-30 - Task deadline display
 
 - Shared one UTC deadline formatter per synchronous batch of labels. Review

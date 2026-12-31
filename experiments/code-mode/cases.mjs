@@ -22,6 +22,12 @@ export const cases = {
     return phases.map(p=>({phase:p.title,refs:risks.filter(t=>p.epics.includes(t.epic)).map(t=>t.reference)}))
   }`,
   empty: "async () => (await nd.tasks({status:'Done'})).length",
+  caught: "async () => {try{await nd.tasks({projectId:'other'})}catch{} return 42}",
+  revokedBetweenReads:
+    "async () => {const rows=await nd.tasks({take:1}); await nd.roadmap({}); return rows}",
+  network: "async () => (await fetch('https://unreachable.invalid/')).status",
+  rowLimit: "async () => {await nd.tasks({}); return nd.roadmap({})}",
+  timeout: "async () => {await new Promise(r=>setTimeout(r,5000));return 1}",
   restricted: "async () => nd.tasks({projectId:'other'})",
   revoked: "async () => nd.tasks({})",
   mutation: "async () => nd.create({})",
@@ -29,6 +35,14 @@ export const cases = {
   logs: "async () => {console.log('untrusted');return 1}",
   excess: "async () => {for(let i=0;i<6;i++)await nd.tasks({take:1})}",
   oversized: "async () => 'x'.repeat(5000)",
+};
+// Equivalent compact projections for the five successful questions only.
+export const filters = {
+  lookup: { take: 1 },
+  list: { take: 20 },
+  overdue: { overdue: true },
+  milestones: { status: "Blocked", overdue: true },
+  empty: { status: "Done" },
 };
 export const phases = [
   { title: "Alpha", epics: [0, 1, 2, 3, 4] },

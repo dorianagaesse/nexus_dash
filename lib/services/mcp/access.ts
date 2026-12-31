@@ -5,7 +5,7 @@ import {
   buildProjectPrincipalWhere,
 } from "@/lib/services/project-access-service";
 import { withActorRlsContext, type DbClient } from "@/lib/services/rls-context";
-import { authorization, clientName } from "@/lib/mcp/oauth";
+import { authorization, chatClient, clientName } from "@/lib/mcp/oauth";
 import type { ConnectorConfig } from "@/lib/mcp/config";
 
 const secret = () => randomBytes(32).toString("base64url");
@@ -56,6 +56,12 @@ export async function disconnect(userId: string, id: string) {
   const deleted = await prisma.mcpGrant.deleteMany({ where: { userId, id } });
   if (deleted.count) console.info("connector.disconnect", { actor: userId, grant: id });
 }
+function permitted(scope: string, clientId: string, capabilities: readonly string[]) {
+  if (scope === "task:execute")
+    return clientId === chatClient && capabilities.includes("task:write");
+  return scope === "project:read" || capabilities.includes(scope);
+}
+
 export async function consent(
   userId: string,
   projectId: string,
@@ -82,13 +88,12 @@ export async function consent(
   const scopes = request.scopes.filter(
     (s) =>
       approved.includes(s) &&
-      (s === "project:read" ||
-        s === "offline_access" ||
-        access.capabilities.some((cap) => cap === s))
+      (s === "offline_access" || permitted(s, clientId, access.capabilities))
   );
   ensure(
     scopes.some((s) => s.endsWith(":read")) &&
-      (!scopes.includes("task:write") || scopes.includes("task:read")),
+      (!scopes.some((s) => s === "task:write" || s === "task:execute") ||
+        scopes.includes("task:read")),
     "invalid_scope"
   );
   const code = secret();
@@ -222,8 +227,7 @@ export async function principal(
   );
   ensure(access.ok, "unauthorized");
   const scopes = grant.scopes.filter(
-    (s) =>
-      c.scopes.includes(s) && (s === "project:read" || access.capabilities.some((cap) => cap === s))
+    (s) => c.scopes.includes(s) && permitted(s, grant.clientId, access.capabilities)
   );
   return { ...grant, scopes };
 }
@@ -231,5 +235,6 @@ export type Principal = Awaited<ReturnType<typeof principal>>;
 export async function authenticate(header: string | null, c: ConnectorConfig) {
   const bearer = /^Bearer ([\w-]{43})$/i.exec(header ?? "");
   ensure(bearer, "unauthorized");
-  return principal(prisma, c, { accessHash: digest(bearer[1]) });
+  const accessHash = digest(bearer[1]);
+  return { ...(await principal(prisma, c, { accessHash })), accessHash };
 }

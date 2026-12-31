@@ -36,6 +36,7 @@ on:
           - "off"
           - read
           - write
+          - chat
       preview_connector_user:
         description: "Synthetic preview user ID for MCP trial"
         required: false
@@ -401,7 +402,7 @@ jobs:
             deployment_env=(-e "REALTIME_TRANSPORT=$PREVIEW_REALTIME_TRANSPORT")
           fi
           if [ -n "$PREVIEW_CONNECTOR" ] && [ "$PREVIEW_CONNECTOR" != "off" ]; then
-            if [[ ! "$PREVIEW_CONNECTOR" =~ ^(read|write)$ || ! "$PREVIEW_CONNECTOR_USER" =~ ^[a-zA-Z0-9_-]{10,64}$ || "$COMMIT_SHA" != "$GITHUB_SHA" ]]; then
+            if [[ ! "$PREVIEW_CONNECTOR" =~ ^(read|write|chat)$ || ! "$PREVIEW_CONNECTOR_USER" =~ ^[a-zA-Z0-9_-]{10,64}$ || "$COMMIT_SHA" != "$GITHUB_SHA" ]]; then
               echo "::error::Preview MCP requires a pilot user and the exact workflow revision."
               exit 1
             fi

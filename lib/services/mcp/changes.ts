@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { getTaskLabelsFromStorage } from "@/lib/task-label";
 
 import { parseCreateTaskJsonInput } from "@/lib/task-contracts";
-import { type Proposal, allowed, writes } from "@/lib/mcp/catalog";
+import { type Proposal, type Direct, allowed, direct, writes } from "@/lib/mcp/catalog";
 import type { ConnectorConfig } from "@/lib/mcp/config";
 import { withActorRlsContext, withHumanUnitOfWork } from "@/lib/services/rls-context";
 import {
@@ -27,7 +27,7 @@ function storedCall(value: Prisma.JsonValue): Proposal {
   return { name: payload.name, args: writes[payload.name].parse(payload.args) } as Proposal;
 }
 
-async function prepare(db: Tx, p: Principal, call: Proposal, lock = false) {
+async function prepare(db: Tx, p: Principal, call: Proposal | Direct, lock = false) {
   ensure(allowed(call.name, p.scopes));
   const { projectId } = p;
   const project = await db.project.findUniqueOrThrow({
@@ -63,7 +63,14 @@ async function prepare(db: Tx, p: Principal, call: Proposal, lock = false) {
     ensure(task?.contentRevision === call.args.revision, "stale_revision");
     ensure(Object.keys(a).length > 3, "empty_edit");
   }
-  if (call.name === "propose_move") {
+  if (call.name === "move_task") {
+    ensure(
+      task?.status === call.args.expectedStatus &&
+        task.updatedAt.toISOString() === call.args.expectedUpdated,
+      "stale_task"
+    );
+  }
+  if (call.name === "propose_move" || call.name === "move_task") {
     ensure(call.args.status !== task?.status, "same_lane");
     ensure(
       (call.args.status === "Blocked") === !!call.args.blockedNote,
@@ -194,7 +201,7 @@ export async function propose(p: Principal, call: Proposal, config: ConnectorCon
 async function apply(
   db: Tx,
   p: Principal,
-  call: Proposal,
+  call: Proposal | Direct,
   prep: Awaited<ReturnType<typeof prepare>>
 ) {
   const { userId: actorUserId, projectId } = p;
@@ -218,7 +225,7 @@ async function apply(
     });
     return { reference: call.args.reference, commentId: comment.id };
   }
-  if (call.name === "propose_move") {
+  if (call.name === "propose_move" || call.name === "move_task") {
     const { status, blockedNote } = call.args;
     const result = await moveTaskStatusForProject(projectId, taskId, { status }, actorUserId);
     ensure(result.ok, "move_failed");
@@ -243,7 +250,7 @@ async function apply(
     });
     return { reference: call.args.reference, lane: status };
   }
-  if (call.name === "propose_create") {
+  if (call.name === "propose_create" || call.name === "create_task") {
     const parsed = parseCreateTaskJsonInput({ ...call.args, relatedTaskIds: prep.add ?? [] });
     ensure(parsed.ok, "invalid_task");
     const result = await createTaskForProject({ ...common, ...parsed.data });
@@ -274,6 +281,52 @@ async function apply(
   );
   ensure(updated.ok, "edit_failed");
   return { reference, revision: updated.data.task.contentRevision };
+}
+
+// Only a separately consented ChatGPT grant can commit these two operations.
+// There is no tool for turning a pending proposal into a direct operation.
+export async function execute(
+  caller: Principal & { accessHash: string },
+  input: Direct,
+  c: ConnectorConfig
+) {
+  ensure(Object.hasOwn(direct, input.name) && allowed(input.name, caller.scopes));
+  const call = { name: input.name, args: direct[input.name].parse(input.args) } as Direct;
+  const { requestKey } = call.args;
+  const payloadHash = digest(JSON.stringify(call));
+  return withHumanUnitOfWork(caller.userId, async (db) => {
+    await db.$queryRaw`SELECT id FROM "McpGrant" WHERE id=${caller.id} FOR UPDATE`;
+    const p = await principal(db, c, { accessHash: caller.accessHash });
+    ensure(
+      p.id === caller.id &&
+        p.userId === caller.userId &&
+        p.projectId === caller.projectId &&
+        allowed(call.name, p.scopes)
+    );
+    const existing = await db.mcpIntent.findUnique({
+      where: { grantId_requestKey: { grantId: p.id, requestKey } },
+    });
+    if (existing) {
+      ensure(existing.payloadHash === payloadHash && existing.outcome, "request_key_in_use");
+      return existing.outcome;
+    }
+    const prep = await prepare(db, p, call, true);
+    const change = await apply(db, p, call, prep);
+    const outcome = { status: "applied", action: call.name, ...change };
+    await db.mcpIntent.create({
+      data: {
+        grantId: p.id,
+        projectId: p.projectId,
+        userId: p.userId,
+        requestKey,
+        payloadHash,
+        fingerprint: prep.fingerprint,
+        outcome,
+        expiresAt: new Date(),
+      },
+    });
+    return outcome;
+  });
 }
 
 // Review is accessible only through a human ND session. No MCP call can approve.
@@ -330,7 +383,7 @@ export async function review(
         status: "pending",
         client: p.clientId,
         actor: account.name || account.email || userId,
-        preview: prep.preview,
+        preview: { ...prep.preview, action: call.name },
       } as const;
     }
     ensure(intent.expiresAt > new Date(), "expired");

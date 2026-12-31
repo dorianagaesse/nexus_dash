@@ -1,13 +1,17 @@
 import { DynamicWorkerExecutor, resolveProvider } from "@cloudflare/codemode";
-import { cases, select, phases } from "./cases.mjs";
+import { cases, select, phases, filters } from "./cases.mjs";
 
 const worker = {
   async fetch(request, env) {
-    // Loopback-only test harness. Only the enumerated programs can run.
+    // The local proxy or a temporary Wrangler preview can run fixed synthetic cases.
     const url = new URL(request.url);
     if (
-      env.TRIAL !== "synthetic" ||
-      url.hostname !== "127.0.0.1" ||
+      !(
+        (env.TRIAL === "synthetic" && url.hostname === "127.0.0.1") ||
+        (env.TRIAL === "preview-synthetic" &&
+          url.protocol === "https:" &&
+          url.hostname.endsWith(".workers.dev"))
+      ) ||
       url.pathname !== "/mcp" ||
       request.method !== "POST"
     )
@@ -25,6 +29,12 @@ const worker = {
         capabilities: { tools: {} },
         serverInfo: { name: "nd-synthetic", version: "0.1.0" },
       });
+    const scenarioSchema = (source) => ({
+      type: "object",
+      properties: { scenario: { type: "string", enum: Object.keys(source) } },
+      required: ["scenario"],
+      additionalProperties: false,
+    });
     if (method === "tools/list")
       return respond({
         tools: [
@@ -32,21 +42,23 @@ const worker = {
             name: "synthetic_read",
             description: "Run one fixed synthetic read case.",
             annotations: { readOnlyHint: true, openWorldHint: false },
-            inputSchema: {
-              type: "object",
-              properties: { scenario: { type: "string", enum: Object.keys(cases) } },
-              required: ["scenario"],
-              additionalProperties: false,
-            },
+            inputSchema: scenarioSchema(cases),
+          },
+          {
+            name: "compact_read",
+            description: "Return compact synthetic rows for one benchmark.",
+            annotations: { readOnlyHint: true, openWorldHint: false },
+            inputSchema: scenarioSchema(filters),
           },
         ],
       });
     const name = params?.arguments?.scenario;
+    const compact = params?.name === "compact_read";
     if (
       method !== "tools/call" ||
-      params?.name !== "synthetic_read" ||
+      (!compact && params?.name !== "synthetic_read") ||
       typeof name !== "string" ||
-      !Object.hasOwn(cases, name) ||
+      !Object.hasOwn(compact ? filters : cases, name) ||
       Object.keys(params.arguments).length !== 1
     )
       return Response.json({
@@ -54,6 +66,21 @@ const worker = {
         id,
         error: { code: -32602, message: "Invalid test case" },
       });
+    const success = (value) =>
+      respond({
+        content: [{ type: "text", text: JSON.stringify(value) }],
+        structuredContent: value,
+      });
+    if (compact) {
+      const tasks = select(filters[name]).map(({ reference, title, status, epic, assignee }) =>
+        name === "overdue"
+          ? { reference, title, status, epic, assignee }
+          : name === "milestones"
+            ? { reference, title, status, epic }
+            : { reference, title, status }
+      );
+      return success(name === "milestones" ? { tasks, phases } : { tasks });
+    }
     const denied = () => respond({ isError: true, content: [{ type: "text", text: "denied" }] });
     const executor = new DynamicWorkerExecutor({
       loader: env.LOADER,
@@ -61,6 +88,11 @@ const worker = {
       timeout: 2000,
       limits: { cpuMs: 100, subRequests: 10 },
     });
+    let violation = false;
+    function reject() {
+      violation = true;
+      throw Error("denied");
+    }
     let calls = 0,
       rows = 0;
     function read(allowed, fn) {
@@ -69,12 +101,13 @@ const worker = {
           if (
             ++calls > 4 ||
             name === "revoked" ||
+            (name === "revokedBetweenReads" && calls > 1) ||
             Object.keys(input).some((k) => !allowed.includes(k))
           )
-            throw Error("denied");
+            reject();
           const result = fn(input);
           rows += result.length;
-          if (rows > 200) throw Error("limit");
+          if (rows > 200) reject();
           return result;
         },
       };
@@ -89,7 +122,7 @@ const worker = {
             ("status" in args && !["Blocked", "Backlog", "Done"].includes(args.status)) ||
             ("overdue" in args && typeof args.overdue !== "boolean")
           )
-            throw Error("denied");
+            reject();
           return select(args);
         }),
         roadmap: read([], () => phases),
@@ -97,17 +130,14 @@ const worker = {
     });
     const output = await executor.execute(cases[name], [provider]).catch(() => null);
     if (
+      violation ||
       !output ||
       output.error ||
       output.logs?.length ||
       JSON.stringify(output.result ?? null).length > 4096
     )
       return denied();
-    const value = { result: output.result, calls };
-    return respond({
-      content: [{ type: "text", text: JSON.stringify(value) }],
-      structuredContent: value,
-    });
+    return success({ result: output.result, calls });
   },
 };
 export default worker;

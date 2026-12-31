@@ -18,7 +18,7 @@ export type ConnectorConfig = {
 export function connectorConfig(): ConnectorConfig | null {
   const origin = env("ND_MCP_ORIGIN");
   const mode = env("ND_MCP_MODE");
-  if (!origin || (mode !== "read" && mode !== "write")) return null;
+  if (!origin || (mode !== "read" && mode !== "write" && mode !== "chat")) return null;
   try {
     const u = new URL(origin);
     if (
@@ -41,13 +41,19 @@ export function connectorConfig(): ConnectorConfig | null {
         return null;
       if (env("VERCEL_ENV") === "preview" && origin !== env("PREVIEW_AUTH_ORIGIN")) return null;
     }
+    if (mode === "chat" && (env("VERCEL") || env("VERCEL_ENV")) && env("VERCEL_ENV") !== "preview")
+      return null;
     const writes = mode === "write";
     return {
       pilot,
       origin,
       resource: origin + "/mcp",
       writes,
-      scopes: [...readScopes, ...(writes ? ["task:write"] : []), "offline_access"],
+      scopes: [
+        ...readScopes,
+        ...(writes ? ["task:write"] : mode === "chat" ? ["task:execute"] : []),
+        "offline_access",
+      ],
     };
   } catch {
     return null;

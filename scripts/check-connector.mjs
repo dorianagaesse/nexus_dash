@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 const [origin, mode] = process.argv.slice(2);
-assert(["off", "read", "write"].includes(mode));
+assert(["off", "read", "write", "chat"].includes(mode));
 assert.equal(new URL(origin).origin, origin);
 const resource = origin + "/mcp";
 const response = await fetch(resource, {
@@ -25,6 +25,7 @@ if (mode !== "off") {
   assert.equal(issuer.revocation_endpoint, origin + "/oauth/revoke");
   assert.deepEqual(issuer.code_challenge_methods_supported, ["S256"]);
   assert.equal(issuer.scopes_supported.includes("task:write"), mode === "write");
+  assert.equal(issuer.scopes_supported.includes("task:execute"), mode === "chat");
   assert.deepEqual(issuer.scopes_supported, metadata.scopes_supported);
 }
 console.log("MCP public checks passed", mode);

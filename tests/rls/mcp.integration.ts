@@ -4,9 +4,9 @@ import { expect, test, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { withActorRlsContext } from "@/lib/services/rls-context";
 import { authenticate, digest, disconnect, quota } from "@/lib/services/mcp/access";
-import { propose, review } from "@/lib/services/mcp/changes";
+import { execute, propose, review } from "@/lib/services/mcp/changes";
 import { read } from "@/lib/services/mcp/read";
-import { codexClient } from "@/lib/mcp/oauth";
+import { chatClient, codexClient } from "@/lib/mcp/oauth";
 
 test("MCP grants, content visibility and atomic human approvals under the runtime role", async () => {
   expect(process.env.NEXUSDASH_TEST_RLS_CONTEXT).toBe("enabled");
@@ -122,12 +122,52 @@ test("MCP grants, content visibility and atomic human approvals under the runtim
       payload: null,
       outcome: { status: "expired" },
     });
+    const chat = { ...c, writes: false, scopes: ["task:read", "task:execute"] };
+    const chatToken = digest(randomUUID());
+    const chatGrant = await prisma.mcpGrant.create({
+      data: {
+        projectId: project,
+        userId: user,
+        clientId: chatClient,
+        redirectUri: "https://chatgpt.com/connector_platform_oauth_redirect",
+        challenge: "unused",
+        resource: c.resource,
+        scopes: chat.scopes,
+        accessHash: digest(chatToken),
+        accessUntil: new Date(Date.now() + 300000),
+        expiresAt: new Date(Date.now() + 300000),
+      },
+    });
+    const direct = await authenticate("Bearer " + chatToken, chat);
+    const create = {
+      name: "create_task" as const,
+      args: { requestKey: "retry", title: "Single direct change" },
+    };
+    await expect(execute(p, create, chat)).rejects.toThrow("forbidden");
+    await expect(execute(direct, create, c)).rejects.toThrow("forbidden");
+    const results = await Promise.all([
+      execute(direct, create, chat),
+      execute(direct, create, chat),
+    ]);
+    expect(results[0]).toMatchObject({ status: "applied" });
+    expect(results[1]).toEqual(results[0]);
+    expect(
+      (
+        await admin.query('SELECT id FROM "Task" WHERE "projectId"=$1 AND title=$2', [
+          project,
+          create.args.title,
+        ])
+      ).rowCount
+    ).toBe(1);
     const pending = (await find(user)).find((x) => x.requestKey === "no-more")!;
     await admin.query('UPDATE "ProjectMembership" SET capabilities=$1::jsonb WHERE "userId"=$2', [
       JSON.stringify(["task:read"]),
       user,
     ]);
     expect((await get()).scopes).toEqual(["task:read"]);
+    await expect(execute(direct, create, chat)).rejects.toThrow("forbidden");
+    await disconnect(user, chatGrant.id);
+    await expect(execute(direct, create, chat)).rejects.toThrow("unauthorized");
     await expect(review(user, pending.id, c, "apply")).rejects.toThrow();
     await admin.query(
       `INSERT INTO "Task" (id,"projectId",title,status,"createdByUserId","updatedByUserId","updatedAt")

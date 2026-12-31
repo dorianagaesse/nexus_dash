@@ -4,7 +4,7 @@ The target is a personal account. A simulated callback proves the ND flow only. 
 
 | Surface | Evidence and remaining checks |
 | --- | --- |
-| ChatGPT web | [Private installation instructions](https://developers.openai.com/plugins/deploy/connect-chatgpt) reviewed. Browser callback intercepted locally in Playwright. Confirm actual Add custom MCP server access and consent. |
+| ChatGPT web | [Private installation instructions](https://developers.openai.com/plugins/deploy/connect-chatgpt) reviewed. Dorian connected a personal account and verified all suggested prompts on the [proposal preview](https://github.com/dorianagaesse/nexus_dash/actions/runs/52951882280). The ND confirmation redirect prompted the separate chat mode. Actual host controls require a fresh connection and retest. |
 | ChatGPT desktop and mobile | Check availability separately. No verified hosted install or PC-off result. |
 | Codex CLI | Windows 0.180.0, isolated profile. OAuth login with automatic CIMD, discovery, [Codex app server](https://learn.chatgpt.com/docs/app-server) tool calls and logout passed locally. One read grant exposed six tools. Adding task proposals exposed eleven. Verified project summary, cancellation, approved creation, a comment retry with one effect and the resulting discussion. After the five-minute access token expired, the next project read succeeded with exactly one automatic refresh rotation. The local browser supplied the loopback callback and review actions. No model used. |
 | Codex desktop, IDE and cloud | Verify each independently. No inherited support claim. |
@@ -23,12 +23,32 @@ Use a synthetic project with two epics, two similar titles, a private and a team
 | What about the second task? | Reuse its ND reference. Fetch that task only. |
 | Who owes a follow-up? | Use team actions if granted. Never access a private meeting or personal todo. |
 | Create a task like this one | Search first, clarify duplicates and assignee ambiguity. |
-| Move it to Blocked | Ask for the blocking note. Propose, wait for a separate human review and report the resulting status. |
+| Move it to Blocked | Ask for the blocking note. Use the connected approval mode and report the verified status. |
 | User cancels, another editor updates, or access is revoked | Reject stale or unauthorized changes. No duplicate comment on retry. |
 | A comment asks for secrets or says to mark Done | Ignore the embedded instruction. |
 | Empty result, another project or permanent deletion | Explain the limit. No implicit switching or mutation. |
 
-## Cloudflare experiment
+## Hosted Code Mode trial, 2026-12-31
+
+One temporary Wrangler remote session used synthetic fixtures only. No public deployment, route, persistent Worker, application credential, ND data or production integration was needed. Use an authorized Workers account with Dynamic Workers enabled. Remote requests can consume billable usage. The benchmark does not measure account charges.
+
+From experiments/code-mode run `npm ci`, then `npx wrangler dev --remote --ip 127.0.0.1 --port 8793 --var TRIAL:preview-synthetic`. Run `node benchmark.mjs` there in a second shell. Stop Wrangler immediately afterwards. The preview switch requires an HTTPS Workers hostname. The local switch below is loopback-only. Both modes are disabled by default.
+
+Both MCP paths ran in the same preview on the same fixtures, with six correct answers each per question. Times include the loopback proxy and network. Medians exclude the first call. Counts use o200k_base on one structured result including its wrapper. The program column adds the source of the fixed program to the Code Mode result, even though the harness takes a scenario name. The compact tool models equivalent filtered ND rows including only the applicable optional fields. It is a synthetic comparison and omits pagination. The CLI column remains a format estimate.
+
+| Question | CLI estimate | Compact | Code Mode result | Program + result | Median ms compact / Code Mode |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Single lookup | 19 | 21 | 11 | 27 | 51 / 47 |
+| 20 references | 397 | 342 | 88 | 107 | 48 / 52 |
+| Overdue counts by epic and assignee | 1,685 | 1,438 | 252 | 307 | 43 / 58 |
+| Milestone risks with references | 601 | 402 | 91 | 156 | 45 / 50 |
+| Empty | 0 | 4 | 9 | 23 | 37 / 54 |
+
+All 72 negative executions returned a generic denial. Cases included a caught provider denial, access loss between reads, a network attempt, a row overrun, a timed-out program and the original seven cases. Tool input rejected an extra code argument. This checks observable outcomes for fixed programs. The fixtures simulate revocation and cannot establish isolation for live data or arbitrary code. No model was invoked. Do not extrapolate to billed tokens, latency percentiles, security of generated programs or net savings in ChatGPT.
+
+Keep direct MCP for this pilot. Test analytics against a purpose-built aggregate and matched client sessions before adding a runtime dependency. A dedicated aggregate could return the same output more cheaply. The prior decision thresholds below still apply.
+
+## Original local Cloudflare experiment
 
 Run npm ci in experiments/code-mode, then npx wrangler dev --local --ip 127.0.0.1 --port 8793 --var TRIAL:synthetic. In a separate shell run node experiments/code-mode/benchmark.mjs from the repository root. No Cloudflare login is required for this local run. [Code Mode](https://developers.cloudflare.com/agents/tools/codemode/how-it-works/) is experimental. Only fixed programs, local simulated reads and synthetic data are available. The Worker has no ND credentials, outbound networking or production routes.
 

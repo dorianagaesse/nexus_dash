@@ -15,8 +15,9 @@ test.describe("Private ND connector", () => {
     request,
     baseURL,
   }) => {
+    const chat = process.env.ND_MCP_MODE === "chat";
     test.skip(
-      process.env.ND_MCP_MODE !== "write" || !!process.env.PLAYWRIGHT_BASE_URL,
+      (!chat && process.env.ND_MCP_MODE !== "write") || !!process.env.PLAYWRIGHT_BASE_URL,
       "Use disposable local PostgreSQL only"
     );
     test.setTimeout(120000);
@@ -37,7 +38,7 @@ test.describe("Private ND connector", () => {
       code_challenge_method: "S256",
       code_challenge: createHash("sha256").update(verifier).digest("base64url"),
       state: "local-opaque-state",
-      scope: "project:read task:read task:write epic:read offline_access",
+      scope: `project:read task:read ${chat ? "task:execute" : "task:write"} epic:read offline_access`,
     });
     await page.route(redirectUri + "**", (route) =>
       route.fulfill({ contentType: "text/plain", body: "OAuth test callback" })
@@ -50,8 +51,10 @@ test.describe("Private ND connector", () => {
     async function connect(projectId = project.id, writes = true) {
       await page.goto("/connect/authorize?" + params);
       await page.getByRole("combobox").selectOption(projectId);
-      await expect(page.getByLabel(/Propose task/)).not.toBeChecked();
-      if (writes) await page.getByLabel(/Propose task/).check();
+      await expect(
+        page.getByLabel(chat ? /Create tasks and change/ : /Propose task/)
+      ).not.toBeChecked();
+      if (writes) await page.getByLabel(chat ? /Create tasks and change/ : /Propose task/).check();
       await page.getByLabel(/Stay connected/).check();
       await page.getByRole("button", { name: "Allow access" }).click();
       await page.waitForURL(redirectUri + "**");
@@ -101,42 +104,78 @@ test.describe("Private ND connector", () => {
         .name
     ).toBe("nexusdash");
     const catalog = (await (await rpc("tools/list")).json()).result.tools;
-    expect(catalog.some((tool: { name: string }) => tool.name === "propose_create")).toBe(true);
+    expect(catalog.some((tool: { name: string }) => tool.name === "propose_create")).toBe(!chat);
     expect(catalog.some((tool: { name: string }) => tool.name === "team_actions")).toBe(false);
     expect((await call("search_tasks")).items).toHaveLength(0);
     const create = { requestKey: "create1", title: "First hosted task", labels: ["feature"] };
-    const proposed = await call("propose_create", create);
-    expect(await prisma.task.count({ where: { projectId: project.id } })).toBe(0);
-    await approve(proposed.review);
-    const { reference } = await call("change_status", { requestKey: create.requestKey });
-    expect(reference).toMatch(/^ND-/);
-    expect((await call("propose_create", create)).status).toBe("applied");
-    expect((await call("search_tasks")).items).toEqual([
-      { reference, status: "Backlog", title: create.title },
-    ]);
-    const { revision } = await call("get_task", { reference });
-    const edit = { requestKey: "edit1", reference, revision, title: "Revised task" };
-    const stale = await call("propose_edit", { ...edit, requestKey: "stale" });
-    await approve((await call("propose_edit", edit)).review);
-    await page.goto(stale.review);
-    await expect(page.getByText(/no longer available/)).toBeVisible();
-    expect((await call("get_task", { reference })).labels).toEqual(["feature"]);
-    await approve(
-      (
-        await call("propose_move", {
-          requestKey: "move",
-          reference,
-          status: "Blocked",
-          blockedNote: "Waiting for review",
-        })
-      ).review
-    );
-    expect((await call("get_task", { reference })).status).toBe("Blocked");
-    const comment = { reference, requestKey: "comment", content: "Review requested" };
-    await approve((await call("propose_comment", comment)).review, "Cancel");
-    expect((await call("change_status", { requestKey: "comment" })).status).toBe("cancelled");
-    await approve((await call("propose_comment", { ...comment, requestKey: "send" })).review);
-    expect((await call("task_comments", { reference })).items).toHaveLength(1);
+    if (chat) {
+      expect(
+        catalog
+          .filter((t: { annotations: { readOnlyHint: boolean } }) => !t.annotations.readOnlyHint)
+          .map((t: { name: string }) => t.name)
+      ).toEqual(["create_task", "move_task"]);
+      await expect(call("propose_create", create)).rejects.toThrow("Tool unavailable");
+      const created = await call("create_task", create);
+      expect(created).toMatchObject({ status: "applied", action: "create_task" });
+      expect(created).not.toHaveProperty("review");
+      expect(await call("create_task", create)).toEqual(created);
+      await expect(call("create_task", { ...create, title: "Different title" })).rejects.toThrow(
+        "request_key_in_use"
+      );
+      const { reference } = created;
+      const task = await call("get_task", { reference });
+      const move = {
+        reference,
+        expectedUpdated: task.updated,
+        expectedStatus: task.status,
+        status: "Blocked",
+        requestKey: "block",
+      };
+      await expect(call("move_task", move)).rejects.toThrow("blocked_note_required");
+      const block = { ...move, blockedNote: "Pending review" };
+      const moved = await call("move_task", block);
+      expect(moved).toEqual({ status: "applied", action: "move_task", reference, lane: "Blocked" });
+      expect(await call("move_task", block)).toEqual(moved);
+      await expect(
+        call("move_task", { ...move, requestKey: "stale", status: "In Progress" })
+      ).rejects.toThrow("stale_task");
+      expect((await call("search_tasks")).items).toEqual([
+        { reference, title: create.title, status: "Blocked" },
+      ]);
+    } else {
+      const proposed = await call("propose_create", create);
+      expect(await prisma.task.count({ where: { projectId: project.id } })).toBe(0);
+      await approve(proposed.review);
+      const { reference } = await call("change_status", { requestKey: create.requestKey });
+      expect(reference).toMatch(/^ND-/);
+      expect((await call("propose_create", create)).status).toBe("applied");
+      expect((await call("search_tasks")).items).toEqual([
+        { reference, status: "Backlog", title: create.title },
+      ]);
+      const { revision } = await call("get_task", { reference });
+      const edit = { requestKey: "edit1", reference, revision, title: "Revised task" };
+      const stale = await call("propose_edit", { ...edit, requestKey: "stale" });
+      await approve((await call("propose_edit", edit)).review);
+      await page.goto(stale.review);
+      await expect(page.getByText(/no longer available/)).toBeVisible();
+      expect((await call("get_task", { reference })).labels).toEqual(["feature"]);
+      await approve(
+        (
+          await call("propose_move", {
+            requestKey: "move",
+            reference,
+            status: "Blocked",
+            blockedNote: "Waiting for review",
+          })
+        ).review
+      );
+      expect((await call("get_task", { reference })).status).toBe("Blocked");
+      const comment = { reference, requestKey: "comment", content: "Review requested" };
+      await approve((await call("propose_comment", comment)).review, "Cancel");
+      expect((await call("change_status", { requestKey: "comment" })).status).toBe("cancelled");
+      await approve((await call("propose_comment", { ...comment, requestKey: "send" })).review);
+      expect((await call("task_comments", { reference })).items).toHaveLength(1);
+    }
     const refresh = {
       resource,
       client_id: chatClient,
@@ -170,6 +209,7 @@ test.describe("Private ND connector", () => {
         (t: { annotations: { readOnlyHint: boolean } }) => t.annotations.readOnlyHint
       )
     ).toBe(true);
+    if (chat) await expect(call("create_task", create)).rejects.toThrow("Tool unavailable");
     await page.getByRole("button", { name: "Disconnect", exact: true }).click();
     await expect(page.getByText("No active connections.")).toBeVisible();
     expect((await rpc("tools/list")).status()).toBe(401);

@@ -22,6 +22,7 @@ export function authorization(params: URLSearchParams, config: ConnectorConfig) 
   const loopback = /^http:\/\/127\.0\.0\.1:([1-9]\d{0,4})\/callback$/.exec(redirectUri);
   if (
     !clientName(clientId) ||
+    (scopes.includes("task:execute") && clientId !== chatClient) ||
     (clientId === chatClient
       ? redirectUri !== "https://chatgpt.com/connector_platform_oauth_redirect"
       : !loopback || Number(loopback[1]) > 65535)

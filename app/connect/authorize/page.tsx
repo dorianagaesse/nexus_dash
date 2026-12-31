@@ -14,6 +14,8 @@ const labels: Record<string, string> = {
   "context:read": "Read context cards",
   "roadmap:read": "Read roadmap phases and milestones",
   "meeting:read": "Read open actions from team meetings",
+  "task:execute":
+    "Create tasks and change task status directly as me. ChatGPT controls prompts. NexusDash will not ask again.",
   "task:write": "Propose task changes for my approval in NexusDash",
   offline_access: "Stay connected for up to 30 days",
 };

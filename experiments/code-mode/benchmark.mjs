@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { getEncoding } from "js-tiktoken";
-import { cases, phases, select } from "./cases.mjs";
+import { cases, phases, select, filters } from "./cases.mjs";
 import { formatTaskSummaryLine } from "../../packages/nd-cli/src/format.mjs";
 
 const encoding = getEncoding("o200k_base");
@@ -25,6 +25,8 @@ const expected = {
 let id = 0;
 async function request(method, params = {}) {
   const res = await fetch("http://127.0.0.1:8793/mcp", {
+    redirect: "error",
+    signal: AbortSignal.timeout(15000),
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
     body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }),
@@ -44,7 +46,34 @@ assert.equal(
   ).result.serverInfo.name,
   "nd-synthetic"
 );
-const tool = (await request("tools/list")).result.tools[0];
+const [tool, baseline] = (await request("tools/list")).result.tools;
+assert.equal(baseline.name, "compact_read");
+assert.ok(baseline.annotations.readOnlyHint);
+function answer(name, { tasks, phases }) {
+  switch (name) {
+    case "lookup":
+      return tasks[0].title;
+    case "list":
+      return tasks.map((t) => t.reference);
+    case "empty":
+      return tasks.length;
+    case "overdue": {
+      const counts = {};
+      for (const t of tasks) {
+        const key = t.epic + "/" + t.assignee;
+        counts[key] = (counts[key] ?? 0) + 1;
+      }
+      return counts;
+    }
+    case "milestones":
+      return phases.map((p) => ({
+        phase: p.title,
+        refs: tasks.filter((t) => p.epics.includes(t.epic)).map((t) => t.reference),
+      }));
+    default:
+      throw Error("unknown question");
+  }
+}
 assert.ok(tool.annotations.readOnlyHint);
 assert.equal(
   (
@@ -56,9 +85,19 @@ assert.equal(
   -32602
 );
 for (const [name, code] of Object.entries(cases)) {
-  const times = [];
+  const times = [],
+    baselineTimes = [];
+  let compact;
   let payload;
   for (let i = 0; i < 6; i++) {
+    if (Object.hasOwn(expected, name)) {
+      const before = performance.now();
+      compact = (
+        await request("tools/call", { name: baseline.name, arguments: { scenario: name } })
+      ).result.structuredContent;
+      baselineTimes.push(Math.round(performance.now() - before));
+      assert.deepEqual(answer(name, compact), expected[name]);
+    }
     const start = performance.now();
     const { result } = await request("tools/call", {
       name: tool.name,
@@ -79,21 +118,10 @@ for (const [name, code] of Object.entries(cases)) {
     console.log(name, "denied");
     continue;
   }
-  // Lower-bound payload estimates assuming equivalent filtering on all paths.
-  const rows = select(
-    {
-      lookup: { take: 1 },
-      list: { take: 20 },
-      overdue: { overdue: true },
-      milestones: { status: "Blocked", overdue: true },
-      empty: { status: "Done" },
-    }[name]
-  );
+  // Compare one structured payload per call. The CLI column remains a projection.
+  const rows = select(filters[name]);
   const aggregate = ["overdue", "milestones"].includes(name);
   const extra = name === "milestones" ? count(phases) : 0;
-  const compact = rows.map(({ reference, title, status, epic, assignee }) =>
-    aggregate ? { reference, title, status, epic, assignee } : { reference, title, status }
-  );
   const cli = aggregate
     ? count(rows) + extra
     : count(rows.map((t, i) => formatTaskSummaryLine({ ...t, id: "synthetic-" + i })).join("\n"));
@@ -102,8 +130,11 @@ for (const [name, code] of Object.entries(cases)) {
   console.log({
     name,
     cli,
-    compact: count(compact) + extra,
-    workerInputAndResult: count(code) + count(payload.result),
+    compact: count(compact),
+    compactMedian: baselineTimes.slice(1).sort((a, b) => a - b)[2],
+    compactMax: Math.max(...baselineTimes.slice(1)),
+    workerResult: count(payload),
+    workerInputAndResult: count(code) + count(payload),
     workerReads: payload.calls,
     first,
     median: rest[2],
