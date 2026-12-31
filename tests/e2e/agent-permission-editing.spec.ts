@@ -2,6 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { prisma } from "../../lib/prisma";
 import { signInAsVerifiedUser } from "./helpers/auth-helpers";
 import { uniqueProjectName } from "./helpers/project-helpers";
+import { protectAgentReports } from "./helpers/agent-reporting";
+
+protectAgentReports();
 
 async function capturePermissions(page: Page, surface: string) {
   for (const [width, height, device] of [[1440, 1000, "desktop"], [390, 844, "mobile"]] as const) {

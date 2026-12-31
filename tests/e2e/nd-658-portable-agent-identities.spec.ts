@@ -7,6 +7,9 @@ import {
   openNewestProjectDashboard,
   uniqueProjectName,
 } from "./helpers/project-helpers";
+import { expectAgentResponseOk, expectCredentialVisible, protectAgentReports } from "./helpers/agent-reporting";
+
+protectAgentReports();
 
 test("a new owner reauthorizes the same identity without reviving the previous owner's devices", async ({
   page,
@@ -38,7 +41,7 @@ test("a new owner reauthorizes the same identity without reviving the previous o
         canMoveTasksToDone: false,
       },
     });
-    expect(authorized.ok(), await authorized.text()).toBeTruthy();
+    expectAgentResponseOk(authorized, "Authorize device");
     const { pairingCode } = await authorized.json();
     const paired = await request.post("/api/auth/agent/runtime", {
       data: {
@@ -48,7 +51,7 @@ test("a new owner reauthorizes the same identity without reviving the previous o
         proof: pairingCode,
       },
     });
-    expect(paired.ok(), await paired.text()).toBeTruthy();
+    expectAgentResponseOk(paired, "Pair device");
     const { runtimeCredential } = await paired.json();
     const started = await request.post("/api/auth/agent/runtime", {
       data: {
@@ -59,7 +62,7 @@ test("a new owner reauthorizes the same identity without reviving the previous o
         client: "Codex",
       },
     });
-    expect(started.ok(), await started.text()).toBeTruthy();
+    expectAgentResponseOk(started, "Start runtime session");
     return { ...(await started.json()), runtimeCredential };
   };
   const oldSession = await pairAndStart(page.request);
@@ -95,7 +98,7 @@ test("a new owner reauthorizes the same identity without reviving the previous o
       headers: { Authorization: `Bearer ${freshSession.accessToken}` },
       data: { title: "Same actor, new authorization" },
     });
-    expect(taskResponse.ok(), await taskResponse.text()).toBeTruthy();
+    expectAgentResponseOk(taskResponse, "Create task");
     expect((await taskResponse.json()).task.createdBy.id).toBe(identityId);
     const oldMembership = await prisma.projectMembership.findFirstOrThrow({
       where: { projectId: project.id, userId: previousOwnerId },
@@ -103,7 +106,7 @@ test("a new owner reauthorizes the same identity without reviving the previous o
     const transferredBack = await newPage.request.post(`${root}/ownership/transfer`, {
       data: { newOwnerMembershipId: oldMembership.id, previousOwnerLeaves: false },
     });
-    expect(transferredBack.ok(), await transferredBack.text()).toBeTruthy();
+    expectAgentResponseOk(transferredBack, "Transfer project back");
     const oldRead = await page.request.get(`${root}/tasks`, {
       headers: { Authorization: `Bearer ${oldSession.accessToken}` },
     });
@@ -145,7 +148,7 @@ test("portable identities enforce runtime bindings, live grants and independent 
     request: APIRequestContext = page.request
   ) => {
     const response = await request.post(`${root}/agent-identities`, { data });
-    expect(response.ok(), await response.text()).toBeTruthy();
+    expectAgentResponseOk(response, "Manage agent identity");
     return response.json();
   };
   const runtime = (data: Record<string, unknown>) =>
@@ -193,9 +196,10 @@ test("portable identities enforce runtime bindings, live grants and independent 
       })
     ).status()
   ).toBe(401);
-  expect(JSON.stringify(identities)).not.toMatch(
-    /secretHash|tokenHash|pairingHash/
-  );
+  expect(
+    /secretHash|tokenHash|pairingHash/.test(JSON.stringify(identities)),
+    "Identity listing omits credential hashes"
+  ).toBe(false);
   await panel.getByRole("button", { name: "Advanced & legacy", exact: true }).click();
   await panel.getByText("Authorize a device", { exact: true }).click();
   await panel.getByLabel("Device name", { exact: true }).fill("Laptop one");
@@ -211,17 +215,19 @@ test("portable identities enforce runtime bindings, live grants and independent 
   await panel.getByRole("button", { name: "Generate pairing code" }).click();
   const code = panel.locator("[data-pairing-code]");
   await expect(panel.getByRole("button", { name: "Copy pairing command", exact: true })).toBeVisible();
-  await expect(code).toBeVisible();
-  await expect(panel.locator("pre")).toContainText(
-    `--base ${new URL(page.url()).origin}`
-  );
+  await expectCredentialVisible(code);
   const pairingValue = await code.innerText();
+  const expectedBase = `--base ${new URL(page.url()).origin}`;
+  await expect.poll(async () => {
+    const command = await panel.locator("pre").innerText();
+    return command.includes(expectedBase) && !command.includes(pairingValue);
+  }, "Pairing command uses the current origin and omits the code").toBe(true);
   const paired = await runtime({
     operation: "pair",
     identityId: oscar.id,
     proof: pairingValue,
   });
-  expect(paired.ok(), await paired.text()).toBeTruthy();
+  expectAgentResponseOk(paired, "Pair device");
   const first = await paired.json();
   expect(
     (
@@ -275,7 +281,7 @@ test("portable identities enforce runtime bindings, live grants and independent 
       proof,
       client,
     });
-    expect(response.ok(), await response.text()).toBeTruthy();
+    expectAgentResponseOk(response, "Start runtime session");
     return response.json();
   };
   const one = await start(first.runtimeCredential, oscar.id, "Codex");
@@ -299,7 +305,7 @@ test("portable identities enforce runtime bindings, live grants and independent 
       assignee: { kind: "agent", id: oscar.id },
     },
   });
-  expect(taskResponse.ok(), await taskResponse.text()).toBeTruthy();
+  expectAgentResponseOk(taskResponse, "Create task");
   const { task } = await taskResponse.json();
   expect(task.createdBy.id).toBe(oscar.id);
   const posted = await page.request.post(`${root}/tasks/${task.id}/comments`, {
@@ -350,7 +356,7 @@ test("portable identities enforce runtime bindings, live grants and independent 
       },
     }
   );
-  expect(mentioned.ok(), await mentioned.text()).toBeTruthy();
+  expectAgentResponseOk(mentioned, "Post mention");
   const status = (session: { accessToken: string }, value = "Done") =>
     page.request.post(`${root}/tasks/${task.id}/status`, {
       headers: headers(session),

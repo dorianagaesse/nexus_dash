@@ -3,6 +3,7 @@ import { prisma } from "../../lib/prisma";
 import { signInAsVerifiedUser } from "./helpers/auth-helpers";
 import { uniqueProjectName } from "./helpers/project-helpers";
 import { copyAndCloseAgentKey } from "./helpers/agent-access-helpers";
+import { expectAgentResponseOk, expectCredentialVisible, protectAgentReports } from "./helpers/agent-reporting";
 
 let projectId: string | null = null;
 let ownerId: string | null = null;
@@ -11,7 +12,7 @@ async function createWorkspace(page: Page) {
   const response = await page.request.post("/api/projects", {
     data: { name: uniqueProjectName("nd655-agent-access") },
   });
-  expect(response.ok(), await response.text()).toBeTruthy();
+  expectAgentResponseOk(response, "Create workspace");
   projectId = (await response.json()).project.id;
   await page.goto(`/projects/${projectId}`);
   return `/api/projects/${projectId}/agent-access`;
@@ -38,6 +39,9 @@ test.afterEach(async ({ page }) => {
   }
 });
 
+// Include errors from the cleanup request in the worker's redaction pass.
+protectAgentReports();
+
 test("ND-655: readable directory, focused management flows, and independent completion permissions", async ({
   page,
 }) => {
@@ -50,7 +54,7 @@ test("ND-655: readable directory, focused management flows, and independent comp
     ["Revoked worker", ["task:write"]],
   ] as const) {
     const response = await page.request.post(path, { data: { label, scopes } });
-    expect(response.ok(), await response.text()).toBeTruthy();
+    expectAgentResponseOk(response, "Issue agent credential");
     const { credential } = await response.json();
     if (label.endsWith("worker"))
       await prisma.apiCredential.update({
@@ -139,15 +143,18 @@ test("ND-655: readable directory, focused management flows, and independent comp
     name: `API key for ${longName}`,
     exact: true,
   });
-  await expect(key).toBeVisible();
-  await expect(key).toBeFocused();
+  await expectCredentialVisible(key);
+  await expect.poll(
+    () => key.evaluate((input) => document.hasFocus() && document.activeElement === input),
+    "Issued API key has focus"
+  ).toBe(true);
   await page.screenshot({ path: ".tmp/nd655-issued-key.png", mask: [key] });
   await expect(creation).toHaveCount(0);
   const originalKey = await key.inputValue();
   await page.keyboard.press("Escape");
-  await expect(key).toBeVisible();
+  await expectCredentialVisible(key);
   await page.mouse.click(2, 2);
-  await expect(key).toBeVisible();
+  await expectCredentialVisible(key);
   await expect(page.getByRole("button", { name: "Close API key", exact: true })).toHaveCount(0);
   await copyAndCloseAgentKey(page);
   await expect(key).toHaveCount(0);
@@ -186,8 +193,8 @@ test("ND-655: readable directory, focused management flows, and independent comp
   await details
     .getByRole("button", { name: `Rotate key for ${longName}`, exact: true })
     .click();
-  await expect(key).toBeVisible();
-  expect(await key.inputValue()).not.toBe(originalKey);
+  await expectCredentialVisible(key);
+  expect((await key.inputValue()) !== originalKey, "API key changed").toBe(true);
   expect(
     (
       await page.request.post("/api/auth/agent/token", {
@@ -384,9 +391,9 @@ test("ND-655: load recovery and action-specific errors stay in their focused flo
   await creation
     .getByRole("button", { name: "Create credential", exact: true })
     .click();
-  await expect(
+  await expectCredentialVisible(
     page.getByRole("textbox", { name: "API key for Retry worker", exact: true })
-  ).toBeVisible();
+  );
   await copyAndCloseAgentKey(page);
   await expect(
     page.getByRole("textbox", { name: "API key for Retry worker", exact: true })
@@ -448,9 +455,9 @@ test("ND-655: load recovery and action-specific errors stay in their focused flo
   await details
     .getByRole("button", { name: "Rotate key for Retry worker", exact: true })
     .click();
-  await expect(
+  await expectCredentialVisible(
     page.getByRole("textbox", { name: "API key for Retry worker", exact: true })
-  ).toBeVisible();
+  );
   await copyAndCloseAgentKey(page);
 });
 
@@ -464,7 +471,7 @@ test("ND-655: copy and close waits for the clipboard and recovers from failure",
     await creation.getByLabel("Agent name", { exact: true }).fill(label);
     await creation.getByRole("button", { name: "Create credential", exact: true }).click();
     const key = page.getByRole("textbox", { name: `API key for ${label}`, exact: true });
-    await expect(key).toBeVisible();
+    await expectCredentialVisible(key);
     return key;
   };
   const denyCopy = () => page.evaluate(() => {
@@ -478,7 +485,7 @@ test("ND-655: copy and close waits for the clipboard and recovers from failure",
   await denyCopy();
   await page.getByRole("button", { name: "Copy and close", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Could not copy");
-  await expect(key).toBeVisible();
+  await expectCredentialVisible(key);
   expect((await key.inputValue()) === secret).toBe(true);
   await expect(page.getByRole("button", { name: "Close after manual copy", exact: true })).toBeVisible();
 
@@ -494,9 +501,9 @@ test("ND-655: copy and close waits for the clipboard and recovers from failure",
   });
   await page.getByRole("button", { name: "Copy and close", exact: true }).click();
   await expect(page.getByRole("button", { name: "Copying…", exact: true })).toBeDisabled();
-  await expect(key).toBeVisible();
+  await expectCredentialVisible(key);
   await page.keyboard.press("Escape");
-  await expect(key).toBeVisible();
+  await expectCredentialVisible(key);
   await page.evaluate(() => (window as Window & { nd655FinishCopy: () => void }).nd655FinishCopy());
   await expect(key).toHaveCount(0);
   expect(await page.evaluate((expected) =>

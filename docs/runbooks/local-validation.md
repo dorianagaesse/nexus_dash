@@ -129,6 +129,34 @@ Record the actual provider and transcripts separately from synthetic client
 labels. The `Native Agent Identity` workflow supplies reproducible headless
 Linux vault setup and a separate native macOS Keychain check.
 
+### Agent credential test reports
+
+Playwright includes assertion messages in HTML reports even on success.
+Use `expectAgentResponseOk` with an operation label for issuance and delegation
+requests. Compare sensitive values before calling `expect` so failures only
+show a boolean or status code. Keep one-time URLs out of navigation titles.
+
+Call `protectAgentReports()` from `tests/e2e/helpers/agent-reporting.ts` in
+specs that handle credentials. It disables automatic traces, screenshots,
+videos and failure page snapshots for those specs. Keep manual screenshots
+masked and attach only selected non-secret fields.
+
+Connection errors can include authorization, cookie and preview bypass headers.
+The helper redacts them before Playwright writes `error-context.md`. Keep
+`redact-request-headers.ts` first in the reporter list so even caught errors
+are scrubbed from HTML steps. A CLI `--reporter` override replaces that list.
+The PW_TEST_REPORTER environment variable appends another reporter.
+Protected specs stop before issuing credentials if an artifact reporter
+runs without the redactor. For console output alone, `--reporter=list`,
+`line`, `dot` and `null` are supported. Tracing must stay off in protected
+specs. These protections do not filter arbitrary console output or manual
+attachments. Use `putSignedUpload` for direct storage uploads to keep signed
+URLs out of step titles and avoid forwarding app-only headers.
+
+Run `npm test -- tests/scripts/agent-reporting.test.ts` to check the list
+output, decoded HTML report and failure attachments against synthetic
+headers during a local connection reset and retry.
+
 ## App + Database Through Docker Compose
 
 To run the full app and local Postgres through Docker Compose:

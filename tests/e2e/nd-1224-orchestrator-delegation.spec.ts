@@ -1,6 +1,13 @@
 import crypto from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { signInAsVerifiedUser } from "./helpers/auth-helpers";
+import {
+  expectAgentError,
+  expectAgentResponseOk,
+  protectAgentReports,
+} from "./helpers/agent-reporting";
+
+protectAgentReports();
 
 const sha256Hex = (value: string) =>
   crypto.createHash("sha256").update(value).digest("hex");
@@ -12,7 +19,7 @@ test("ND-1224: orchestrator runtime bearer delegates strict-subset worker and pa
   const created = await page.request.post("/api/projects", {
     data: { name: "ND1224 Delegation E2E" },
   });
-  expect(created.ok(), await created.text()).toBeTruthy();
+  expectAgentResponseOk(created, "Create project");
   const { project } = await created.json();
   const identitiesEndpoint = `/api/projects/${project.id}/agent-identities`;
   const delegateEndpoint = `/api/projects/${project.id}/agent-identities/delegate`;
@@ -27,12 +34,12 @@ test("ND-1224: orchestrator runtime bearer delegates strict-subset worker and pa
       },
     }
   );
-  expect(legacyCreated.ok(), await legacyCreated.text()).toBeTruthy();
+  expectAgentResponseOk(legacyCreated, "Issue legacy API key");
   const { apiKey } = await legacyCreated.json();
   const legacyTokenRes = await page.request.post("/api/auth/agent/token", {
     headers: { Authorization: `ApiKey ${apiKey}` },
   });
-  expect(legacyTokenRes.ok(), await legacyTokenRes.text()).toBeTruthy();
+  expectAgentResponseOk(legacyTokenRes, "Exchange legacy API key");
   const { accessToken: legacyBearer } = await legacyTokenRes.json();
 
   const legacyDelegateRes = await page.request.post(delegateEndpoint, {
@@ -44,9 +51,7 @@ test("ND-1224: orchestrator runtime bearer delegates strict-subset worker and pa
     },
   });
   expect(legacyDelegateRes.status()).toBe(403);
-  expect(await legacyDelegateRes.json()).toEqual({
-    error: "runtime-session-required",
-  });
+  expectAgentError(await legacyDelegateRes.json(), "runtime-session-required");
 
   // 2. Owner creates Oscar orchestrator with canDelegateIdentities=true and pairs a device.
   const oscarScopes = ["project:read", "task:read", "task:write"];
@@ -59,7 +64,7 @@ test("ND-1224: orchestrator runtime bearer delegates strict-subset worker and pa
       canDelegateIdentities: true,
     },
   });
-  expect(oscarCreated.ok(), await oscarCreated.text()).toBeTruthy();
+  expectAgentResponseOk(oscarCreated, "Create orchestrator");
   const { identityId: oscarId } = await oscarCreated.json();
 
   const authDev = await page.request.post(identitiesEndpoint, {
@@ -71,7 +76,7 @@ test("ND-1224: orchestrator runtime bearer delegates strict-subset worker and pa
       canMoveTasksToDone: false,
     },
   });
-  expect(authDev.ok(), await authDev.text()).toBeTruthy();
+  expectAgentResponseOk(authDev, "Authorize device");
   const { pairingCode } = await authDev.json();
 
   const paired = await page.request.post("/api/auth/agent/runtime", {
@@ -82,7 +87,7 @@ test("ND-1224: orchestrator runtime bearer delegates strict-subset worker and pa
       proof: pairingCode,
     },
   });
-  expect(paired.ok(), await paired.text()).toBeTruthy();
+  expectAgentResponseOk(paired, "Pair device");
   const { runtimeCredential: oscarProof } = await paired.json();
 
   const oscarSessionRes = await page.request.post("/api/auth/agent/runtime", {
@@ -94,7 +99,7 @@ test("ND-1224: orchestrator runtime bearer delegates strict-subset worker and pa
       client: "Codex Orchestrator",
     },
   });
-  expect(oscarSessionRes.ok(), await oscarSessionRes.text()).toBeTruthy();
+  expectAgentResponseOk(oscarSessionRes, "Start orchestrator session");
   const { accessToken: oscarBearer } = await oscarSessionRes.json();
 
   // 3. Omitted scopes (400) and equal scopes (403) are rejected.
@@ -116,7 +121,7 @@ test("ND-1224: orchestrator runtime bearer delegates strict-subset worker and pa
     },
   });
   expect(equalRes.status()).toBe(403);
-  expect(await equalRes.json()).toEqual({ error: "delegation-scope-exceeded" });
+  expectAgentError(await equalRes.json(), "delegation-scope-exceeded");
 
   // 4. Strict-subset delegation succeeds (201).
   const delegatedRes = await page.request.post(delegateEndpoint, {
@@ -144,7 +149,7 @@ test("ND-1224: orchestrator runtime bearer delegates strict-subset worker and pa
       client: "nd CLI (ds-1)",
     },
   });
-  expect(workerStartRes.ok(), await workerStartRes.text()).toBeTruthy();
+  expectAgentResponseOk(workerStartRes, "Start worker session");
   const { accessToken: workerBearer, sessionId: workerSessionId } =
     await workerStartRes.json();
 
@@ -174,9 +179,7 @@ test("ND-1224: orchestrator runtime bearer delegates strict-subset worker and pa
     },
   });
   expect(grandchildRes.status()).toBe(403);
-  expect(await grandchildRes.json()).toEqual({
-    error: "delegation-depth-exceeded",
-  });
+  expectAgentError(await grandchildRes.json(), "delegation-depth-exceeded");
 
   // 6. Owner deactivates Oscar -> worker's already-issued bearer, renew, AND start all fail closed (401)!
   const deactivateRes = await page.request.post(identitiesEndpoint, {

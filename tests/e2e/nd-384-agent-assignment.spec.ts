@@ -8,6 +8,9 @@ import {
   openNewestProjectDashboard,
   uniqueProjectName,
 } from "./helpers/project-helpers";
+import { protectAgentReports } from "./helpers/agent-reporting";
+
+protectAgentReports();
 
 test("agent assignment persists credential identity with audit history and inactive states", async ({
   page,

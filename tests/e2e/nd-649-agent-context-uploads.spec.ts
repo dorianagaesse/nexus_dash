@@ -3,6 +3,9 @@ import { prisma } from "../../lib/prisma";
 import { saveAttachmentFile } from "../../lib/attachment-storage";
 import { signInAsVerifiedUser } from "./helpers/auth-helpers";
 import { uniqueProjectName } from "./helpers/project-helpers";
+import { protectAgentReports, putSignedUpload } from "./helpers/agent-reporting";
+
+protectAgentReports();
 
 test("agent context attachments retain credential identity through revocation and deletion", async ({ page }) => {
   const userId = await signInAsVerifiedUser(page);
@@ -39,8 +42,7 @@ test("agent context attachments retain credential identity through revocation an
     if (target.ok()) {
       const { upload } = await target.json();
       storageKey = upload.storageKey;
-      const put = await page.request.put(upload.uploadUrl, { headers: upload.headers, data: bytes });
-      expect(put.ok()).toBeTruthy();
+      await putSignedUpload(upload, bytes);
     } else {
       // Local storage has no signed PUT endpoint; seed the same stored bytes.
       expect(process.env.PLAYWRIGHT_BASE_URL).toBeFalsy();

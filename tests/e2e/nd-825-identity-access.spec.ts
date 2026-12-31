@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { signInAsVerifiedUser } from "./helpers/auth-helpers";
+import { expectAgentResponseOk, protectAgentReports } from "./helpers/agent-reporting";
+
+protectAgentReports();
 
 test("owners manage active sessions and confirm device revocation with keyboard access", async ({ page }, testInfo) => {
   await signInAsVerifiedUser(page);
@@ -8,7 +11,8 @@ test("owners manage active sessions and confirm device revocation with keyboard 
   const endpoint = `/api/projects/${project.id}/agent-identities`;
   const manage = async (data: Record<string, unknown>) => {
     const response = await page.request.post(endpoint, { data });
-    expect(response.ok(), await response.text()).toBeTruthy(); return response.json();
+    expectAgentResponseOk(response, "Manage agent identity");
+    return response.json();
   };
   const scopes = ["project:read", "task:read", "task:write"];
   const { identityId } = await manage({ operation: "create", name: "Oscar", scopes, canMoveTasksToDone: true });

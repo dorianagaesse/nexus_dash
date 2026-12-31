@@ -2,6 +2,9 @@ import { expect, test } from "@playwright/test";
 
 import { signInAsVerifiedUser } from "./helpers/auth-helpers";
 import { uniqueProjectName } from "./helpers/project-helpers";
+import { protectAgentReports } from "./helpers/agent-reporting";
+
+protectAgentReports();
 
 test("agent pair edits preserve other edges and read back from both endpoints", async ({ page }) => {
   await signInAsVerifiedUser(page);

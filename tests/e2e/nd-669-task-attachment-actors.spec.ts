@@ -3,6 +3,9 @@ import { prisma } from "../../lib/prisma";
 import { saveAttachmentFile } from "../../lib/attachment-storage";
 import { signInAsVerifiedUser } from "./helpers/auth-helpers";
 import { uniqueProjectName } from "./helpers/project-helpers";
+import { protectAgentReports, putSignedUpload } from "./helpers/agent-reporting";
+
+protectAgentReports();
 
 test("task links and files preserve their actual uploader through credential deletion", async ({ page }) => {
   const userId = await signInAsVerifiedUser(page);
@@ -33,7 +36,7 @@ test("task links and files preserve their actual uploader through credential del
     if (target.ok()) {
       const { upload } = await target.json();
       storageKey = upload.storageKey;
-      expect((await page.request.put(upload.uploadUrl, { headers: upload.headers, data: bytes })).ok()).toBeTruthy();
+      await putSignedUpload(upload, bytes);
     } else {
       expect(process.env.PLAYWRIGHT_BASE_URL).toBeFalsy();
       expect(target.status()).toBe(400);

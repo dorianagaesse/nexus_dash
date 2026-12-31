@@ -9,6 +9,9 @@ import {
   openNewestProjectDashboard,
   uniqueProjectName,
 } from "./helpers/project-helpers";
+import { expectCredentialVisible, protectAgentReports } from "./helpers/agent-reporting";
+
+protectAgentReports();
 
 test("ND-539: meeting notes default to private, hide from other members and agents, and allow only the creator to toggle public/private", async ({
   browser,
@@ -39,7 +42,7 @@ test("ND-539: meeting notes default to private, hide from other members and agen
   const apiKeyInput = page.locator(
     `input[aria-label="API key for ${agentLabel}"]`
   );
-  await expect(apiKeyInput).toBeVisible();
+  await expectCredentialVisible(apiKeyInput);
   const apiKey = await apiKeyInput.inputValue();
   expect(apiKey.length).toBeGreaterThan(0);
   await copyAndCloseAgentKey(page);

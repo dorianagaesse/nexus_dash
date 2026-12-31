@@ -11949,6 +11949,14 @@ Low-value entries to avoid going forward:
   (3 skipped), coverage thresholds (95.33% lines / 88.11% branches), and build
   passed. Normalized the affected Prisma model's formatting.
 
+## 2026-12-30 - Protect Playwright agent reports (audit TB16)
+
+- A local synthetic probe reproduced a dummy value in a passing assertion title, a navigation subtitle and failure diagnostics.
+- Replaced raw response and CLI output diagnostics with operation labels, status codes and boolean checks. Disabled automatic recordings and failure snapshots in the affected browser specs.
+- Repeated the probe with a passing case, a deliberate failure and a retry. The marker was absent from list output, decoded HTML report data and failure attachments. No trace was retained.
+- On December 31, a loopback connection reset exposed synthetic headers in Playwright call logs, including a failed step after the test replaced the error. Added redaction before worker attachments and report generation and a regression covering the original failure and retry.
+- Extended protection to 28 credential-bearing specs. Tested signed upload URLs, CLI and environment reporter overrides, and locator failures on a synthetic credential form. The protected cases kept diagnostic failures and omitted synthetic secrets from list output, HTML step data and failure attachments.
+
 ## 2026-11-05 - User-selected agent credentials
 
 - Updated AGENTS.md and the agent workflow runbook to require explicitly asking

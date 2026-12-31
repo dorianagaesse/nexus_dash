@@ -4,6 +4,9 @@ import { saveAttachmentFile } from "../../lib/attachment-storage";
 import { taskUploadStorageOwnerId } from "../../lib/task-attachment-actor";
 import { signInAsVerifiedUser } from "./helpers/auth-helpers";
 import { uniqueProjectName } from "./helpers/project-helpers";
+import { protectAgentReports, putSignedUpload } from "./helpers/agent-reporting";
+
+protectAgentReports();
 
 test("unpublished task files belong to a human or a single credential, including concurrent binding", async ({ page }) => {
   const userId = await signInAsVerifiedUser(page);
@@ -30,7 +33,7 @@ test("unpublished task files belong to a human or a single credential, including
       if (target.ok()) {
         const { upload } = await target.json();
         key = upload.storageKey;
-        expect((await page.request.put(upload.uploadUrl, { headers: upload.headers, data: bytes })).ok()).toBeTruthy();
+        await putSignedUpload(upload, bytes);
       } else {
         expect(process.env.PLAYWRIGHT_BASE_URL).toBeFalsy();
         expect(target.status()).toBe(400);

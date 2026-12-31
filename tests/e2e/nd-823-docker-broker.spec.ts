@@ -7,6 +7,9 @@ import { DockerBroker, docker } from "../../scripts/agent-runtime/docker-broker.
 import { pairDevice, bindingKey, openRuntime } from "../../scripts/agent-runtime/client.mjs";
 import { createVault } from "../../scripts/agent-runtime/vault.mjs";
 import { signInAsVerifiedUser } from "./helpers/auth-helpers";
+import { protectAgentReports } from "./helpers/agent-reporting";
+
+protectAgentReports();
 
 // Explicit opt-in: this test creates only named disposable Docker resources.
 test("Docker executions retain actor identity with independent, isolated sessions", async ({ page }, testInfo) => {
@@ -71,7 +74,7 @@ test("Docker executions retain actor identity with independent, isolated session
     const second = await readBinding(1);
     expect(first.identityId).toBe(identityId);
     expect(first.sessionId).not.toBe(second.sessionId);
-    expect(first.capability).not.toBe(second.capability);
+    expect(first.capability !== second.capability, "Capabilities differ").toBe(true);
     expect((await readBinding(2)).identityId).toBe(nova.identityId);
     expect(JSON.parse(await request(0)).tasks).toEqual([]);
     const task = JSON.parse(await request(0, "POST", `/api/projects/${project.id}/tasks`, JSON.stringify({ title: "Docker actor contribution" })));
@@ -81,8 +84,10 @@ test("Docker executions retain actor identity with independent, isolated session
     if (process.getuid) expect(inspect.Config.User).toBe(`${process.getuid()}:${process.getgid()}`);
     expect(inspect.Mounts).toHaveLength(1);
     expect(inspect.Mounts[0].Destination).toBe("/run/nd-agent");
-    expect(inspect.Config.Env.join(" ")).not.toContain(pairingCode);
-    for (const proof of secrets.values()) expect(JSON.stringify(inspect)).not.toContain(proof);
+    expect(inspect.Config.Env.join(" ").includes(pairingCode), "Environment omits pairing code").toBe(false);
+    for (const proof of secrets.values()) {
+      expect(JSON.stringify(inspect).includes(proof), "Container metadata omits device proof").toBe(false);
+    }
     await expect(docker(["exec", names[0], "test", "-e", "/var/run/docker.sock"])).rejects.toThrow();
     await expect(docker(["exec", names[0], "test", "-e", `/run/worker-${names[1]}/binding.json`])).rejects.toThrow();
     // One session is ended by the owner; polling must never resurrect it.
