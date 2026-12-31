@@ -156,6 +156,12 @@ test("portable identities enforce runtime bindings, live grants and independent 
   await page.getByRole("button", { name: "Agent access", exact: true }).click();
   const panel = page.getByRole("region", { name: "Agent identities" });
   await panel.getByRole("button", { name: "New identity" }).click();
+  await expect(panel.getByText("Reserved capabilities")).toHaveCount(0);
+  const editTasks = panel.getByLabel("Tasks edit", { exact: true });
+  await expect(editTasks).toBeHidden();
+  await panel.getByText("Customize permissions", { exact: true }).click();
+  await expect(editTasks).toBeChecked();
+  await panel.getByText("Customize permissions", { exact: true }).click();
   await panel.getByLabel("Name", { exact: true }).fill("Oscar");
   await panel.getByLabel("Descriptive labels (optional)").fill("Orchestrator");
   await panel.getByLabel("Descriptive labels (optional)").press("Enter");

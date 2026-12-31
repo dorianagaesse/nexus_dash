@@ -886,7 +886,16 @@ outside this contract.
 ## Portable agent identities
 
 Owners manage persistent identities, device grants and concurrent sessions in
-Project Settings → Agent access. Pair each authorized origin/project/identity
+Project Settings → Agent access. Choose **New identity** and choose a permission card.
+Open **Customize permissions** to adjust individual grants.
+Under **Advanced permissions**, you can allow an agent to create temporary
+agent identities for up to 24 hours. This is off by default.
+Select an identity to review its permissions and devices.
+Expand **Connect standalone nd CLI & agent skill** for the commands to run
+on each laptop. **Advanced & legacy** contains activity, pairing codes,
+identity deactivation and legacy API credentials.
+
+Pair each authorized origin/project/identity
 once into the OS vault. An independent broker then lets an already-running
 terminal or IDE client open an explicit session through `nd-agent.mjs session`,
 without an ND parent wrapper or MCP. Each invocation retains its own session

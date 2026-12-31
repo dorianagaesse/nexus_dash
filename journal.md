@@ -12571,6 +12571,16 @@ checks and required gates are rerun; exact evidence is recorded in PR #693.
 - Added `canDelegateIdentities` (default `false`, owner-only) and `delegatedByCredentialId` self-relation on `ApiCredential` (`20261227010000_nd1224_orchestrator_delegation`), with live parent liveness/scope/Done ceiling enforcement and cascade session termination on parent deactivation in `lib/services/agent-runtime-service.ts`.
 - Added `POST /api/projects/{projectId}/agent-identities/delegate` (`app/api/projects/[projectId]/agent-identities/delegate/route.ts`), OpenAPI spec entry in `lib/agent-onboarding.ts`, owner UI toggle + delegated badge in `components/project-dashboard/agent-identities-panel.tsx`, and `nd delegate --name WORKER --as PROFILE` in `@nexusdash/nd-cli` `v0.3.0` (`packages/nd-cli/src/commands/delegate.mjs`, `packages/nd-cli/skill/SKILL.md`).
 
+## 2026-12-29 - Agent access layout
+
+Grouped permissions above devices, made CLI setup expandable per identity and moved deactivation under Advanced & legacy. Added regression checks for switching agents during setup.
+
+Preview feedback led to a focused creation form with a compact permission summary and no reserved schedule controls.
+
+## 2026-12-30 - Identity permissions
+
+Replaced the preset dropdown with radio cards and moved temporary identity creation under Advanced permissions. The collapsed summary indicates when delegation is enabled.
+
 ## 2026-12-30 - Local fleet replay harness
 
 - Added synthetic tool-failure cases, offline controls and a subscription-only

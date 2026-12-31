@@ -269,16 +269,21 @@ describe("AgentIdentitiesPanel device grants", () => {
   });
   test("keeps the displayed preset in sync with current grants and custom edits", async () => {
     await click(button("New identity"));
-    const preset = container.querySelector<HTMLSelectElement>("select")!;
-    expect(preset.value).toBe("read-write");
-    await act(async () => {
-      preset.value = "read-only";
-      preset.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    expect(preset.value).toBe("read-only");
+    const selectedPreset = () => container.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.value;
+    expect(selectedPreset()).toBe("read-write");
+    await click(container.querySelector<HTMLInputElement>('input[value="read-only"]')!);
+    expect(selectedPreset()).toBe("read-only");
+    expect(input("Task Write").checked).toBe(false);
     await click(input("Task Read"));
-    expect(preset.value).toBe("custom");
-    expect(preset.querySelector<HTMLOptionElement>('option[value="custom"]')?.disabled).toBe(true);
+    expect(selectedPreset()).toBeUndefined();
+    expect(container.textContent).toContain("Custom permissions selected");
+    const delegation = input("Allow this agent to create temporary agent identities");
+    const advanced = delegation.closest("details")!;
+    expect(advanced.open).toBe(false);
+    expect(delegation.checked).toBe(false);
+    await click(advanced.querySelector("summary")!);
+    await click(delegation);
+    expect(advanced.querySelector("summary")!.textContent).toContain("delegation enabled");
   });
 
   test("constrained attention grants show neither an empty module table nor reserved disclosure", async () => {
@@ -304,6 +309,10 @@ describe("AgentIdentitiesPanel device grants", () => {
       cliSection!.compareDocumentPosition(devicesSection!) &
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
+    const setup = cliSection!.querySelector("details")!;
+    expect(setup.open).toBe(false);
+    await click(setup.querySelector("summary")!);
+    expect(setup.open).toBe(true);
     expect(cliSection!.textContent).toContain("nd skill install");
     expect(cliSection!.querySelector('a[href$="/api/cli/skill"]')).not.toBeNull();
 
@@ -314,6 +323,7 @@ describe("AgentIdentitiesPanel device grants", () => {
     )!;
     expect(advancedToggle.getAttribute("aria-expanded")).toBe("false");
     expect(advancedPanel.hidden).toBe(true);
+    expect(advancedPanel.textContent).toContain("Deactivate identity");
 
     await click(advancedToggle);
     expect(advancedToggle.getAttribute("aria-expanded")).toBe("true");
@@ -354,6 +364,7 @@ describe("AgentIdentitiesPanel device grants", () => {
       container.querySelectorAll<HTMLButtonElement>("button")
     ).find((element) => element.textContent?.includes("Nova"))!;
     await click(novaBtn);
+    expect(cliSection!.querySelector("details")!.open).toBe(false);
 
     await act(async () => {
       resolveCopy();
