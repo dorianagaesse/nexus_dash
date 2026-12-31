@@ -4522,6 +4522,12 @@ Use it for important implementation milestones, blockers, validation runs, and r
   focus ring. CHANGELOG v0.52.0 bullet records the keyboard-operable viewer
   cards and archive focus treatment.
 
+# 2026-12-30 - TB77b Kanban query expectations
+
+- Confirmed both Kanban query tests expected the same fields. Shared one
+  literal in the test file and kept each query's authorization and filter
+  assertions independent of the production projection.
+
 # 2026-09-02 - TASK-381 PR #459: bounded Kanban lanes reconciled onto current main
 
 - Re-reconciled `feature/task-381-bounded-kanban-lanes` with `origin/main`
