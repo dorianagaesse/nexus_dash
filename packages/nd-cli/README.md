@@ -46,6 +46,8 @@ nd task status ND-950 "In Progress"
 
 ## Command reference
 
+Use `--help` or `-h` before or after a command's arguments to see its usage without running it. For example, `nd card attachment delete card1 file1 --help` leaves the attachment in place. Use `--` to pass the remaining arguments literally, as in `nd actors search -- --help`.
+
 Every command accepts `--profile NAME` and `--json` where output is meaningful.
 
 | Area | Commands |
@@ -62,7 +64,7 @@ Every command accepts `--profile NAME` and `--json` where output is meaningful.
 | Delegation | `nd delegate --name WORKER --as PROFILE --scopes s1,s2 [--ttl 8h] [--label LABEL] [--allow-done]` |
 | Raw API | `nd api <METHOD> <path> [--body JSON \| --body-file FILE]` |
 
-First-class commands cover all 59 documented project-scoped operations in the agent API v1 OpenAPI document (plus task comment deletion, which the API supports but the document does not yet list). `nd api` forwards any other method and path under the project scope, so no endpoint is out of reach. Run `nd <command> --help` for per-command flags, or `nd --version` to check the installed version (`nd` also warns once on `stderr` when the server advertises a newer CLI release via `x-nexusdash-cli-version`).
+First-class commands cover all 59 documented project-scoped operations in the agent API v1 OpenAPI document (plus task comment deletion, which the API supports but the document does not yet list). `nd api` forwards any other method and path under the project scope, so no endpoint is out of reach. Run `nd --version` to check the installed version (`nd` also warns once on `stderr` when the server advertises a newer CLI release via `x-nexusdash-cli-version`).
 
 ## Identity selection granularity
 

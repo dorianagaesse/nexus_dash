@@ -5,12 +5,28 @@ import type { KanbanTask, ProjectEpicOption } from "@/components/kanban-board-ty
 import type { TaskColumns } from "@/components/kanban-board-utils";
 import {
   NO_EPIC_FILTER_VALUE,
-  buildKanbanSearchRevision,
+  haveSearchableTasksChanged,
   filterKanbanColumns,
   taskMatchesKanbanFilters,
 } from "@/components/kanban/kanban-filter-utils";
 import { useKanbanTaskSearch } from "@/components/kanban/use-kanban-task-search";
 import { TASK_STATUSES } from "@/lib/task-status";
+
+// Keep a snapshot only while searching. Starting a search needs no comparison:
+// the query itself triggers the first request. Adjust state during render so
+// a changed revision cancels any in-flight search in the same commit.
+function useSearchRevision(tasks: KanbanTask[] | null) {
+  const [snapshot, setSnapshot] = useState({ tasks, revision: 0 });
+  const changed = useMemo(
+    () => tasks && snapshot.tasks && tasks !== snapshot.tasks &&
+      haveSearchableTasksChanged(snapshot.tasks, tasks),
+    [tasks, snapshot.tasks]
+  );
+  if (changed || (tasks === null) !== (snapshot.tasks === null)) {
+    setSnapshot({ tasks, revision: snapshot.revision + (changed ? 1 : 0) });
+  }
+  return String(snapshot.revision);
+}
 
 /** Keeps filter selections, search invalidation and lane/archive visibility together. */
 export function useKanbanFilters({
@@ -61,10 +77,7 @@ export function useKanbanFilters({
     [archivedDoneTasks, columns]
   );
 
-  const searchableTaskRevision = useMemo(
-    () => buildKanbanSearchRevision(allTasks),
-    [allTasks]
-  );
+  const searchableTaskRevision = useSearchRevision(taskSearchQuery.trim() ? allTasks : null);
   const {
     normalizedQuery: normalizedTaskSearchQuery,
     searchTaskIds: effectiveSearchTaskIds,

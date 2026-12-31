@@ -1,6 +1,63 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 
+async function verifyPairingDeletion(runtime, userId, requestId, installHash) {
+  // Use an owner without unrelated task authorship restrictions on deletion.
+  const projectId = `project_${userId}`;
+  const identityId = `identity_${userId}`;
+  const deviceId = `device_${userId}`;
+  await runtime.query(
+    `INSERT INTO "Project" (id, "ownerId", name, "updatedAt")
+     VALUES ($1, $2, 'CLI pairing deletion', now())`,
+    [projectId, userId]
+  );
+  await runtime.query(
+    `INSERT INTO "ApiCredential" (id, "projectId", "createdByUserId", "identityMode", label, "publicId", "secretHash", "updatedAt")
+     VALUES ($1, $2, $3, true, 'Pairing fixture', $4, 'disabled:runtime-only', now())`,
+    [identityId, projectId, userId, `id_${userId}`]
+  );
+  await runtime.query(
+    `INSERT INTO "AgentRuntimeDevice" (id, "identityId", "authorizedByUserId", name, scopes, "pairingExpiresAt", "expiresAt", "authorizedAt")
+     VALUES ($1, $2, $3, 'Laptop', ARRAY['task_read']::"ApiCredentialScope"[], now(), now() + interval '90 days', now())`,
+    [deviceId, identityId, userId]
+  );
+  await runtime.query(
+    `INSERT INTO "AgentRuntimeCredential" (id, "deviceId", "tokenHash", "expiresAt")
+     VALUES ($1, $2, $3, now() + interval '90 days')`,
+    [`proof_${userId}`, deviceId, installHash]
+  );
+  for (const [table, parentId] of [
+    ["AgentRuntimeDevice", deviceId],
+    ["User", userId],
+    ["Project", projectId],
+  ]) {
+    for (const state of ["pending", "approved", "expired", "delivered", "expired-delivered"]) {
+      await runtime.query("SAVEPOINT pairing_deletion");
+      if (state !== "pending") {
+        const approved = await runtime.query(
+          `UPDATE "AgentCliPairingRequest"
+              SET "approvedAt" = now() - interval '2 minutes',
+                  "approvedByUserId" = $2, "approvedDeviceId" = $3,
+                  "expiresAt" = CASE WHEN $4 THEN now() - interval '1 minute' ELSE "expiresAt" END,
+                  "deliveredAt" = CASE WHEN $5 THEN now() - interval '90 seconds' END
+            WHERE id = $1`,
+          [requestId, userId, deviceId, state.startsWith("expired"), state.endsWith("delivered")]
+        );
+        assert.equal(approved.rowCount, 1);
+      }
+      const deleted = await runtime.query(`DELETE FROM "${table}" WHERE id = $1`, [parentId]);
+      assert.equal(deleted.rowCount, 1, `delete ${table} with ${state} request`);
+      const remaining = await runtime.query(
+        'SELECT id FROM "AgentCliPairingRequest" WHERE id = $1',
+        [requestId]
+      );
+      assert.equal(remaining.rowCount, state === "pending" ? 1 : 0, `${table} / ${state}`);
+      await runtime.query("ROLLBACK TO SAVEPOINT pairing_deletion");
+      await runtime.query("RELEASE SAVEPOINT pairing_deletion");
+    }
+  }
+}
+
 export async function verifyAgentRuntimeIsolation({
   admin,
   runtime,
@@ -218,15 +275,29 @@ export async function verifyAgentRuntimeIsolation({
     [cliRequestId, cliUserCodeHash, cliPollHash, cliProofHashA]
   );
   try {
-    await expectRlsViolation(
-      () =>
-        runtimeTransaction(ids.ownerA, () =>
-          runtime.query(
-            `UPDATE "AgentCliPairingRequest" SET "installSecretHash" = $2 WHERE id = $1`,
-            [cliRequestId, cliProofHashB]
-          )
-        ),
-      "immutable CLI pairing installSecretHash"
+    for (const field of ["userCodeHash", "pollSecretHash", "installSecretHash"]) {
+      await expectRlsViolation(
+        () =>
+          runtimeTransaction(ids.ownerA, () =>
+            runtime.query(
+              `UPDATE "AgentCliPairingRequest" SET "${field}" = $2 WHERE id = $1`,
+              [cliRequestId, cliProofHashB]
+            )
+          ),
+        `immutable CLI pairing ${field}`
+      );
+    }
+    await assert.rejects(
+      runtimeTransaction(ids.ownerA, () =>
+        runtime.query(
+          'UPDATE "AgentCliPairingRequest" SET "approvedAt" = now() WHERE id = $1',
+          [cliRequestId]
+        )
+      ),
+      { code: "23514", constraint: "AgentCliPairingRequest_decision_check" }
+    );
+    await runtimeTransaction(ids.outsider, () =>
+      verifyPairingDeletion(runtime, ids.outsider, cliRequestId, cliProofHashA)
     );
 
     await runtimeTransaction(ids.ownerA, async () => {

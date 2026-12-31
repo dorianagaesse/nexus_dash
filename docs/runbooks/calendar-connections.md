@@ -23,9 +23,15 @@ read-only CalendarList scopes.
 ## Compatibility
 
 `GET` and `PATCH /api/account/settings/google-calendar` resolve the default
-connection/write target. `DELETE` disconnects that default connection. New
-clients use `/api/account/calendar-connections`, per-connection sync/delete,
-and `/api/account/calendar-preferences`.
+connection/write target. `DELETE` disconnects only the active Google default.
+Without one, it returns `not-connected` and leaves other accounts untouched.
+If the user changes defaults or reconnects while Google processes revocation,
+cleanup preserves the new connection and its preferences. An unreadable
+refresh token still triggers local cleanup with `unconfirmed` status. A
+database failure identifying the default fails the request before revocation.
+
+New clients use `/api/account/calendar-connections`, per-connection
+sync/delete, and `/api/account/calendar-preferences`.
 
 ## Recovery
 

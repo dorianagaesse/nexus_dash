@@ -20,7 +20,7 @@ afterEach(() => {
   }
 });
 
-function auditPayload(counts: Record<string, number>) {
+function auditPayload(counts: Record<string, unknown>) {
   return {
     auditReportVersion: 2,
     metadata: {
@@ -76,7 +76,10 @@ describe("check-npm-audit", () => {
     const file = join(dir, "audit.json");
     writeFileSync(file, JSON.stringify(auditPayload({})));
 
-    const { result, status, summary } = runAudit(dir, file, "production");
+    const { result, status, summary } = runAudit(dir, file, "production", [
+      "--npm-exit",
+      "0",
+    ]);
 
     expect(result.status).toBe(0);
     expect(result.stderr).toBe("");
@@ -103,7 +106,10 @@ describe("check-npm-audit", () => {
     const file = join(dir, "audit.json");
     writeFileSync(file, JSON.stringify(auditPayload({ high: 4, moderate: 2, total: 6 })));
 
-    const { result, status, summary } = runAudit(dir, file, "full");
+    const { result, status, summary } = runAudit(dir, file, "full", [
+      "--npm-exit",
+      "1",
+    ]);
 
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("informational");
@@ -167,14 +173,60 @@ describe("check-npm-audit", () => {
     expect(result.stderr).toContain("no metadata.vulnerabilities");
   });
 
-  test("fails closed on an unexpected npm exit code", () => {
+  test("rejects empty counts even when npm exits with findings", () => {
+    const dir = createDir();
+    const file = join(dir, "audit.json");
+    writeFileSync(file, JSON.stringify({ metadata: { vulnerabilities: {} } }));
+
+    const { result, status, summary } = runAudit(dir, file, "production", [
+      "--npm-exit",
+      "1",
+    ]);
+
+    expect(result.status).toBe(2);
+    expect(result.stdout).not.toContain("clean");
+    expect(status.kind).toBe("scanner-error");
+    expect(summary).toContain("scanner error");
+  });
+
+  test.each(["info", "low", "moderate", "high", "critical", "total"])(
+    "requires the %s count in full-tree reports",
+    (key) => {
+      const dir = createDir();
+      const file = join(dir, "audit.json");
+      writeFileSync(file, JSON.stringify(auditPayload({ [key]: undefined })));
+
+      const { result, status } = runAudit(dir, file, "full");
+
+      expect(result.status).toBe(2);
+      expect(status.kind).toBe("scanner-error");
+      expect(status.message).toContain(`metadata.vulnerabilities.${key}`);
+    }
+  );
+
+  test.each(["0", null, -1, 0.5, Number.MAX_SAFE_INTEGER + 1])(
+    "rejects an invalid high count of %j",
+    (high) => {
+      const dir = createDir();
+      const file = join(dir, "audit.json");
+      writeFileSync(file, JSON.stringify(auditPayload({ high })));
+
+      const { result, status } = runAudit(dir, file, "production");
+
+      expect(result.status).toBe(2);
+      expect(status.kind).toBe("scanner-error");
+      expect(status.message).toContain("metadata.vulnerabilities.high");
+    }
+  );
+
+  test.each(["7", "invalid", ""])("rejects npm exit code %j", (code) => {
     const dir = createDir();
     const file = join(dir, "audit.json");
     writeFileSync(file, JSON.stringify(auditPayload({})));
 
-    const { result } = runAudit(dir, file, "production", ["--npm-exit", "7"]);
+    const { result } = runAudit(dir, file, "production", ["--npm-exit", code]);
 
     expect(result.status).toBe(2);
-    expect(result.stderr).toContain("unexpected code 7");
+    expect(result.stderr).toContain(`unexpected code ${code}`);
   });
 });

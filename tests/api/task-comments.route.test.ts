@@ -54,6 +54,8 @@ import {
   GET,
   POST,
 } from "@/app/api/projects/[projectId]/tasks/[taskId]/comments/route";
+import { PATCH } from "@/app/api/projects/[projectId]/tasks/[taskId]/comments/[commentId]/route";
+import * as commentService from "@/lib/services/project-task-comment-service";
 
 async function readJson(response: Response): Promise<Record<string, unknown>> {
   return (await response.json()) as Record<string, unknown>;
@@ -983,6 +985,35 @@ describe("task comments route", () => {
       error: "task-comment-mention-invalid",
     });
     expect(prismaMock.taskComment.create).not.toHaveBeenCalled();
+  });
+
+  test.each(["POST", "PATCH"])("%s caps agent selections before filtering and preserves duplicates", async (method) => {
+    const handler = method === "POST" ? POST : PATCH;
+    const service = method === "POST"
+      ? vi.spyOn(commentService, "createTaskCommentForProject")
+      : vi.spyOn(commentService, "updateTaskCommentForProject");
+    service.mockResolvedValueOnce({ ok: false, status: 404, error: "task-not-found" });
+    try {
+      const agentMentionSelections = [
+        { credentialId: " bot " }, { credentialId: 42 }, { credentialId: " " },
+        ...Array(45).fill(null),
+        { credentialId: "bot" },
+        { credentialId: " last " },
+        { credentialId: "outside" },
+      ];
+      await handler(
+        new Request("https://nexusdash.test", {
+          method,
+          body: JSON.stringify({ content: "Comment", agentMentionSelections }),
+        }) as never,
+        { params: Promise.resolve({ projectId: "p", taskId: "t", commentId: "c" }) }
+      );
+      expect(service).toHaveBeenCalledWith(expect.objectContaining({
+        agentMentionSelections: [{ credentialId: "bot" }, { credentialId: "bot" }, { credentialId: "last" }],
+      }));
+    } finally {
+      service.mockRestore();
+    }
   });
 
   test("POST forwards agent mention selections and persists tagged-agent events", async () => {

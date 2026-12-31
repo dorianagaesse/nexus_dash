@@ -128,6 +128,7 @@ async function renderGrid(
     onSelectTask?: (task: KanbanTask) => void;
     relatedTaskGraph?: Map<string, string[]>;
     titleOverride?: string;
+    deadlineDate?: string;
   } = {}
 ) {
   const columns = createEmptyColumns<KanbanTask>();
@@ -140,6 +141,11 @@ async function renderGrid(
   }
   columns["In Progress"] = [createTask("3", "In Progress")];
   columns.Done = [createTask("4", "Done")];
+  if (options.deadlineDate) {
+    for (const task of Object.values(columns).flat()) {
+      task.deadlineDate = options.deadlineDate;
+    }
+  }
   const archivedTask = {
     ...createTask("5", "Done"),
     archivedAt: "2026-08-29T09:00:00.000Z",
@@ -184,6 +190,20 @@ describe("KanbanColumnsGrid bounded lanes", () => {
     "[&::-webkit-scrollbar-thumb]:rounded-full",
     "[&::-webkit-scrollbar-thumb]:bg-[rgba(148,163,184,0.52)]",
   ];
+
+  test("shares one UTC deadline formatter across cards during a synchronous render", async () => {
+    const { container, root } = createRenderer();
+    const constructor = vi.spyOn(Intl, "DateTimeFormat");
+    try {
+      await renderGrid(root, { deadlineDate: "2024-02-29" });
+      expect(container.querySelectorAll('[aria-label^="Deadline "]')).toHaveLength(4);
+      expect(constructor.mock.calls.filter(([, options]) => options?.timeZone === "UTC"))
+        .toHaveLength(1);
+    } finally {
+      constructor.mockRestore();
+      await act(async () => root.unmount());
+    }
+  });
 
   test("keeps lane metadata and archive controls outside named task scrollers", async () => {
     const { container, root } = createRenderer();

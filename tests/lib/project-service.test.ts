@@ -65,6 +65,91 @@ import {
 } from "@/lib/services/project-service";
 import { RESOURCE_TYPE_CONTEXT_CARD } from "@/lib/resource-type";
 
+const expectedKanbanTaskInclude = {
+  _count: {
+    select: {
+      comments: true,
+    },
+  },
+  attachments: {
+    where: { isCommentDraft: false },
+    orderBy: [{ createdAt: "desc" }],
+  },
+  blockedFollowUps: {
+    orderBy: [{ createdAt: "desc" }],
+  },
+  outgoingRelations: {
+    select: {
+      rightTask: {
+        select: {
+          id: true,
+          title: true,
+          status: true,
+          archivedAt: true,
+        },
+      },
+    },
+  },
+  incomingRelations: {
+    select: {
+      leftTask: {
+        select: {
+          id: true,
+          title: true,
+          status: true,
+          archivedAt: true,
+        },
+      },
+    },
+  },
+  createdByUser: {
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      username: true,
+      usernameDiscriminator: true,
+      avatarSeed: true,
+    },
+  },
+  updatedByUser: {
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      username: true,
+      usernameDiscriminator: true,
+      avatarSeed: true,
+    },
+  },
+  assigneeUser: {
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      username: true,
+      usernameDiscriminator: true,
+      avatarSeed: true,
+    },
+  },
+  assigneeAssignedByUser: {
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      username: true,
+      usernameDiscriminator: true,
+      avatarSeed: true,
+    },
+  },
+  epic: {
+    select: {
+      id: true,
+      name: true,
+    },
+  },
+};
+
 describe("project-service", () => {
   const actorUserId = "user-1";
 
@@ -341,90 +426,7 @@ describe("project-service", () => {
         },
       },
       orderBy: [{ status: "asc" }, { position: "asc" }, { createdAt: "asc" }],
-      include: {
-        _count: {
-          select: {
-            comments: true,
-          },
-        },
-        attachments: {
-          where: { isCommentDraft: false },
-          orderBy: [{ createdAt: "desc" }],
-        },
-        blockedFollowUps: {
-          orderBy: [{ createdAt: "desc" }],
-        },
-        outgoingRelations: {
-          select: {
-            rightTask: {
-              select: {
-                id: true,
-                title: true,
-                status: true,
-                archivedAt: true,
-              },
-            },
-          },
-        },
-        incomingRelations: {
-          select: {
-            leftTask: {
-              select: {
-                id: true,
-                title: true,
-                status: true,
-                archivedAt: true,
-              },
-            },
-          },
-        },
-        createdByUser: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            username: true,
-            usernameDiscriminator: true,
-            avatarSeed: true,
-          },
-        },
-        updatedByUser: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            username: true,
-            usernameDiscriminator: true,
-            avatarSeed: true,
-          },
-        },
-        assigneeUser: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            username: true,
-            usernameDiscriminator: true,
-            avatarSeed: true,
-          },
-        },
-        assigneeAssignedByUser: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            username: true,
-            usernameDiscriminator: true,
-            avatarSeed: true,
-          },
-        },
-        epic: {
-          select: {
-            id: true,
-            name: true,
-          },
-        },
-      },
+      include: expectedKanbanTaskInclude,
     });
   });
 
@@ -958,90 +960,7 @@ describe("project-service", () => {
             ],
           },
         },
-        include: {
-          _count: {
-            select: {
-              comments: true,
-            },
-          },
-          attachments: {
-            where: { isCommentDraft: false },
-            orderBy: [{ createdAt: "desc" }],
-          },
-          blockedFollowUps: {
-            orderBy: [{ createdAt: "desc" }],
-          },
-          outgoingRelations: {
-            select: {
-              rightTask: {
-                select: {
-                  id: true,
-                  title: true,
-                  status: true,
-                  archivedAt: true,
-                },
-              },
-            },
-          },
-          incomingRelations: {
-            select: {
-              leftTask: {
-                select: {
-                  id: true,
-                  title: true,
-                  status: true,
-                  archivedAt: true,
-                },
-              },
-            },
-          },
-          createdByUser: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-              username: true,
-              usernameDiscriminator: true,
-              avatarSeed: true,
-            },
-          },
-          updatedByUser: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-              username: true,
-              usernameDiscriminator: true,
-              avatarSeed: true,
-            },
-          },
-          assigneeUser: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-              username: true,
-              usernameDiscriminator: true,
-              avatarSeed: true,
-            },
-          },
-          assigneeAssignedByUser: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-              username: true,
-              usernameDiscriminator: true,
-              avatarSeed: true,
-            },
-          },
-          epic: {
-            select: {
-              id: true,
-              name: true,
-            },
-          },
-        },
+        include: expectedKanbanTaskInclude,
       });
       expect(prismaMock.task.updateMany).not.toHaveBeenCalled();
     });

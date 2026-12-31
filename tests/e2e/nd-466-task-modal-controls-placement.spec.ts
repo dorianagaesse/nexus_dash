@@ -28,12 +28,6 @@ function boxesIntersect(first: Box, second: Box): boolean {
   );
 }
 
-async function requireBox(locator: Locator, label: string): Promise<Box> {
-  const box = await locator.boundingBox();
-  expect(box, `${label} has no layout box`).not.toBeNull();
-  return box as Box;
-}
-
 async function assertServingLocalBuild(page: Page) {
   if (process.env.PLAYWRIGHT_BASE_URL) {
     return;
@@ -141,19 +135,33 @@ async function expectControlsAnchoredAtTopRight(dialog: Locator) {
   await expect(optionsButton).toBeVisible();
   await expect(closeButton).toBeVisible();
 
-  const dialogBox = await requireBox(dialog, "task dialog");
-  const titleBox = await requireBox(dialog.locator("h3").first(), "task title");
-  const assigneeBox = await requireBox(
-    dialog.locator("[data-task-assignee-badge='true']"),
-    "assignee row"
-  );
+  // Reloading comments after assignment can recenter the dialog between
+  // Playwright calls. Measure the dialog and its contents in the same frame.
+  const { dialogBox, titleBox, assigneeBox, optionsBox, closeBox } = await dialog.evaluate((root) => {
+    function measure(element: Element | null, label: string): Box {
+      if (!element?.getClientRects().length) {
+        throw new Error(`${label} has no layout box`);
+      }
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x, y, width, height };
+    }
 
-  for (const [name, locator] of [
-    ["overflow control", optionsButton],
-    ["close control", closeButton],
+    const badges = root.querySelectorAll("[data-task-assignee-badge='true']");
+    if (badges.length !== 1) throw new Error("Expected exactly one assignee row");
+
+    return {
+      dialogBox: measure(root, "task dialog"),
+      titleBox: measure(root.querySelector("h3"), "task title"),
+      assigneeBox: measure(badges[0], "assignee row"),
+      optionsBox: measure(root.querySelector("button[aria-label='Task options']"), "overflow control"),
+      closeBox: measure(root.querySelector("button[aria-label='Close task']"), "close control"),
+    };
+  });
+
+  for (const [name, box] of [
+    ["overflow control", optionsBox],
+    ["close control", closeBox],
   ] as const) {
-    const box = await requireBox(locator, name);
-
     // Anchored inside the modal's top-right corner band.
     expect(box.x + box.width, `${name} sits past the modal's right edge`).toBeLessThanOrEqual(
       dialogBox.x + dialogBox.width + 1

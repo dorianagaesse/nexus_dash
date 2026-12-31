@@ -1155,8 +1155,8 @@ model AgentCliPairingRequest {
   approvedDeviceId    String?             @unique
   createdAt           DateTime            @default(now())
 
-  approvedByUser User?               @relation("AgentCliPairingApprover", fields: [approvedByUserId], references: [id], onDelete: SetNull)
-  approvedDevice AgentRuntimeDevice? @relation("AgentCliPairingDevice", fields: [approvedDeviceId], references: [id], onDelete: SetNull)
+  approvedByUser User?               @relation("AgentCliPairingApprover", fields: [approvedByUserId], references: [id], onDelete: Cascade)
+  approvedDevice AgentRuntimeDevice? @relation("AgentCliPairingDevice", fields: [approvedDeviceId], references: [id], onDelete: Cascade)
 
   @@index([expiresAt])
   @@index([approvedByUserId])

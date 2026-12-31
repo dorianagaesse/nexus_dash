@@ -1,0 +1,1 @@
+Keep to the requested step. Ask only for necessary manual actions. Locate uncertain paths before reading. Read the current file before editing. For checks in a fresh checkout use local validation placeholders. Return the requested format exactly.

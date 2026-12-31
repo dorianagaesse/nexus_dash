@@ -398,6 +398,23 @@ describe("project roadmap routes", () => {
     });
   });
 
+  test("phase cleanup passes the empty precondition and reports a conflict", async () => {
+    roadmapServiceMock.deleteProjectRoadmapPhase.mockResolvedValueOnce({
+      ok: false, status: 409, error: "roadmap-phase-not-empty",
+    });
+    const response = await deleteRoadmapPhase(
+      new Request("http://localhost/api/projects/p1/roadmap/phases/phase-1?ifEmpty=true", {
+        method: "DELETE",
+      }) as never,
+      phaseParams("p1", "phase-1")
+    );
+    expect(roadmapServiceMock.deleteProjectRoadmapPhase).toHaveBeenCalledWith({
+      actorUserId: "user-1", projectId: "p1", phaseId: "phase-1", ifEmpty: true,
+    });
+    expect(response.status).toBe(409);
+    await expect(readJson(response)).resolves.toEqual({ error: "roadmap-phase-not-empty" });
+  });
+
   test("DELETE /api/projects/:projectId/roadmap/phases/:phaseId requires roadmap delete for agents", async () => {
     mockAgentAccess(["roadmap:write"]);
 

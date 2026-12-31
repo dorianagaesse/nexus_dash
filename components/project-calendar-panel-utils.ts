@@ -151,52 +151,31 @@ export function formatDayHeader(date: Date): string {
   });
 }
 
-export function formatEventTimeLabel(event: CalendarEventItem): string {
-  if (event.isAllDay) {
-    return "All day";
-  }
+// Scope the formatter to a render so the next render picks up local time zone changes.
+export function createEventTimeLabeler() {
+  let formatter: Intl.DateTimeFormat | undefined;
 
-  const startDate = new Date(event.start);
-  if (Number.isNaN(startDate.getTime())) {
-    return "";
-  }
+  return (event: CalendarEventItem) => {
+    if (event.isAllDay) {
+      return { startLabel: "All day", rangeLabel: "All day" };
+    }
 
-  const startLabel = startDate.toLocaleTimeString(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+    const start = new Date(event.start);
+    if (Number.isNaN(start.getTime())) {
+      return { startLabel: "", rangeLabel: "" };
+    }
 
-  if (!event.end) {
-    return startLabel;
-  }
-
-  const endDate = new Date(event.end);
-  if (Number.isNaN(endDate.getTime())) {
-    return startLabel;
-  }
-
-  const endLabel = endDate.toLocaleTimeString(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-
-  return `${startLabel} - ${endLabel}`;
-}
-
-export function formatEventStartTimeLabel(event: CalendarEventItem): string {
-  if (event.isAllDay) {
-    return "All day";
-  }
-
-  const startDate = new Date(event.start);
-  if (Number.isNaN(startDate.getTime())) {
-    return "";
-  }
-
-  return startDate.toLocaleTimeString(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+    formatter ??= new Intl.DateTimeFormat(undefined, {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const startLabel = formatter.format(start);
+    const end = event.end ? new Date(event.end) : null;
+    const rangeLabel = end && !Number.isNaN(end.getTime())
+      ? `${startLabel} - ${formatter.format(end)}`
+      : startLabel;
+    return { startLabel, rangeLabel };
+  };
 }
 
 export function formatHourLabel(hour: number): string {

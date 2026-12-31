@@ -7,9 +7,8 @@ import {
   CALENDAR_DAY_START_HOUR,
   CALENDAR_HOUR_CELL_HEIGHT_PX,
   CALENDAR_TOTAL_GRID_HEIGHT_PX,
+  createEventTimeLabeler,
   formatDayHeader,
-  formatEventStartTimeLabel,
-  formatEventTimeLabel,
   formatHourLabel,
   resolveCalendarVisualColor,
   toDateKey,
@@ -43,14 +42,22 @@ export function CalendarWeekGrid({
     );
   }
 
+  const labelEvent = createEventTimeLabeler();
+  const days = weekDays.map((day) => {
+    const dayKey = toDateKey(day);
+    const bucket = eventsByDay.get(dayKey);
+    return {
+      dayKey,
+      header: formatDayHeader(day),
+      allDayEvents: bucket?.allDay ?? [],
+      timedEvents: (bucket?.timed ?? []).map((event) => ({ event, ...labelEvent(event) })),
+    };
+  });
+
   return (
     <div className="space-y-3">
       <div className="space-y-3 md:hidden">
-        {weekDays.map((day) => {
-          const dayKey = toDateKey(day);
-          const dayBucket = eventsByDay.get(dayKey);
-          const allDayEvents = dayBucket?.allDay ?? [];
-          const timedEvents = dayBucket?.timed ?? [];
+        {days.map(({ dayKey, header, allDayEvents, timedEvents }) => {
           const dayEventCount = allDayEvents.length + timedEvents.length;
 
           return (
@@ -60,7 +67,7 @@ export function CalendarWeekGrid({
             >
               <header className="mb-3 flex items-center justify-between gap-2 border-b border-border/60 pb-2">
                 <p className="text-sm font-medium text-foreground">
-                  {formatDayHeader(day)}
+                  {header}
                 </p>
                 <span className="text-[11px] text-muted-foreground">
                   {dayEventCount} event{dayEventCount === 1 ? "" : "s"}
@@ -78,12 +85,12 @@ export function CalendarWeekGrid({
                     onOpenEditEventModal={onOpenEditEventModal}
                   />
                 ))}
-                {timedEvents.map((event) => (
+                {timedEvents.map(({ event, rangeLabel }) => (
                   <MobileCalendarEventCard
                     canWrite={canWrite}
                     key={`${event.calendarSourceId}:${event.id}`}
                     event={event}
-                    label={formatEventTimeLabel(event)}
+                    label={rangeLabel}
                     onOpenEventDetails={onOpenEventDetails}
                     onOpenEditEventModal={onOpenEditEventModal}
                   />
@@ -107,11 +114,7 @@ export function CalendarWeekGrid({
             <div className="pt-1 text-[11px] font-medium text-muted-foreground">
               All day
             </div>
-            {weekDays.map((day) => {
-              const dayKey = toDateKey(day);
-              const dayBucket = eventsByDay.get(dayKey);
-              const allDayEvents = dayBucket?.allDay ?? [];
-
+            {days.map(({ dayKey, header, allDayEvents }) => {
               return (
                 <section
                   key={`all-day-${dayKey}`}
@@ -119,7 +122,7 @@ export function CalendarWeekGrid({
                 >
                   <header className="mb-2 border-b border-border/60 pb-1.5">
                     <p className="text-xs font-medium text-foreground">
-                      {formatDayHeader(day)}
+                      {header}
                     </p>
                   </header>
                   <div className="space-y-1">
@@ -174,11 +177,7 @@ export function CalendarWeekGrid({
               )}
             </div>
 
-            {weekDays.map((day) => {
-              const dayKey = toDateKey(day);
-              const dayBucket = eventsByDay.get(dayKey);
-              const timedEvents = dayBucket?.timed ?? [];
-
+            {days.map(({ dayKey, timedEvents }) => {
               return (
                 <section
                   key={`timed-${dayKey}`}
@@ -202,7 +201,7 @@ export function CalendarWeekGrid({
                     }
                   )}
 
-                  {timedEvents.map((event) => {
+                  {timedEvents.map(({ event, startLabel, rangeLabel }) => {
                     const layout = buildTimedEventLayout(event);
                     if (!layout) {
                       return null;
@@ -210,7 +209,7 @@ export function CalendarWeekGrid({
 
                     const isCompactEvent =
                       layout.heightPx < CALENDAR_COMPACT_EVENT_HEIGHT_PX;
-                    const eventTitle = `${event.summary} - ${formatEventTimeLabel(event)} - ${event.calendarName} (${event.accountLabel})`;
+                    const eventTitle = `${event.summary} - ${rangeLabel} - ${event.calendarName} (${event.accountLabel})`;
                     const style = {
                       top: `${layout.topPx}px`,
                       height: `${layout.heightPx}px`,
@@ -247,7 +246,7 @@ export function CalendarWeekGrid({
                               {event.summary}
                             </p>
                             <span className="shrink-0 text-[10px] text-muted-foreground">
-                              {formatEventStartTimeLabel(event)}
+                              {startLabel}
                             </span>
                             {canWrite && event.writable ? (
                               <button
@@ -270,7 +269,7 @@ export function CalendarWeekGrid({
                                 {event.summary}
                               </p>
                               <p className="truncate text-[10px] text-muted-foreground">
-                                {formatEventTimeLabel(event)}
+                                {rangeLabel}
                               </p>
                               <p className="truncate text-[10px] text-muted-foreground">
                                 {event.calendarName}
@@ -315,7 +314,7 @@ function DesktopAllDayEventChip({
   onOpenEventDetails: (event: CalendarEventItem) => void;
   onOpenEditEventModal: (event: CalendarEventItem) => void;
 }) {
-  const eventTitle = `${event.summary} - ${formatEventTimeLabel(event)} - ${event.calendarName} (${event.accountLabel})`;
+  const eventTitle = `${event.summary} - All day - ${event.calendarName} (${event.accountLabel})`;
   const visualColor = resolveCalendarVisualColor(
     event.calendarSourceId,
     event.calendarColor

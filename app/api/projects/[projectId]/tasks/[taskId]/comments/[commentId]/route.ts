@@ -9,40 +9,11 @@ import { startServerTiming } from "@/lib/observability/server-timing";
 import { recordProjectActivityEventVersion } from "@/lib/project-activity-event-response";
 import { withProjectActivityVersionHeader } from "@/lib/project-activity-version";
 import { updateTaskCommentForProject } from "@/lib/services/project-task-comment-service";
+import { parseAgentMentionSelections } from "@/lib/task-comment";
 
 interface TaskCommentUpdateRequestBody {
   content?: unknown;
   agentMentionSelections?: unknown;
-}
-
-function parseAgentMentionSelections(
-  value: unknown
-): Array<{ credentialId: string }> {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-
-  const selections: Array<{ credentialId: string }> = [];
-
-  for (const entry of value.slice(0, 50)) {
-    if (!entry || typeof entry !== "object") {
-      continue;
-    }
-
-    const candidate = entry as Record<string, unknown>;
-    const credentialId =
-      typeof candidate.credentialId === "string"
-        ? candidate.credentialId.trim()
-        : "";
-
-    if (!credentialId) {
-      continue;
-    }
-
-    selections.push({ credentialId });
-  }
-
-  return selections;
 }
 
 export async function PATCH(

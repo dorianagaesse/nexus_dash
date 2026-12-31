@@ -2,7 +2,6 @@
 
 import {
   type MouseEvent,
-  type RefObject,
   useEffect,
   useRef,
   useState,
@@ -13,7 +12,7 @@ import { createPortal } from "react-dom";
 import { AgentAvatar } from "@/components/ui/agent-avatar";
 import { Skeleton, SkeletonStatus } from "@/components/ui/skeleton";
 import { UserAvatar } from "@/components/ui/user-avatar";
-import { buildAgentMentionToken, getActiveMentionTrigger } from "@/lib/mention";
+import { buildAgentMentionToken } from "@/lib/mention";
 import { cn } from "@/lib/utils";
 
 export interface MentionAutocompleteMember {
@@ -537,140 +536,4 @@ export function MentionAutocomplete({
   }
 
   return panel;
-}
-
-/**
- * Hook to detect @mention query in a text input and provide cursor position.
- * Returns the query string (without @) and cursor position for autocomplete.
- */
-export function useMentionAutocomplete(
-  text: string,
-  cursorPosition: number,
-  targetRef: RefObject<HTMLTextAreaElement | HTMLInputElement | null>
-): MentionAutocompleteState {
-  const [mentionState, setMentionState] = useState<MentionAutocompleteState>({
-    isActive: false,
-    query: "",
-    startIndex: -1,
-    position: null,
-  });
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    const trigger = getActiveMentionTrigger(text, cursorPosition);
-    if (!trigger) {
-      setMentionState({
-        isActive: false,
-        query: "",
-        startIndex: -1,
-        position: null,
-      });
-      return;
-    }
-
-    const target = targetRef.current;
-    if (!target) {
-      setMentionState({
-        isActive: false,
-        query: "",
-        startIndex: -1,
-        position: null,
-      });
-      return;
-    }
-
-    const position = getEditableTextCaretPosition(target, cursorPosition);
-    if (!position) {
-      setMentionState({
-        isActive: false,
-        query: "",
-        startIndex: -1,
-        position: null,
-      });
-      return;
-    }
-
-    setMentionState({
-      isActive: true,
-      query: trigger.query,
-      startIndex: trigger.startIndex,
-      position,
-    });
-  }, [text, cursorPosition, targetRef]);
-
-  return mentionState;
-}
-
-function getEditableTextCaretPosition(
-  target: HTMLTextAreaElement | HTMLInputElement,
-  cursorPosition: number
-): { top: number; left: number } | null {
-  if (typeof document === "undefined") {
-    return null;
-  }
-
-  const computedStyle = window.getComputedStyle(target);
-  const mirror = document.createElement("div");
-  const styleProperties = [
-    "boxSizing",
-    "width",
-    "height",
-    "paddingTop",
-    "paddingRight",
-    "paddingBottom",
-    "paddingLeft",
-    "borderTopWidth",
-    "borderRightWidth",
-    "borderBottomWidth",
-    "borderLeftWidth",
-    "fontFamily",
-    "fontSize",
-    "fontWeight",
-    "fontStyle",
-    "letterSpacing",
-    "textTransform",
-    "lineHeight",
-    "textIndent",
-    "textAlign",
-    "tabSize",
-  ] as const;
-
-  mirror.style.position = "absolute";
-  mirror.style.visibility = "hidden";
-  mirror.style.pointerEvents = "none";
-  mirror.style.whiteSpace =
-    target instanceof HTMLTextAreaElement ? "pre-wrap" : "pre";
-  mirror.style.overflowWrap = "break-word";
-  mirror.style.top = "0";
-  mirror.style.left = "-9999px";
-  mirror.style.overflow = "hidden";
-
-  for (const property of styleProperties) {
-    mirror.style[property] = computedStyle[property];
-  }
-
-  const textBeforeCursor = target.value.slice(0, cursorPosition);
-  const marker = document.createElement("span");
-  marker.textContent = "\u200b";
-  mirror.textContent = textBeforeCursor;
-  mirror.append(marker);
-  document.body.append(mirror);
-
-  const targetRect = target.getBoundingClientRect();
-  const mirrorRect = mirror.getBoundingClientRect();
-  const markerRect = marker.getBoundingClientRect();
-  const lineHeight = parseFloat(computedStyle.lineHeight) || 20;
-  const position = {
-    top:
-      targetRect.top +
-      (markerRect.top - mirrorRect.top) +
-      lineHeight -
-      target.scrollTop,
-    left:
-      targetRect.left + (markerRect.left - mirrorRect.left) - target.scrollLeft,
-  };
-
-  mirror.remove();
-  return position;
 }

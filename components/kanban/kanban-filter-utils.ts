@@ -10,26 +10,36 @@ export const NO_EPIC_FILTER_VALUE = "__nexusdash_no_epic__";
 
 type KanbanFilterableTask = Pick<KanbanTask, "id" | "labels" | "epic">;
 
-export function buildKanbanSearchRevision(tasks: KanbanTask[]): string {
-  return JSON.stringify(
-    tasks
-      .map((task) => ({
-        id: task.id,
-        reference: task.reference,
-        title: task.title,
-        description: task.description,
-        status: task.status,
-        labels: task.labels,
-        epic: task.epic,
-        assignee: task.assignee,
-        blockedFollowUps: task.blockedFollowUps,
-        attachmentNames: task.attachments.map((attachment) => attachment.name),
-        relatedTaskTitles: task.relatedTasks.map((relatedTask) => relatedTask.title),
-        commentCount: task.commentCount,
-        archivedAt: task.archivedAt,
-      }))
-      .sort((left, right) => left.id.localeCompare(right.id))
+function sameDetails(a: unknown, b: unknown): boolean {
+  return a === b || JSON.stringify(a) === JSON.stringify(b);
+}
+
+function sameSearchableFields(a: KanbanTask, b: KanbanTask): boolean {
+  return a === b || (
+    a.reference === b.reference &&
+    a.title === b.title &&
+    a.description === b.description &&
+    a.status === b.status &&
+    a.commentCount === b.commentCount &&
+    a.archivedAt === b.archivedAt &&
+    sameDetails(a.labels, b.labels) &&
+    sameDetails(a.epic, b.epic) &&
+    sameDetails(a.assignee, b.assignee) &&
+    sameDetails(a.blockedFollowUps, b.blockedFollowUps) &&
+    a.attachments.length === b.attachments.length &&
+    a.attachments.every((file, i) => file.name === b.attachments[i].name) &&
+    a.relatedTasks.length === b.relatedTasks.length &&
+    a.relatedTasks.every((task, i) => task.title === b.relatedTasks[i].title)
   );
+}
+
+export function haveSearchableTasksChanged(previous: KanbanTask[], next: KanbanTask[]): boolean {
+  if (previous.length !== next.length) return true;
+  const byId = new Map(previous.map((task) => [task.id, task]));
+  return next.some((task) => {
+    const old = byId.get(task.id);
+    return !old || !sameSearchableFields(old, task);
+  });
 }
 
 export function taskMatchesSelectedLabels(

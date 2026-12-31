@@ -192,29 +192,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
     );
   }
 
-  const resultData = result.data as {
-    id?: string;
-    task?: typeof result.data.task;
-    activityVersion: Date;
-  };
-  const task = resultData.task ?? null;
-
-  // Defensive legacy fallback: the service contract always returns the full
-  // created task, so this branch is unreachable in practice and kept only so
-  // a payload-shaped regression still yields a usable taskId.
-  if (!task) {
-    return NextResponse.json(
-      { taskId: resultData.id },
-      {
-        status: 201,
-        headers: withProjectActivityVersionHeader(
-          timing.headers(),
-          resultData.activityVersion
-        ),
-      }
-    );
-  }
-
+  const task = result.data.task;
   const responseTask = {
     ...task,
     attachments: task.attachments.map((attachment) =>
