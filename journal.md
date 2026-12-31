@@ -1095,6 +1095,11 @@ Use it for important implementation milestones, blockers, validation runs, and r
   coalesced activity/invalidation, and agent v1/v2 migration. Live flags stay
   empty and ND-433 stays In Progress until those contracts land.
 
+# 2026-12-30 - Validate npm audit counts (audit O19)
+
+- Reproduced a false clean result with empty vulnerability counts and npm exit code 1.
+- Required all six counts in production and full reports. Missing or invalid counts and malformed npm exit codes now produce a scanner error with exit code 2.
+
 # 2026-10-24 - ND-618: Dependency Security fail-closed and alerting
 
 - All 14 scheduled runs from 2026-07-27 through 2026-10-19 failed on real
