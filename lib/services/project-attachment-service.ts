@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { isTaskAttachmentUploader, isTaskUploadStorageKey, taskUploadStorageOwnerId, taskAttachmentActor, taskAttachmentActorSelect, type TaskAttachmentActor, type TaskAttachmentActorFields } from "@/lib/task-attachment-actor";
 import { resolveTaskAttachmentUploader } from "@/lib/services/task-attachment-actor-service";
 import {
@@ -919,177 +920,6 @@ export async function createTaskAttachmentUploadTarget(input: {
   });
 }
 
-export async function finalizeTaskAttachmentDirectUpload(input: {
-  actorUserId: string;
-  projectId: string;
-  taskId: string;
-  isCommentDraft?: unknown;
-  storageKey: string;
-  name: string;
-  mimeType: string;
-  sizeBytes: number;
-  agentAccess?: AgentProjectAccessContext;
-}): Promise<ServiceResult<AttachmentResponsePayload>> {
-  if (input.isCommentDraft !== undefined && typeof input.isCommentDraft !== "boolean") {
-    return createError(400, "Invalid comment draft flag");
-  }
-  const isCommentDraft = input.isCommentDraft === true;
-  const actorUserId = normalizeActorUserId(input.actorUserId);
-  if (!actorUserId) {
-    return createError(401, "unauthorized");
-  }
-
-  const agentScopeError = requireAttachmentAgentScopes({
-    agentAccess: input.agentAccess,
-    projectId: input.projectId,
-    requiredScopes: ["task:write"],
-  });
-  if (agentScopeError) {
-    return agentScopeError;
-  }
-
-  return withActorRlsContext(actorUserId, async (db) => {
-    const access = await requireProjectRole({
-      actorUserId,
-      projectId: input.projectId,
-      minimumRole: "editor",
-      capability: "task:write",
-      db,
-    });
-    if (!access.ok) {
-      return createError(access.status, access.error);
-    }
-    const uploader = await resolveTaskAttachmentUploader({ db, actorUserId, projectId: input.projectId, agentAccess: input.agentAccess });
-    if (!uploader.ok) return createError(uploader.status, uploader.error);
-
-    const task = await db.task.findUnique({
-      where: { id: input.taskId },
-      select: { id: true, projectId: true },
-    });
-
-    if (!task || task.projectId !== input.projectId) {
-      return createError(404, "Task not found");
-    }
-
-    const normalizedStorageKey = input.storageKey.trim();
-    if (
-      !isTaskUploadStorageKey(normalizedStorageKey, actorUserId, input.projectId, input.taskId, input.agentAccess?.credentialId)
-    ) {
-      return createError(400, "Invalid storage key");
-    }
-
-    const normalizedUpload = normalizeDirectUploadInput({
-      name: input.name,
-      mimeType: input.mimeType,
-      sizeBytes: input.sizeBytes,
-    });
-
-    if (!normalizedUpload.ok) {
-      return normalizedUpload;
-    }
-
-    // Serialize finalization and cleanup of the same object, including retries.
-    await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${normalizedStorageKey}, 0))`;
-    if (await db.taskAttachment.findFirst({ where: { storageKey: normalizedStorageKey }, select: { id: true } })) {
-      return createError(409, "Upload already finalized");
-    }
-
-    try {
-      const metadata = await readAttachmentStoredFileMetadata(normalizedStorageKey);
-      if (!metadata) {
-        return createError(404, "Uploaded file not found");
-      }
-
-      const resolvedSizeBytes = metadata.sizeBytes ?? normalizedUpload.data.sizeBytes;
-      const resolvedMimeType =
-        resolveAttachmentMimeType(metadata.mimeType, normalizedUpload.data.name) ??
-        normalizedUpload.data.mimeType;
-
-      if (resolvedSizeBytes <= 0) {
-        await deleteAttachmentFile(normalizedStorageKey).catch((cleanupError) => {
-          logServerError("finalizeTaskAttachmentDirectUpload.cleanup", cleanupError);
-        });
-        return createError(400, "File is empty");
-      }
-
-      if (resolvedSizeBytes > DIRECT_UPLOAD_MAX_ATTACHMENT_FILE_SIZE_BYTES) {
-        await deleteAttachmentFile(normalizedStorageKey).catch((cleanupError) => {
-          logServerError("finalizeTaskAttachmentDirectUpload.cleanup", cleanupError);
-        });
-        return createError(
-          400,
-          `File exceeds ${DIRECT_UPLOAD_MAX_ATTACHMENT_FILE_SIZE_LABEL} limit`
-        );
-      }
-
-      if (!resolveAttachmentMimeType(resolvedMimeType, normalizedUpload.data.name)) {
-        await deleteAttachmentFile(normalizedStorageKey).catch((cleanupError) => {
-          logServerError("finalizeTaskAttachmentDirectUpload.cleanup", cleanupError);
-        });
-        return createError(
-          400,
-          UNSUPPORTED_ATTACHMENT_TYPE_ERROR
-        );
-      }
-
-      const attachment = await db.taskAttachment.create({
-        data: {
-          taskId: input.taskId,
-          isCommentDraft,
-          ...uploader.data,
-          kind: ATTACHMENT_KIND_FILE,
-          name: normalizedUpload.data.name,
-          storageKey: normalizedStorageKey,
-          mimeType: resolvedMimeType,
-          sizeBytes: resolvedSizeBytes,
-        },
-        select: {
-          id: true,
-          commentId: true,
-          kind: true,
-          name: true,
-          url: true,
-          mimeType: true,
-          sizeBytes: true,
-          ...taskAttachmentActorSelect,
-        },
-      });
-
-      if (!isCommentDraft) {
-        await touchTaskActivity(db, input.taskId, actorUserId, uploader.data);
-        await recordProjectActivityEvent({
-          db,
-          projectId: input.projectId,
-          actorUserId,
-          domain: "task",
-          action: "updated",
-          entityId: input.taskId,
-          payload: {
-            actor: taskAttachmentActor(uploader.data),
-            taskId: input.taskId,
-            attachment: mapTaskAttachmentResponse(
-              input.projectId,
-              input.taskId,
-              attachment
-            ),
-          },
-        });
-      }
-
-      return {
-        ok: true,
-        data: mapTaskAttachmentResponse(input.projectId, input.taskId, attachment),
-      };
-    } catch (error) {
-      await deleteAttachmentFile(normalizedStorageKey).catch((cleanupError) => {
-        logServerError("finalizeTaskAttachmentDirectUpload.cleanup", cleanupError);
-      });
-      logServerError("finalizeTaskAttachmentDirectUpload", error);
-      return createError(500, "Failed to upload attachment");
-    }
-  }, { forceTransaction: true });
-}
-
 export async function createContextAttachmentUploadTarget(input: {
   actorUserId: string;
   projectId: string;
@@ -1190,311 +1020,225 @@ export async function createContextAttachmentUploadTarget(input: {
   });
 }
 
-export async function finalizeContextAttachmentDirectUpload(input: {
+interface DirectUploadObject {
   actorUserId: string;
   projectId: string;
-  cardId: string;
   storageKey: string;
-  name: string;
-  mimeType: string;
-  sizeBytes: number;
   agentAccess?: AgentProjectAccessContext;
-}): Promise<ServiceResult<AttachmentResponsePayload>> {
-  const actorUserId = normalizeActorUserId(input.actorUserId);
-  if (!actorUserId) {
-    return createError(401, "unauthorized");
+}
+
+type TaskUpload = DirectUploadObject & { taskId: string };
+type ContextUpload = DirectUploadObject & { cardId: string };
+type DirectUploadTarget = (TaskUpload & { kind: "task" }) | (ContextUpload & { kind: "context" });
+
+function isDirectUploadKey(target: DirectUploadTarget, actorUserId: string, key: string) {
+  if (target.kind === "task") {
+    return isTaskUploadStorageKey(
+      key, actorUserId, target.projectId, target.taskId, target.agentAccess?.credentialId
+    );
+  }
+  const prefix = buildStoragePrefix(actorUserId, target.projectId, "context-card", target.cardId);
+  const filename = key.slice(prefix.length);
+  return key.startsWith(prefix) && !!filename && !/[\\/]/.test(filename) &&
+    filename !== "." && filename !== "..";
+}
+
+async function lockDirectUpload(
+  db: DbClient,
+  target: DirectUploadTarget,
+  storageKey: string,
+  keyHash: string
+): Promise<ServiceResult<{ cleaning: boolean }>> {
+  await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${storageKey}, 0))`;
+  // Read parent visibility, saved attachments (including comment drafts), and
+  // cleanup in one snapshot after waiting. Missing access must fail closed.
+  const select = {
+    projectId: true,
+    _count: { select: {
+      attachments: { where: { storageKey } },
+      directUploadCleanups: { where: { keyHash } },
+    } },
+  };
+  const parent = target.kind === "task"
+    ? await db.task.findUnique({ where: { id: target.taskId }, select })
+    : await db.resource.findUnique({
+        where: { id: target.cardId, type: RESOURCE_TYPE_CONTEXT_CARD }, select,
+      });
+  if (!parent || parent.projectId !== target.projectId) {
+    return createError(404, target.kind === "task" ? "Task not found" : "Context card not found");
+  }
+  if (parent._count.attachments > 0) return createError(409, "Upload already finalized");
+  return { ok: true, data: { cleaning: parent._count.directUploadCleanups > 0 } };
+}
+
+async function resolveDirectUploader(db: DbClient, target: DirectUploadTarget, actorUserId: string) {
+  const identity = { db, actorUserId, projectId: target.projectId, agentAccess: target.agentAccess };
+  if (target.kind === "task") return resolveTaskAttachmentUploader(identity);
+  const agent = target.agentAccess ? await resolveContextCardMutationActor(identity) : null;
+  if (agent && !agent.ok) return agent;
+  return {
+    ok: true as const,
+    data: {
+      uploadedByUserId: actorUserId,
+      uploadedByKind: agent ? "agent" as const : "human" as const,
+      uploadedByCredentialId: agent?.actor.credentialId ?? null,
+      uploadedByDisplayNameSnapshot: agent?.actor.displayNameSnapshot ??
+        await resolveUploaderDisplaySnapshot({ db, actorUserId }),
+    },
+  };
+}
+
+async function saveDirectUpload(
+  db: DbClient,
+  target: DirectUploadTarget,
+  file: DirectUploadInput & { storageKey: string },
+  uploader: Required<TaskAttachmentActorFields>,
+  isCommentDraft: boolean
+): Promise<ServiceResult<AttachmentResponsePayload>> {
+  const { projectId } = target;
+  const data = { ...file, ...uploader, kind: ATTACHMENT_KIND_FILE };
+  const select = { id: true, kind: true, name: true, url: true, mimeType: true, sizeBytes: true };
+  if (target.kind === "context") {
+    const attachment = await db.resourceAttachment.create({
+      data: { ...data, resourceId: target.cardId }, select,
+    });
+    await touchProjectActivity({ db, projectId });
+    return { ok: true, data: mapContextAttachmentResponse(projectId, target.cardId, attachment) };
   }
 
-  const agentScopeError = requireAttachmentAgentScopes({
-    agentAccess: input.agentAccess,
-    projectId: input.projectId,
-    requiredScopes: ["context:write"],
+  const { taskId } = target;
+  const attachment = await db.taskAttachment.create({
+    data: { ...data, taskId, isCommentDraft },
+    select: { ...select, commentId: true, ...taskAttachmentActorSelect },
   });
-  if (agentScopeError) {
-    return agentScopeError;
+  const response = mapTaskAttachmentResponse(projectId, taskId, attachment);
+  if (!isCommentDraft) {
+    const actorUserId = uploader.uploadedByUserId;
+    await touchTaskActivity(db, taskId, actorUserId, uploader);
+    await recordProjectActivityEvent({
+      db, projectId, actorUserId, domain: "task", action: "updated", entityId: taskId,
+      payload: { actor: taskAttachmentActor(uploader), taskId, attachment: response },
+    });
   }
+  return { ok: true, data: response };
+}
 
-  return withActorRlsContext(actorUserId, async (db) => {
-    const access = await requireProjectRole({
-      actorUserId,
-      projectId: input.projectId,
-      minimumRole: "editor",
-      capability: "context:write",
-      db,
-    });
-    if (!access.ok) {
-      return createError(access.status, access.error);
-    }
+type UploadToFinalize = DirectUploadInput & { isCommentDraft?: boolean };
+type CleanupDecision = { cleanup: true; validationError?: ServiceErrorResult };
 
-    const card = await db.resource.findUnique({
-      where: { id: input.cardId },
-      select: { id: true, projectId: true, type: true },
-    });
+function runDirectUpload(
+  target: DirectUploadTarget,
+  upload: UploadToFinalize
+): Promise<ServiceResult<AttachmentResponsePayload>>;
+function runDirectUpload(target: DirectUploadTarget): Promise<ServiceResult<{ ok: true }>>;
+async function runDirectUpload(
+  target: DirectUploadTarget,
+  upload?: UploadToFinalize
+): Promise<ServiceResult<AttachmentResponsePayload | { ok: true }>> {
+  const actorUserId = normalizeActorUserId(target.actorUserId);
+  if (!actorUserId) return createError(401, "unauthorized");
+  const capability = target.kind === "task" ? "task:write" : "context:write";
+  const scopeError = requireAttachmentAgentScopes({
+    agentAccess: target.agentAccess, projectId: target.projectId, requiredScopes: [capability],
+  });
+  if (scopeError) return scopeError;
 
-    if (
-      !card ||
-      card.projectId !== input.projectId ||
-      card.type !== RESOURCE_TYPE_CONTEXT_CARD
-    ) {
-      return createError(404, "Context card not found");
-    }
+  const storageKey = target.storageKey.trim();
+  const keyHash = createHash("sha256").update(storageKey).digest("hex");
+  try {
+    const decision = await withActorRlsContext(actorUserId, async (db): Promise<
+      ServiceResult<AttachmentResponsePayload | { ok: true }> | CleanupDecision
+    > => {
+      const access = await requireProjectRole({
+        actorUserId, projectId: target.projectId, minimumRole: "editor", capability, db,
+      });
+      if (!access.ok) return access;
+      if (!isDirectUploadKey(target, actorUserId, storageKey)) {
+        const owner = target.kind === "task"
+          ? await db.task.findUnique({ where: { id: target.taskId }, select: { projectId: true } })
+          : await db.resource.findUnique({
+              where: { id: target.cardId, type: RESOURCE_TYPE_CONTEXT_CARD }, select: { projectId: true },
+            });
+        if (owner?.projectId !== target.projectId) {
+          return createError(404, target.kind === "task" ? "Task not found" : "Context card not found");
+        }
+        return createError(400, "Invalid storage key");
+      }
+      const requested = upload && normalizeDirectUploadInput(upload);
+      if (requested && !requested.ok) return requested;
+      const lock = await lockDirectUpload(db, target, storageKey, keyHash);
+      if (!lock.ok) return lock;
+      if (requested && lock.data.cleaning) return createError(409, "Upload cleanup started");
 
-    const normalizedStorageKey = input.storageKey.trim();
-    if (
-      !hasExpectedStoragePrefix(
-        normalizedStorageKey,
-        actorUserId,
-        input.projectId,
-        "context-card",
-        input.cardId
-      )
-    ) {
-      return createError(400, "Invalid storage key");
-    }
-
-    const normalizedUpload = normalizeDirectUploadInput({
-      name: input.name,
-      mimeType: input.mimeType,
-      sizeBytes: input.sizeBytes,
-    });
-
-    if (!normalizedUpload.ok) {
-      return normalizedUpload;
-    }
-
-    const agentUploader = input.agentAccess
-      ? await resolveContextCardMutationActor({
-          db, actorUserId, projectId: input.projectId, agentAccess: input.agentAccess,
-        })
-      : null;
-    if (agentUploader && !agentUploader.ok) {
-      return createError(agentUploader.status, agentUploader.error);
-    }
-    const uploaderDisplayNameSnapshot = agentUploader?.ok
-      ? agentUploader.actor.displayNameSnapshot
-      : await resolveUploaderDisplaySnapshot({ db, actorUserId });
-
-    try {
-      const metadata = await readAttachmentStoredFileMetadata(normalizedStorageKey);
+      const uploader = requested && await resolveDirectUploader(db, target, actorUserId);
+      if (uploader && !uploader.ok) return uploader;
+      const metadata = await readAttachmentStoredFileMetadata(storageKey);
       if (!metadata) {
-        return createError(404, "Uploaded file not found");
+        return requested ? createError(404, "Uploaded file not found") : { ok: true, data: { ok: true } };
       }
 
-      const resolvedSizeBytes = metadata.sizeBytes ?? normalizedUpload.data.sizeBytes;
-      const resolvedMimeType =
-        resolveAttachmentMimeType(metadata.mimeType, normalizedUpload.data.name) ??
-        normalizedUpload.data.mimeType;
-
-      if (resolvedSizeBytes <= 0) {
-        await deleteAttachmentFile(normalizedStorageKey).catch((cleanupError) => {
-          logServerError("finalizeContextAttachmentDirectUpload.cleanup", cleanupError);
+      let validationError: ServiceErrorResult | undefined;
+      if (requested && uploader) {
+        const { name, sizeBytes, mimeType } = requested.data;
+        const stored = normalizeDirectUploadInput({
+          name,
+          sizeBytes: metadata.sizeBytes ?? sizeBytes,
+          mimeType: resolveAttachmentMimeType(metadata.mimeType, name) ?? mimeType,
         });
-        return createError(400, "File is empty");
+        if (stored.ok) {
+          return saveDirectUpload(db, target, { ...stored.data, storageKey }, uploader.data,
+            upload?.isCommentDraft === true);
+        }
+        validationError = stored;
       }
 
-      if (resolvedSizeBytes > DIRECT_UPLOAD_MAX_ATTACHMENT_FILE_SIZE_BYTES) {
-        await deleteAttachmentFile(normalizedStorageKey).catch((cleanupError) => {
-          logServerError("finalizeContextAttachmentDirectUpload.cleanup", cleanupError);
-        });
-        return createError(
-          400,
-          `File exceeds ${DIRECT_UPLOAD_MAX_ATTACHMENT_FILE_SIZE_LABEL} limit`
-        );
+      // Never delete from an expiring transaction. Commit ownership first so
+      // even a delayed storage response cannot race a successful finalize.
+      if (!lock.data.cleaning) {
+        const owner = target.kind === "task" ? { taskId: target.taskId } : { resourceId: target.cardId };
+        await db.directUploadCleanup.create({ data: { keyHash, ...owner } });
       }
+      return { cleanup: true, validationError };
+    }, { forceTransaction: true });
 
-      if (!resolveAttachmentMimeType(resolvedMimeType, normalizedUpload.data.name)) {
-        await deleteAttachmentFile(normalizedStorageKey).catch((cleanupError) => {
-          logServerError("finalizeContextAttachmentDirectUpload.cleanup", cleanupError);
-        });
-        return createError(
-          400,
-          UNSUPPORTED_ATTACHMENT_TYPE_ERROR
-        );
-      }
-
-      const attachment = await db.resourceAttachment.create({
-        data: {
-          resourceId: input.cardId,
-          uploadedByUserId: actorUserId,
-          uploadedByKind: agentUploader?.ok ? "agent" : "human",
-          uploadedByCredentialId: agentUploader?.ok ? agentUploader.actor.credentialId : null,
-          uploadedByDisplayNameSnapshot: uploaderDisplayNameSnapshot,
-          kind: ATTACHMENT_KIND_FILE,
-          name: normalizedUpload.data.name,
-          storageKey: normalizedStorageKey,
-          mimeType: resolvedMimeType,
-          sizeBytes: resolvedSizeBytes,
-        },
-        select: {
-          id: true,
-          kind: true,
-          name: true,
-          url: true,
-          mimeType: true,
-          sizeBytes: true,
-        },
-      });
-
-      await touchProjectActivity({ db, projectId: input.projectId });
-
-      return {
-        ok: true,
-        data: mapContextAttachmentResponse(input.projectId, input.cardId, attachment),
-      };
-    } catch (error) {
-      await deleteAttachmentFile(normalizedStorageKey).catch((cleanupError) => {
-        logServerError("finalizeContextAttachmentDirectUpload.cleanup", cleanupError);
-      });
-      logServerError("finalizeContextAttachmentDirectUpload", error);
-      return createError(500, "Failed to upload attachment");
-    }
-  });
+    if (!("cleanup" in decision)) return decision;
+    // A successful SDK call can hide an earlier DELETE still in flight.
+    // The parent owns the claim until its own deletion.
+    await deleteAttachmentFile(storageKey);
+    return decision.validationError ?? { ok: true, data: { ok: true } };
+  } catch (error) {
+    // Let Prisma roll back all writes, including the attachment and activity.
+    // An ambiguous commit or expired lock never authorizes a storage delete.
+    logServerError(upload ? "finalizeDirectUpload" : "cleanupDirectUpload", error);
+    return createError(500, upload ? "Failed to upload attachment" : "Failed to cleanup uploaded file");
+  }
 }
 
-export async function cleanupTaskDirectUploadObject(input: {
-  actorUserId: string;
-  projectId: string;
-  taskId: string;
-  storageKey: string;
-  agentAccess?: AgentProjectAccessContext;
-}): Promise<ServiceResult<{ ok: true }>> {
-  const actorUserId = normalizeActorUserId(input.actorUserId);
-  if (!actorUserId) {
-    return createError(401, "unauthorized");
+export async function finalizeTaskAttachmentDirectUpload(
+  input: TaskUpload & DirectUploadInput & { isCommentDraft?: unknown }
+): Promise<ServiceResult<AttachmentResponsePayload>> {
+  if (input.isCommentDraft !== undefined && typeof input.isCommentDraft !== "boolean") {
+    return createError(400, "Invalid comment draft flag");
   }
-
-  const agentScopeError = requireAttachmentAgentScopes({
-    agentAccess: input.agentAccess,
-    projectId: input.projectId,
-    requiredScopes: ["task:write"],
-  });
-  if (agentScopeError) {
-    return agentScopeError;
-  }
-
-  return withActorRlsContext(actorUserId, async (db) => {
-    const access = await requireProjectRole({
-      actorUserId,
-      projectId: input.projectId,
-      minimumRole: "editor",
-      capability: "task:write",
-      db,
-    });
-    if (!access.ok) {
-      return createError(access.status, access.error);
-    }
-
-    const task = await db.task.findUnique({
-      where: { id: input.taskId },
-      select: { id: true, projectId: true },
-    });
-
-    if (!task || task.projectId !== input.projectId) {
-      return createError(404, "Task not found");
-    }
-
-    const normalizedStorageKey = input.storageKey.trim();
-    if (
-      !isTaskUploadStorageKey(normalizedStorageKey, actorUserId, input.projectId, input.taskId, input.agentAccess?.credentialId)
-    ) {
-      return createError(400, "Invalid storage key");
-    }
-
-    // Serialize finalization and cleanup of the same object, including retries.
-    await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${normalizedStorageKey}, 0))`;
-    if (await db.taskAttachment.findFirst({ where: { storageKey: normalizedStorageKey }, select: { id: true } })) {
-      return createError(409, "Upload already finalized");
-    }
-
-    try {
-      await deleteAttachmentFile(normalizedStorageKey).catch((error) => {
-        logServerError("cleanupTaskDirectUploadObject.cleanup", error);
-      });
-
-      return {
-        ok: true,
-        data: { ok: true },
-      };
-    } catch (error) {
-      logServerError("cleanupTaskDirectUploadObject", error);
-      return createError(500, "Failed to cleanup uploaded file");
-    }
-  }, { forceTransaction: true });
+  return runDirectUpload({ ...input, kind: "task" }, { ...input, isCommentDraft: input.isCommentDraft === true });
 }
 
-export async function cleanupContextDirectUploadObject(input: {
-  actorUserId: string;
-  projectId: string;
-  cardId: string;
-  storageKey: string;
-  agentAccess?: AgentProjectAccessContext;
-}): Promise<ServiceResult<{ ok: true }>> {
-  const actorUserId = normalizeActorUserId(input.actorUserId);
-  if (!actorUserId) {
-    return createError(401, "unauthorized");
-  }
+export async function finalizeContextAttachmentDirectUpload(
+  input: ContextUpload & DirectUploadInput
+): Promise<ServiceResult<AttachmentResponsePayload>> {
+  return runDirectUpload({ ...input, kind: "context" }, input);
+}
 
-  const agentScopeError = requireAttachmentAgentScopes({
-    agentAccess: input.agentAccess,
-    projectId: input.projectId,
-    requiredScopes: ["context:write"],
-  });
-  if (agentScopeError) {
-    return agentScopeError;
-  }
+export async function cleanupTaskDirectUploadObject(
+  input: TaskUpload
+): Promise<ServiceResult<{ ok: true }>> {
+  return runDirectUpload({ ...input, kind: "task" });
+}
 
-  return withActorRlsContext(actorUserId, async (db) => {
-    const access = await requireProjectRole({
-      actorUserId,
-      projectId: input.projectId,
-      minimumRole: "editor",
-      capability: "context:write",
-      db,
-    });
-    if (!access.ok) {
-      return createError(access.status, access.error);
-    }
-
-    const card = await db.resource.findUnique({
-      where: { id: input.cardId },
-      select: { id: true, projectId: true, type: true },
-    });
-
-    if (
-      !card ||
-      card.projectId !== input.projectId ||
-      card.type !== RESOURCE_TYPE_CONTEXT_CARD
-    ) {
-      return createError(404, "Context card not found");
-    }
-
-    const normalizedStorageKey = input.storageKey.trim();
-    if (
-      !hasExpectedStoragePrefix(
-        normalizedStorageKey,
-        actorUserId,
-        input.projectId,
-        "context-card",
-        input.cardId
-      )
-    ) {
-      return createError(400, "Invalid storage key");
-    }
-
-    try {
-      await deleteAttachmentFile(normalizedStorageKey).catch((error) => {
-        logServerError("cleanupContextDirectUploadObject.cleanup", error);
-      });
-
-      return {
-        ok: true,
-        data: { ok: true },
-      };
-    } catch (error) {
-      logServerError("cleanupContextDirectUploadObject", error);
-      return createError(500, "Failed to cleanup uploaded file");
-    }
-  });
+export async function cleanupContextDirectUploadObject(
+  input: ContextUpload
+): Promise<ServiceResult<{ ok: true }>> {
+  return runDirectUpload({ ...input, kind: "context" });
 }
 
 export async function deleteTaskAttachmentForProject(input: {

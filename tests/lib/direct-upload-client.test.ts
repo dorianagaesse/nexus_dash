@@ -11,6 +11,34 @@ describe("direct-upload-client", () => {
     vi.unstubAllGlobals();
   });
 
+  test.each(["error", "missing attachment", "lost response"])(
+    "requests cleanup exactly once on finalize %s",
+    async (failure) => {
+      const fetchMock = vi.fn()
+        .mockResolvedValueOnce(Response.json({ upload: {
+          storageKey: "card/file.pdf", uploadUrl: "/put", method: "PUT",
+        } }))
+        .mockResolvedValueOnce(new Response(null, { status: 204 }));
+      if (failure === "lost response") {
+        fetchMock.mockRejectedValueOnce(new TypeError("response lost"));
+      } else {
+        fetchMock.mockResolvedValueOnce(Response.json({}, { status: failure === "error" ? 500 : 200 }));
+      }
+      fetchMock.mockRejectedValue(new Error("cleanup unavailable"));
+      vi.stubGlobal("fetch", fetchMock);
+
+      await expect(uploadFileAttachmentDirect({
+        file: new File(["pdf"], "file.pdf", { type: "application/pdf" }),
+        uploadTargetUrl: "/target",
+        finalizeUrl: "/finalize",
+        cleanupUrl: "/cleanup",
+        fallbackErrorMessage: "Failed",
+      })).rejects.toThrow(failure === "lost response" ? "response lost" : "Failed");
+      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(["/target", "/put", "/finalize", "/cleanup"]);
+      expect(JSON.parse(fetchMock.mock.calls[3][1].body)).toEqual({ storageKey: "card/file.pdf" });
+    }
+  );
+
   test("maps upload network TypeError to actionable R2 CORS guidance", async () => {
     vi.stubGlobal("window", {
       location: {

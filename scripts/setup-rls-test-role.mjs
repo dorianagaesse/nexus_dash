@@ -74,6 +74,7 @@ try {
   await admin.query(
     `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${runtimeRole}"`
   );
+  await admin.query(`REVOKE UPDATE, DELETE ON public."DirectUploadCleanup" FROM "${runtimeRole}"`);
   await admin.query(
     `REVOKE ALL ON TABLE public."_prisma_migrations" FROM "${runtimeRole}"`
   );

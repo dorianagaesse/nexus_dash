@@ -83,7 +83,6 @@ export async function uploadFileAttachmentDirect<TAttachment>({
   finalizeMetadata,
 }: UploadFileDirectInput<TAttachment>): Promise<TAttachment> {
   let uploadedStorageKey: string | null = null;
-  let finalized = false;
 
   async function cleanupUploadedFile(storageKey: string): Promise<void> {
     if (!cleanupUrl) {
@@ -167,7 +166,6 @@ export async function uploadFileAttachmentDirect<TAttachment>({
     });
 
     if (!finalizeResponse.ok) {
-      await cleanupUploadedFile(uploadTargetPayload.upload.storageKey);
       throw new Error(
         await readApiError(finalizeResponse, fallbackErrorMessage)
       );
@@ -178,14 +176,12 @@ export async function uploadFileAttachmentDirect<TAttachment>({
     };
 
     if (!finalizePayload.attachment) {
-      await cleanupUploadedFile(uploadTargetPayload.upload.storageKey);
       throw new Error(fallbackErrorMessage);
     }
 
-    finalized = true;
     return finalizePayload.attachment;
   } catch (error) {
-    if (uploadedStorageKey && !finalized) {
+    if (uploadedStorageKey) {
       await cleanupUploadedFile(uploadedStorageKey);
     }
     if (error instanceof DirectUploadStorageRequestError && fallbackUpload) {

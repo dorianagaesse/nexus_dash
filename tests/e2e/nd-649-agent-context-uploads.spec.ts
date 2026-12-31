@@ -13,6 +13,7 @@ test("agent context attachments retain credential identity through revocation an
   const prefix = `/api/projects/${project.id}`;
   let storageKey: string | undefined;
   let cleanupUrl: string | undefined;
+  let attachmentUrl: string | undefined;
   try {
     const credentialResponse = await page.request.post(`${prefix}/agent-access`, { data: {
       label: "TellmetrY upload agent", scopes: ["context:read", "context:write"],
@@ -52,6 +53,11 @@ test("agent context attachments retain credential identity through revocation an
     const finalized = await page.request.post(`${attachmentsUrl}/direct`, { headers, data: { ...metadata, storageKey } });
     expect(finalized.status()).toBe(200);
     const attachment = (await finalized.json()).attachment;
+    attachmentUrl = `${attachmentsUrl}/${attachment.id}`;
+    const cleanup = await page.request.post(cleanupUrl, { headers, data: { storageKey } });
+    expect(cleanup.status()).toBe(409);
+    const retry = await page.request.post(`${attachmentsUrl}/direct`, { headers, data: { ...metadata, storageKey } });
+    expect(retry.status()).toBe(409);
     const download = await page.request.get(attachment.downloadUrl, { headers });
     expect(download.ok()).toBeTruthy();
     expect(await download.body()).toEqual(bytes);
@@ -74,7 +80,10 @@ test("agent context attachments retain credential identity through revocation an
     }
   } finally {
     try {
-      if (storageKey && cleanupUrl) {
+      if (attachmentUrl) {
+        const removal = await page.request.delete(attachmentUrl);
+        expect(removal.ok()).toBeTruthy();
+      } else if (storageKey && cleanupUrl) {
         const cleanup = await page.request.post(cleanupUrl, { data: { storageKey } });
         expect(cleanup.ok()).toBeTruthy();
       }

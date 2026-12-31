@@ -422,6 +422,20 @@ Provider behavior:
 - `local`: filesystem-backed (`/storage/uploads`)
 - `r2`: Cloudflare R2 with signed download URLs and direct upload support
 
+For both tasks and context cards, direct upload cleanup and repeat
+finalization return HTTP 409 if the storage key already belongs to a saved
+attachment. Refresh the attachment list after a lost finalization response.
+Cleanup succeeds if the file is already absent. If deletion fails or a
+cleanup request times out, retry cleanup with the same key. Once cleanup
+claims an existing file, that key stays retired for the life of its task or
+card. Finalizing it returns HTTP 409 even after deletion succeeds. Request
+a fresh upload URL for a replacement file.
+
+Apply the [cleanup migration](prisma/migrations/20261231010000_direct_upload_cleanup/migration.sql)
+before running the updated upload endpoints. Follow the [rollout and rollback
+steps](adr/direct-upload-cleanup.md#rollout-and-rollback) to avoid mixing
+versions of the upload handlers.
+
 ## Docker (Dev)
 
 ```bash
