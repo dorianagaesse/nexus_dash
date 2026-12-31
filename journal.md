@@ -2165,6 +2165,11 @@ Use it for important implementation milestones, blockers, validation runs, and r
   coverage thresholds met, production build, and the full Playwright suite
   94 passed / 1 skipped / 0 failed against the rebuilt isolated server.
 
+# 2026-12-30 - TB42a sign-up rejection coverage
+
+- Converted six sign-up rejection tests to table-driven cases. Each keeps its
+  original name, inputs, exact error result and check that hashing never runs.
+
 # 2026-09-17 - ND-131: Trim verify-email and reset-password status copy and auto-redirect on verification
 
 - Claimed live Nexus Dash card ND-131 (`cmth7efe9002804juwxx3enjc`) and
