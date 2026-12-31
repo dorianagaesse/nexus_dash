@@ -11,33 +11,11 @@ const googleCalendarMock = vi.hoisted(() => ({
   revokeGoogleToken: vi.fn(),
 }));
 
-vi.mock("@/lib/services/google-calendar-credential-service", () => {
-  class GoogleCalendarCredentialTokenDecryptionError extends Error {
-    readonly originalError: unknown;
-
-    constructor(originalError: unknown) {
-      super("google-calendar-credential-token-decryption-failed");
-      this.name = "GoogleCalendarCredentialTokenDecryptionError";
-      this.originalError = originalError;
-    }
-  }
-
-  return {
-    DEFAULT_GOOGLE_CALENDAR_ID: "primary",
-    MAX_GOOGLE_CALENDAR_ID_LENGTH: 255,
-    GoogleCalendarCredentialTokenDecryptionError,
-    normalizeGoogleCalendarId: (value: string | null | undefined) =>
-      value?.trim() || "primary",
-    findGoogleCalendarCredentialCalendarId:
-      googleCalendarCredentialServiceMock.findGoogleCalendarCredentialCalendarId,
-    updateGoogleCalendarCredentialCalendarId:
-      googleCalendarCredentialServiceMock.updateGoogleCalendarCredentialCalendarId,
-    markGoogleCalendarCredentialRevokedForDisconnect:
-      googleCalendarCredentialServiceMock.markGoogleCalendarCredentialRevokedForDisconnect,
-    deleteGoogleCalendarCredential:
-      googleCalendarCredentialServiceMock.deleteGoogleCalendarCredential,
-  };
-});
+vi.mock("@/lib/prisma", () => ({ prisma: {} }));
+vi.mock("@/lib/services/google-calendar-credential-service", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/services/google-calendar-credential-service")>(),
+  ...googleCalendarCredentialServiceMock,
+}));
 
 vi.mock("@/lib/google-calendar", async () => {
   const actual = await vi.importActual<typeof import("@/lib/google-calendar")>(
@@ -58,6 +36,8 @@ import {
 } from "@/lib/services/google-calendar-credential-service";
 
 describe("account-settings-service", () => {
+  const target = { id: "connection-a", userId: "user-1", revokedAt: new Date() };
+
   beforeEach(() => {
     vi.clearAllMocks();
     googleCalendarCredentialServiceMock.deleteGoogleCalendarCredential.mockResolvedValue(
@@ -219,7 +199,7 @@ describe("account-settings-service", () => {
 
   test("deletes local credentials after confirmed provider revocation", async () => {
     googleCalendarCredentialServiceMock.markGoogleCalendarCredentialRevokedForDisconnect.mockResolvedValueOnce(
-      { refreshToken: "refresh-token" }
+      { target, refreshToken: "refresh-token" }
     );
     googleCalendarMock.revokeGoogleToken.mockResolvedValueOnce(true);
 
@@ -231,12 +211,12 @@ describe("account-settings-service", () => {
     });
     expect(
       googleCalendarCredentialServiceMock.deleteGoogleCalendarCredential
-    ).toHaveBeenCalledWith("user-1");
+    ).toHaveBeenCalledWith(target);
   });
 
   test("deletes local credentials when provider revocation is unconfirmed", async () => {
     googleCalendarCredentialServiceMock.markGoogleCalendarCredentialRevokedForDisconnect.mockResolvedValueOnce(
-      { refreshToken: "refresh-token" }
+      { target, refreshToken: "refresh-token" }
     );
     googleCalendarMock.revokeGoogleToken.mockRejectedValueOnce(new Error("network"));
 
@@ -248,13 +228,14 @@ describe("account-settings-service", () => {
     });
     expect(
       googleCalendarCredentialServiceMock.deleteGoogleCalendarCredential
-    ).toHaveBeenCalledWith("user-1");
+    ).toHaveBeenCalledWith(target);
   });
 
   test("deletes local credentials when the stored token cannot be decrypted", async () => {
     googleCalendarCredentialServiceMock.markGoogleCalendarCredentialRevokedForDisconnect.mockRejectedValueOnce(
       new GoogleCalendarCredentialTokenDecryptionError(
-        new Error("invalid-google-token-ciphertext")
+        new Error("invalid-google-token-ciphertext"),
+        target
       )
     );
 
@@ -267,7 +248,7 @@ describe("account-settings-service", () => {
     expect(googleCalendarMock.revokeGoogleToken).not.toHaveBeenCalled();
     expect(
       googleCalendarCredentialServiceMock.deleteGoogleCalendarCredential
-    ).toHaveBeenCalledWith("user-1");
+    ).toHaveBeenCalledWith(target);
   });
 
   test("rethrows unexpected credential lookup failures without deleting", async () => {

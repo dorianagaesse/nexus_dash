@@ -5222,6 +5222,14 @@ Does Not Exist`) and returns `null`, leaving every other Prisma error to
   non-`P2021` error still propagates. All 11 tests in that file pass; full
   `npm test` is 936 passing / 1 skipped, with 13 pre-existing integration
   files failing only because the workstation has no `DATABASE_URL`.
+# 2026-12-30 - LB12 Google Calendar default disconnect
+
+- Bound provider revocation and local cleanup to the same user's original
+  default connection. A later selection or reconnect survives cleanup.
+- Reproduced the default switch, missing default and transient database error
+  cases. All 36 focused Calendar and account service and route tests passed,
+  including corrupt refresh token and reconnect coverage.
+
 # 2026-08-06 - TASK-327 multi-account Calendar connections implemented
 
 - Replaced the singular credential schema with data-preserving, directly user-
