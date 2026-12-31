@@ -18,17 +18,21 @@ export const CONTEXT_CARD_COLORS = [
   "#E7EEF8",
 ];
 
+const ATTACHMENT_USAGE = {
+  "upload-url": "nd card attachment upload-url <cardId> --name NAME --mime TYPE --size BYTES [--json]",
+  finalize: "nd card attachment finalize <cardId> --storage-key KEY --name NAME --mime TYPE --size BYTES [--json]",
+  cleanup: "nd card attachment cleanup <cardId> --storage-key KEY [--json]",
+  delete: "nd card attachment delete <cardId> <attachmentId> [--json]",
+  download: "nd card attachment download <cardId> <attachmentId> [--out FILE] [--inline]",
+};
+
 const CARDS_HELP = `Usage:
   nd cards list [--json] [--profile NAME]
   nd card show <cardId> [--json] [--profile NAME]
   nd card create --title TITLE --content TEXT [--color HEX] [--attachment-link URL] [--json]
   nd card update <cardId> [--title TITLE] [--content TEXT] [--color HEX] [--json]
   nd card delete <cardId> [--json] [--profile NAME]
-  nd card attachment upload-url <cardId> --name NAME --mime TYPE --size BYTES [--json]
-  nd card attachment finalize <cardId> --storage-key KEY --name NAME --mime TYPE --size BYTES [--json]
-  nd card attachment cleanup <cardId> --storage-key KEY [--json]
-  nd card attachment delete <cardId> <attachmentId> [--json]
-  nd card attachment download <cardId> <attachmentId> [--out FILE] [--inline]
+  ${Object.values(ATTACHMENT_USAGE).join("\n  ")}
 All commands accept --profile NAME.`;
 
 function readColor(flags) {
@@ -230,11 +234,17 @@ async function runCardAttachmentCommand(args, context) {
     return 0;
   }
 
+  function showHelp() {
+    context.writeOut(`Usage: ${ATTACHMENT_USAGE[action]} [--profile NAME]`);
+    return 0;
+  }
+
   if (action === "upload-url" || action === "finalize") {
     const { flags, positionals } = parseFlags(rest, {
       booleans: ["json"],
       strings: ["storage-key", "name", "mime", "size", "profile"],
     });
+    if (flags.help) return showHelp();
     const cardId = requirePositional(positionals, 0, "Card ID is required");
     for (const required of action === "upload-url"
       ? ["name", "mime", "size"]
@@ -284,6 +294,7 @@ async function runCardAttachmentCommand(args, context) {
       booleans: ["json"],
       strings: ["storage-key", "profile"],
     });
+    if (flags.help) return showHelp();
     const cardId = requirePositional(positionals, 0, "Card ID is required");
     if (!flags["storage-key"]) throw new Error("--storage-key is required");
     const result = await context.requestFor(flags.profile)({
@@ -304,6 +315,7 @@ async function runCardAttachmentCommand(args, context) {
       booleans: ["json"],
       strings: ["profile"],
     });
+    if (flags.help) return showHelp();
     const cardId = requirePositional(positionals, 0, "Card ID is required");
     const attachmentId = requirePositional(positionals, 1, "Attachment ID is required");
     const result = await context.requestFor(flags.profile)({
@@ -323,6 +335,7 @@ async function runCardAttachmentCommand(args, context) {
       booleans: ["inline"],
       strings: ["out", "profile"],
     });
+    if (flags.help) return showHelp();
     const cardId = requirePositional(positionals, 0, "Card ID is required");
     const attachmentId = requirePositional(positionals, 1, "Attachment ID is required");
     const download = await context.downloadFor(flags.profile)({
