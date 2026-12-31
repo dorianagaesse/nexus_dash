@@ -2,6 +2,9 @@ import { expect, test } from "@playwright/test";
 import { prisma } from "../../lib/prisma";
 import { signInAsVerifiedUser } from "./helpers/auth-helpers";
 import { uniqueProjectName } from "./helpers/project-helpers";
+import { protectAgentReports } from "./helpers/agent-reporting";
+
+protectAgentReports();
 
 test("two human sessions keep open threads current after human and agent mutations", async ({ page, browser }) => {
   test.setTimeout(180_000);

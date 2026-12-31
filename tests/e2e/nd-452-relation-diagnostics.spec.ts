@@ -2,6 +2,9 @@ import { expect, test } from "@playwright/test";
 
 import { signInAsVerifiedUser } from "./helpers/auth-helpers";
 import { uniqueProjectName } from "./helpers/project-helpers";
+import { protectAgentReports } from "./helpers/agent-reporting";
+
+protectAgentReports();
 
 test("relation errors identify bad ids without leaking a foreign project to an agent", async ({ page }) => {
   await signInAsVerifiedUser(page);

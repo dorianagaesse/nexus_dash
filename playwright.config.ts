@@ -15,7 +15,12 @@ export default defineConfig({
   },
   fullyParallel: false,
   workers: 1,
-  reporter: [["list"], ["html", { open: "never" }]],
+  reporter: [
+    // Redact transport errors before the list and HTML reporters read them.
+    [require.resolve("./tests/e2e/helpers/redact-request-headers.ts")],
+    ["list"],
+    ["html", { open: "never" }],
+  ],
   use: {
     baseURL,
     trace: "on-first-retry",

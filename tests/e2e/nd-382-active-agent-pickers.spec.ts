@@ -8,6 +8,9 @@ import {
   openNewestProjectDashboard,
   uniqueProjectName,
 } from "./helpers/project-helpers";
+import { protectAgentReports } from "./helpers/agent-reporting";
+
+protectAgentReports();
 
 test("active credential labels appear safely in mention and task-assignee pickers", async ({
   page,

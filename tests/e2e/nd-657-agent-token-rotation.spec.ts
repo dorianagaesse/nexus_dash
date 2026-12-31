@@ -11,6 +11,9 @@ import {
   recordAgentRequestUsage,
   rotateProjectAgentCredential,
 } from "../../lib/services/project-agent-access-service";
+import { protectAgentReports } from "./helpers/agent-reporting";
+
+protectAgentReports();
 
 // Run the real exchange, rotation, signature verification, and atomic usage
 // query against PostgreSQL. Only Date is frozen; I/O and timers run normally.

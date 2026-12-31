@@ -2,6 +2,9 @@ import { expect, test } from "@playwright/test";
 import { prisma } from "../../lib/prisma";
 import { signInAsVerifiedUser } from "./helpers/auth-helpers";
 import { uniqueProjectName } from "./helpers/project-helpers";
+import { protectAgentReports } from "./helpers/agent-reporting";
+
+protectAgentReports();
 
 test("bearer multipart uploads retain actor identity, limits and comment privacy", async ({ page }) => {
   const userId = await signInAsVerifiedUser(page);

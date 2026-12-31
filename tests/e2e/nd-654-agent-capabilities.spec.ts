@@ -6,6 +6,7 @@ import { prisma } from "../../lib/prisma";
 import {
   expectAgentError,
   expectAgentResponseOk,
+  expectCredentialVisible,
   protectAgentReports,
 } from "./helpers/agent-reporting";
 
@@ -33,7 +34,7 @@ test("owner grants Done moves to one credential with immediate token enforcement
   await page.locator("#project-agent-label").fill("Trusted bot");
   await page.getByRole("button", { name: "Create credential", exact: true }).click();
   const key = page.getByRole("textbox", { name: "API key for Trusted bot", exact: true });
-  await expect(key).toBeVisible();
+  await expectCredentialVisible(key);
   const exchange = await page.request.post("/api/auth/agent/token", { headers: { Authorization: `ApiKey ${await key.inputValue()}` } });
   expect(exchange.ok()).toBeTruthy();
   const { accessToken } = await exchange.json();

@@ -8,6 +8,9 @@ import {
   openNewestProjectDashboard,
   uniqueProjectName,
 } from "./helpers/project-helpers";
+import { expectCredentialVisible, protectAgentReports } from "./helpers/agent-reporting";
+
+protectAgentReports();
 
 test("my work lists the tasks and todos assigned to the signed-in user", async ({
   page,
@@ -41,7 +44,7 @@ test("my work lists the tasks and todos assigned to the signed-in user", async (
   await page.locator("#project-agent-label").fill(agentLabel);
   await page.getByRole("button", { name: "Create credential" }).click();
   const apiKeyInput = page.locator(`input[aria-label="API key for ${agentLabel}"]`);
-  await expect(apiKeyInput).toBeVisible();
+  await expectCredentialVisible(apiKeyInput);
   const apiKey = await apiKeyInput.inputValue();
   expect(apiKey.length).toBeGreaterThan(0);
   await copyAndCloseAgentKey(page);

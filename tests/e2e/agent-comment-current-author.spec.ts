@@ -2,6 +2,9 @@ import { expect, test } from "@playwright/test";
 import { prisma } from "../../lib/prisma";
 import { signInAsVerifiedUser } from "./helpers/auth-helpers";
 import { uniqueProjectName } from "./helpers/project-helpers";
+import { protectAgentReports } from "./helpers/agent-reporting";
+
+protectAgentReports();
 
 test("a viewer's open comment thread follows current agent labels without reloading", async ({ page, browser, playwright }) => {
   test.setTimeout(90000);

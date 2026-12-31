@@ -7,7 +7,7 @@ import {
   openNewestProjectDashboard,
   uniqueProjectName,
 } from "./helpers/project-helpers";
-import { expectAgentResponseOk, protectAgentReports } from "./helpers/agent-reporting";
+import { expectAgentResponseOk, expectCredentialVisible, protectAgentReports } from "./helpers/agent-reporting";
 
 protectAgentReports();
 
@@ -215,11 +215,13 @@ test("portable identities enforce runtime bindings, live grants and independent 
   await panel.getByRole("button", { name: "Generate pairing code" }).click();
   const code = panel.locator("[data-pairing-code]");
   await expect(panel.getByRole("button", { name: "Copy pairing command", exact: true })).toBeVisible();
-  await expect(code).toBeVisible();
-  await expect(panel.locator("pre")).toContainText(
-    `--base ${new URL(page.url()).origin}`
-  );
+  await expectCredentialVisible(code);
   const pairingValue = await code.innerText();
+  const expectedBase = `--base ${new URL(page.url()).origin}`;
+  await expect.poll(async () => {
+    const command = await panel.locator("pre").innerText();
+    return command.includes(expectedBase) && !command.includes(pairingValue);
+  }, "Pairing command uses the current origin and omits the code").toBe(true);
   const paired = await runtime({
     operation: "pair",
     identityId: oscar.id,
