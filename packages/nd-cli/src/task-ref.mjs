@@ -1,13 +1,14 @@
+import { taskReference } from "./operations.mjs";
 export async function resolveTaskIdentifier(identifier, requestFn) {
   const trimmed = String(identifier ?? "").trim();
   if (!trimmed) {
     throw new Error("Task reference (for example ND-950) or task ID is required");
   }
-  if (!/^ND-\d+$/i.test(trimmed)) {
+  const upperRef = taskReference(trimmed);
+  if (!upperRef) {
     return trimmed;
   }
 
-  const upperRef = trimmed.toUpperCase();
   const searched = await requestFn({
     method: "GET",
     path: `tasks/search?q=${encodeURIComponent(upperRef)}&limit=25`,

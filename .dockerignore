@@ -1,4 +1,6 @@
 node_modules
+experiments/code-mode/node_modules
+experiments/code-mode/.wrangler
 .next
 .git
 .gitignore

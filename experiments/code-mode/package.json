@@ -1,0 +1,1 @@
+{"name":"nd-code-mode-trial","type":"module","private":true,"dependencies":{"@cloudflare/codemode":"0.5.11","js-tiktoken":"1.0.21","wrangler":"4.177.0"}}

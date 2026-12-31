@@ -1,5 +1,11 @@
 # Development Journal
 
+## 2026-12-31 - ND-166 native ChatGPT actions and ND-1262 hosted trial
+
+- Dorian verified the personal ChatGPT connection and prompts. Added a separate, opt-in preview for direct task creation and status changes. Kept existing grants and the ND proposal flow separate.
+- Exercised fresh consent, immediate receipts, duplicate and stale requests, blocked notes and revocation against the restricted database role.
+- Ran and stopped a temporary Cloudflare preview with synthetic data. The [comparison](docs/reports/nd-158-connector.md) supports further testing on analytical questions. Direct MCP remains the default.
+
 ## 2026-12-30 - Task deadline display
 
 - Shared one UTC deadline formatter per synchronous batch of labels. Review
@@ -21,6 +27,13 @@
 - Checked the skill contract and replayed the instructions in isolated
   Codex threads. No live board, merge or deployment actions were used in
   the replay.
+
+## 2026-12-29 - ND-158 hosted connector and Code Mode trial
+
+- Added opt-in human OAuth, compact MCP tools and single-use task proposals. Preserved the paired CLI identity and shared its task reference and summary functions.
+- Exercised browser consent, approval, conflict, cancellation and revocation on disposable PostgreSQL 16. The runtime matrix exposed a test-only activity path mismatch and a proposal field-order issue. Both were corrected. Concurrent approval committed once.
+- Tested local login, read-only discovery, task approval and deduplicated comments through the Codex 0.180.0 app server. The first [preview](https://github.com/dorianagaesse/nexus_dash/actions/runs/52607876768) confirmed the connector was disabled.
+- Ran the [synthetic Code Mode experiment](docs/reports/nd-158-connector.md). Keep direct MCP as the pilot default pending matched client measurements.
 
 ## 2026-12-17 - Media and document attachment types
 

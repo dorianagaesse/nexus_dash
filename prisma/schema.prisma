@@ -8,6 +8,7 @@ datasource db {
 }
 
 model User {
+  mcpGrants McpGrant[]
   notificationAccessUpdatedAt DateTime @default(now())
   id                    String    @id @default(cuid())
   name                  String?
@@ -217,6 +218,7 @@ enum RoadmapMilestoneStatus {
 }
 
 model Project {
+  mcpGrants McpGrant[]
   id          String   @id @default(cuid())
   ownerId     String
   name        String
@@ -1222,4 +1224,53 @@ model ProjectTodo {
   createdBy User? @relation("ProjectTodoCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
 
   @@index([projectId, createdAt, id])
+}
+
+// Opaque, independently revocable human grants. Only digests leave the exchange.
+model McpGrant {
+  id String @id @default(cuid())
+  userId String
+  projectId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  project Project @relation(fields:[projectId],references:[id],onDelete:Cascade)
+  resource String
+  clientId String
+  redirectUri String
+  scopes String[]
+  challenge String
+  codeHash String? @unique
+  accessHash String? @unique
+  refreshHash String? @unique
+  retired String[] @default([])
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  accessUntil DateTime?
+  revokedAt DateTime?
+  intents McpIntent[]
+  @@index([userId])
+  @@index([retired],type: Gin)
+  @@index([expiresAt])
+}
+
+model McpIntent {
+  id String @id @default(uuid())
+  userId String
+  projectId String
+  grantId String
+  grant McpGrant @relation(fields:[grantId],references:[id],onDelete:Cascade)
+  requestKey String
+  payloadHash String
+  fingerprint String
+  payload Json?
+  outcome Json?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  @@unique([grantId, requestKey])
+}
+
+model McpQuota {
+  key String @id
+  attempts Int
+  expiresAt DateTime
+  @@index([expiresAt])
 }

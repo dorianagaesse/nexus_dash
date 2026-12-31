@@ -1,5 +1,7 @@
 # NexusDash
 
+For the private ChatGPT and Codex pilot, see the [hosted connector guide](docs/runbooks/hosted-connector.md). MCP and OAuth are disabled by default. Local coding agents can continue to use the standalone nd CLI and Skill.
+
 NexusDash is a project execution workspace that combines:
 
 - project management

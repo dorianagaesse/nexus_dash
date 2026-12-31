@@ -4,6 +4,8 @@ This runbook is the operating inventory for the active NexusDash GitHub Actions
 workflows. TASK-269 audited the workflow set and kept all seven workflows
 because each owns a distinct operational lane.
 
+The optional deploy-preview inputs `preview_connector` and `preview_connector_user` pin the private MCP trial to one staging user, the checked-out workflow SHA and the stable preview origin. The default is off. Follow the [connector preflight and rollback procedure](hosted-connector.md) before enabling reads, proposals or ChatGPT direct actions. Production ignores both inputs.
+
 ## Inventory
 
 | Workflow | File | Purpose | Triggers | Permissions | Secrets / env | Artifacts / outputs |

@@ -322,6 +322,27 @@
       "enforcement": "rls",
       "owner": "meeting note screenshot service",
       "rationale": "Drafts belong to the uploading human; saved screenshots inherit project membership and private/team note visibility."
+    },
+    {
+      "model": "McpGrant",
+      "classification": "system-operational-exempt",
+      "enforcement": "service",
+      "owner": "MCP connector services",
+      "rationale": "OAuth exchange and bearer lookup require opaque digests before identity is available. Restrict management to the session owner and check project rights on use."
+    },
+    {
+      "model": "McpQuota",
+      "classification": "system-operational-exempt",
+      "enforcement": "service",
+      "owner": "MCP connector services",
+      "rationale": "Unauthenticated IP and authenticated actor quotas use digests before service access."
+    },
+    {
+      "model": "McpIntent",
+      "classification": "project-scoped-direct-rls",
+      "enforcement": "rls",
+      "owner": "MCP connector services",
+      "rationale": "Only the granting human with live task write capability can review a pending change."
     }
   ]
 }
