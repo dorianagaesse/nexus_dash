@@ -17,6 +17,13 @@ documentation when the task calls for it:
 
 ## Work and delivery
 
+- Keep a scoped request or delegated step within its stated boundaries. Ask
+  for operator help only when the requested work depends on it. If board
+  access is unavailable, continue any independent, authorized local work.
+- Verify the checkout and discover uncertain paths before opening files
+  (`git rev-parse --show-toplevel`, `git ls-files` or `rg --files`). Read
+  the current target before editing, refresh it after concurrent changes
+  and match enough context to identify a single location.
 - The Nexus Dash project at <https://nexus-dash.app> owns task status,
   sequencing, relationships, and task briefs. For work tied to a board card,
   read its description and acceptance criteria before implementation. Search
@@ -39,6 +46,9 @@ documentation when the task calls for it:
   user explicitly asks otherwise. Handle applicable review feedback and
   report the delivered commit SHA. See the agent workflow runbook for status,
   review, and handoff details.
+- Leave the PR ready for the owner. Merge or enable automatic merging only
+  on explicit instruction. A request for quick readiness leaves that decision
+  with the owner. Report an unavailable review separately from a clean review.
 
 ## Code boundaries
 

@@ -22,23 +22,6 @@ import {
   type TaskPersonSummary,
 } from "@/lib/task-person";
 
-interface ServiceErrorResult {
-  ok: false;
-  status: number;
-  error: string;
-}
-
-interface ServiceSuccessResult<T> {
-  ok: true;
-  data: T;
-}
-
-type ServiceResult<T> = ServiceSuccessResult<T> | ServiceErrorResult;
-
-function createError(status: number, error: string): ServiceErrorResult {
-  return { ok: false, status, error };
-}
-
 type ProjectContextResourceRecord = Prisma.ResourceGetPayload<{
   include: {
     attachments: {

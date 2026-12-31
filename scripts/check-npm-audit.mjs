@@ -46,7 +46,7 @@ function parseArgs(argv) {
         index += 1;
         break;
       case "--npm-exit":
-        args.npmExit = Number(value);
+        args.npmExit = value;
         index += 1;
         break;
       case "--summary":
@@ -117,22 +117,17 @@ function readVulnerabilityCounts(file) {
     scannerError(`audit JSON at ${file} has no metadata.vulnerabilities object`);
   }
 
+  const validated = {};
   for (const key of COUNT_KEYS) {
-    if (counts[key] !== undefined && typeof counts[key] !== "number") {
+    const count = counts[key];
+    if (!Number.isSafeInteger(count) || count < 0) {
       scannerError(
-        `audit JSON at ${file} has a non-numeric metadata.vulnerabilities.${key}`
+        `audit JSON at ${file} requires a non-negative integer for metadata.vulnerabilities.${key}`
       );
     }
+    validated[key] = count;
   }
-
-  return {
-    info: counts.info ?? 0,
-    low: counts.low ?? 0,
-    moderate: counts.moderate ?? 0,
-    high: counts.high ?? 0,
-    critical: counts.critical ?? 0,
-    total: counts.total ?? 0,
-  };
+  return validated;
 }
 
 function appendSummary(path, lines) {
@@ -148,7 +143,7 @@ function writeStatus(path, status) {
 }
 
 function classify({ file, mode, npmExit }) {
-  if (npmExit !== null && !Number.isNaN(npmExit) && ![0, 1].includes(npmExit)) {
+  if (npmExit !== null && !["0", "1"].includes(npmExit)) {
     scannerError(`npm audit exited with unexpected code ${npmExit}`);
   }
 

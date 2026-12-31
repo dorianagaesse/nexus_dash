@@ -316,6 +316,7 @@ describe("POST /api/projects/:projectId/tasks", () => {
     projectTaskServiceMock.createTaskForProject.mockResolvedValueOnce({
       ok: true,
       data: {
+        activityVersion: new Date("2026-04-23T12:00:00.000Z"),
         task: {
           id: "task-created",
           reference: "ND-1",
@@ -380,6 +381,7 @@ describe("POST /api/projects/:projectId/tasks", () => {
     const response = await POST(request as never, taskRouteParams("p1"));
 
     expect(response.status).toBe(201);
+    expect(response.headers.get("x-nexusdash-project-version")).toBe("2026-04-23T12:00:00.000Z");
     const payload = await readJson(response);
     expect(payload.taskId).toBe("task-created");
     expect(payload.task).toMatchObject({
@@ -413,6 +415,7 @@ describe("POST /api/projects/:projectId/tasks", () => {
     projectTaskServiceMock.createTaskForProject.mockResolvedValueOnce({
       ok: true,
       data: {
+        activityVersion: new Date("2026-04-24T12:00:00.000Z"),
         task: {
           id: "task-json",
           reference: "ND-2",
@@ -471,6 +474,7 @@ describe("POST /api/projects/:projectId/tasks", () => {
     const response = await POST(request as never, taskRouteParams("p1"));
 
     expect(response.status).toBe(201);
+    expect(response.headers.get("x-nexusdash-project-version")).toBe("2026-04-24T12:00:00.000Z");
     const payload = await readJson(response);
     expect(payload.taskId).toBe("task-json");
     expect(payload.task).toMatchObject({
@@ -496,7 +500,7 @@ describe("POST /api/projects/:projectId/tasks", () => {
     });
   });
 
-  test("returns a board-ready task payload when the service provides one", async () => {
+  test("returns a board-ready task payload with mapped attachments", async () => {
     projectTaskServiceMock.createTaskForProject.mockResolvedValueOnce({
       ok: true,
       data: {
@@ -792,6 +796,22 @@ describe("POST /api/projects/:projectId/tasks", () => {
       error: "title-too-short",
     });
     expect(projectTaskServiceMock.createTaskForProject).not.toHaveBeenCalled();
+  });
+
+  test("returns create-failed when the service cannot load the created task", async () => {
+    projectTaskServiceMock.createTaskForProject.mockResolvedValueOnce({
+      ok: false, status: 500, error: "create-failed",
+    });
+    const request = new Request("http://localhost/api/projects/p1/tasks", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: "Test task" }),
+    });
+
+    const response = await POST(request as never, taskRouteParams("p1"));
+    expect(response.status).toBe(500);
+    await expect(readJson(response)).resolves.toEqual({ error: "create-failed" });
+    expect(response.headers.has("x-nexusdash-project-version")).toBe(false);
   });
 
   test("returns mapped error from service", async () => {

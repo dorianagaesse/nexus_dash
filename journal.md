@@ -1,5 +1,27 @@
 # Development Journal
 
+## 2026-12-30 - Task deadline display
+
+- Shared one UTC deadline formatter per synchronous batch of labels. Review
+  reproduced a stale default locale after an in-page browser locale change,
+  so the formatter now expires at the next microtask. Tests cover grid
+  rendering, locale switches, leap day and invalid inputs.
+- Ran `node scripts/benchmark-task-deadlines.mjs` on Node 24.15.0 (fr-FR)
+  against `e93218f5`. For 50, 500 and 2,500 labels the helper took
+  19.386 → 0.589 ms, 180.806 → 2.801 ms and 660.051 → 18.472 ms respectively.
+  These are medians of ten runs per version with alternating order after one
+  warmup each and a microtask between batches. Outputs matched throughout.
+  Host load varied during the run.
+
+## 2026-12-30 - Scope local work and board access
+
+- Updated the repository instructions and bundled NexusDash skill after
+  local agent history showed repeated disconnected profiles, missing paths
+  and edits against stale context. Clarified owner-controlled PR handoff.
+- Checked the skill contract and replayed the instructions in isolated
+  Codex threads. No live board, merge or deployment actions were used in
+  the replay.
+
 ## 2026-12-17 - Media and document attachment types
 
 - Extended the central attachment allowlist with audio (WAV, MP3, M4A, AAC,
@@ -260,6 +282,11 @@
 - Preserved reaction and attachment schema relations, PostgreSQL lifecycle
   checks, endpoint tests and both documentation histories.
 - Combined validation evidence is recorded on the PR before handoff.
+
+# 2026-12-30 - A09a use the task creation service result
+
+- Confirmed the single successful creation path loads the full task. The route now reads the required task directly and retains the public task ID, mapped attachments and project activity version.
+- Added assertions for JSON and multipart response versions and the service failure returned when the task cannot be loaded.
 
 # 2026-11-08 - ND-673: agent multipart task uploads
 
@@ -848,6 +875,11 @@ Use it for important implementation milestones, blockers, validation runs, and r
 - Replied to and resolved all seven review threads on PR #660. The final
   follow-up commit records evidence in this journal only.
 
+# 2026-12-30 - L56a unused project service results
+
+- Removed three private result types and the unused error helper from the
+  project service after confirming they had no callers. Exports are unchanged.
+
 # 2026-10-30 - ND-541: define Tasks/Kanban domain boundary and migration seams
 
 - Authored `adr/nd-541-tasks-kanban-domain-boundary.md` and recorded the summary
@@ -1072,6 +1104,11 @@ Use it for important implementation milestones, blockers, validation runs, and r
 - Remaining gates are server-owned: service-validated autosave intent,
   coalesced activity/invalidation, and agent v1/v2 migration. Live flags stay
   empty and ND-433 stays In Progress until those contracts land.
+
+# 2026-12-30 - Validate npm audit counts (audit O19)
+
+- Reproduced a false clean result with empty vulnerability counts and npm exit code 1.
+- Required all six counts in production and full reports. Missing or invalid counts and malformed npm exit codes now produce a scanner error with exit code 2.
 
 # 2026-10-24 - ND-618: Dependency Security fail-closed and alerting
 
@@ -1426,6 +1463,12 @@ Use it for important implementation milestones, blockers, validation runs, and r
 - Re-review validation (CI-mirroring env, isolated database): lint and `rls:check` clean; 2,063 unit tests passed (2 skipped); coverage gate passed (93.76% statements / 86.08% branches); production build passed.
 - Merge-forward 2026-10-16 (ND-565, #595): merged `origin/main` at `d065fd3`; `journal.md` conflicted again (both entries kept newest-first) and `adr/task-432-autosave-contract.md` auto-merged with the ND-565 4.4 wording and transport amendment intact alongside section 4.7. Re-validated on a fresh isolated database with the ND-565 `content_revisions` migration applied: lint and `rls:check` clean; 2,091 unit tests passed (2 skipped); coverage gate passed (93.64% statements / 86.03% branches); production build passed.
 
+# 2026-12-30 - B25 roadmap move recovery
+
+- Reproduced lost events on append and insertion when the move committed but the client lost the response. Both paths now reload the roadmap before cleanup and read it again after a cleanup conflict or failure.
+- Automatic cleanup locks the project phase and checks for events in the same transaction. Intentional phase deletion retains its cascade.
+- The roadmap suites passed. An isolated PGlite check against the roadmap V2 migration compared stored event IDs and rendered order for both drop targets after success, response loss, an intervening insert, failed cleanup and empty cleanup. It used simulated transport and database delegates.
+
 # 2026-10-12 - ND-534: Immediate roadmap moves and event status toggles
 
 - Card `cmur7myd3000m04jpy4br0eyp` under epic "Roadmap interaction refinement":
@@ -1637,6 +1680,11 @@ Use it for important implementation milestones, blockers, validation runs, and r
   Progress and comments are attributed to `codex-home (agent)`. Copilot
   returned a quota-limit result instead of reviewing; no inline findings.
   Surface scope and staged-delivery questions remain pending before migration.
+
+# 2026-12-30 - UI51c remove retired text input autocomplete
+
+- Removed the unused text input hook and its hidden caret mirror after checking repository references. The rich text editor still measures its own selection and uses the shared autocomplete state and token helpers.
+- Extended token coverage to dotted usernames, retaining the discriminator in saved text and omitting it on display.
 
 # 2026-10-10 - ND-561: Every project member is mentionable (username tag backfill + dotted usernames)
 
@@ -2116,6 +2164,11 @@ Use it for important implementation milestones, blockers, validation runs, and r
   `npm test` (210 files passed / 2 skipped; 1723 tests passed / 2 skipped),
   coverage thresholds met, production build, and the full Playwright suite
   94 passed / 1 skipped / 0 failed against the rebuilt isolated server.
+
+# 2026-12-30 - TB42a sign-up rejection coverage
+
+- Converted six sign-up rejection tests to table-driven cases. Each keeps its
+  original name, inputs, exact error result and check that hashing never runs.
 
 # 2026-09-17 - ND-131: Trim verify-email and reset-password status copy and auto-redirect on verification
 
@@ -3321,6 +3374,11 @@ Use it for important implementation milestones, blockers, validation runs, and r
   runtime-role `FOR UPDATE` privilege probe, and the full Playwright suite
   (61 passed, 1 skipped).
 
+# 2026-12-30 - A04 share comment agent mention parsing
+
+- Both comment routes now use the same request parser. They inspect the first 50 entries before discarding malformed or blank IDs, preserving order and duplicates for service validation.
+- Added POST and PATCH coverage with repeated IDs, malformed values and valid selections in positions 50 and 51.
+
 # 2026-09-12 - ND-383: Tagged-agent comment mentions with durable events
 
 - Onboarded from the live ND-383 card and implemented on
@@ -4469,6 +4527,12 @@ Use it for important implementation milestones, blockers, validation runs, and r
   focus ring. CHANGELOG v0.52.0 bullet records the keyboard-operable viewer
   cards and archive focus treatment.
 
+# 2026-12-30 - TB77b Kanban query expectations
+
+- Confirmed both Kanban query tests expected the same fields. Shared one
+  literal in the test file and kept each query's authorization and filter
+  assertions independent of the production projection.
+
 # 2026-09-02 - TASK-381 PR #459: bounded Kanban lanes reconciled onto current main
 
 - Re-reconciled `feature/task-381-bounded-kanban-lanes` with `origin/main`
@@ -5194,6 +5258,14 @@ Does Not Exist`) and returns `null`, leaving every other Prisma error to
   non-`P2021` error still propagates. All 11 tests in that file pass; full
   `npm test` is 936 passing / 1 skipped, with 13 pre-existing integration
   files failing only because the workstation has no `DATABASE_URL`.
+# 2026-12-30 - LB12 Google Calendar default disconnect
+
+- Bound provider revocation and local cleanup to the same user's original
+  default connection. A later selection or reconnect survives cleanup.
+- Reproduced the default switch, missing default and transient database error
+  cases. All 36 focused Calendar and account service and route tests passed,
+  including corrupt refresh token and reconnect coverage.
+
 # 2026-08-06 - TASK-327 multi-account Calendar connections implemented
 
 - Replaced the singular credential schema with data-preserving, directly user-
@@ -5920,6 +5992,11 @@ rls:check` passed; documentation diff checks passed.
   overlay blocked the shell return link. Updated the journey to close task
   details before returning to notifications; the focused flow passed three
   consecutive local runs.
+
+# 2026-12-30 - Retired home background styles (audit A19a)
+
+- Removed the unused gradient, its keyframes and its reduced-motion override. The home page renders the interactive canvas with a separate class.
+- Verified that the active canvas rules, including dark mode and reduced motion, remain unchanged.
 
 # 2026-07-16 - TASK-129 login/home page UI polish started
 
@@ -9959,6 +10036,11 @@ Low-value entries to avoid going forward:
   colors for light/dark themes, no underline, and a pointer hover affordance.
   The CSS-only icon stays out of copied text, accessible names, and stored HTML.
 
+# 2026-12-30 - ND-466 measure task controls in one frame
+
+- After assignment, reloading comments can recenter the desktop dialog between separate layout reads. The failing run measured 98 px from the top while the screenshot showed a 25 px inset.
+- The desktop and mobile checks now measure the dialog, title, assignee and both controls together. They retain the 96 px corner band, 36 px minimum target, overlap checks and keyboard interactions.
+
 # 2026-09-16 - ND-466 task modal overflow and close controls top-right
 
 - Moved ND-466 to In Progress and created the dedicated
@@ -12333,6 +12415,16 @@ Physical second-laptop and actual VS Code evidence remain ND-658 gaps.
 - Hosted onboarding inspection found a pre-existing unshrinkable scope-badge row and a key-only introduction. A narrow Impeccable adaptation corrected both; desktop/mobile confirmation (1440px/390px), detector and 23 onboarding checks passed. Next dev's unrelated generated AGENTS block was removed after stopping the review server.
 - The extra entire-app restricted-role browser run exposed existing meeting-note child-revision RLS failures during ND-179 offboarding. A minimal two-user SQL reproduction returned 42501; affected migration/policy/service files are identical to main. Searched the board, created and read back ND-857 with source links and criteria. This expanded run is not reported as green; standard baseline and dedicated ND-658 restricted-role checks remain separate evidence.
 
+## 2026-12-30 - D1 CLI pairing cleanup on parent deletion
+
+- Reproduced PostgreSQL error `23514` when deleting an approved device, its
+  approver or its project, including after pairing expiry and delivery.
+- Added a forward migration to delete linked requests with either parent.
+  Unapproved requests remain independent. Kept the decision check and all
+  three immutable proof digests.
+- The PostgreSQL isolation matrix passed after migration, including all 15
+  deletion cases under the NOBYPASSRLS role.
+
 ## 2026-11-09 - ND-824 pairing completion
 Built against ND-658 PR #669. Added accurate authorization states/counts, bounded pending refresh, consumed/expired code hiding, copy feedback and bound launch guidance. Component regressions cover completion and expiry; browser regression includes keyboard focus and desktop/mobile captures.
 
@@ -12429,6 +12521,11 @@ checks and required gates are rerun; exact evidence is recorded in PR #693.
 
 - Reconciled permission and session management with the updated pairing flow, preserving the final ND-658 runtime and authorization behavior.
 
+## 2026-12-30 - Standalone CLI help safety (audit O09)
+
+- Fixed `--help` and `-h` for card attachment commands, note action updates and actor searches. Help now returns before requests or file writes, even with complete arguments.
+- Reproduced 14 failing cases with mocked I/O and added regression tests for help placement, literal option values and the `--` separator.
+
 ## 2026-11-27 - ND-950: Reuse an existing agent identity with browser-approved CLI pairing
 
 - Claimed ND-950 (`cmwy96qnb000807laptepkgay`), moved it to In Progress, and built on `feature/nd-950-browser-cli-pairing` in a dedicated `../nexus_dash_nd950` worktree branched from `origin/main` (`e44e2304`).
@@ -12456,6 +12553,18 @@ checks and required gates are rerun; exact evidence is recorded in PR #693.
 - Claimed ND-1225 (`cmy52ubnr000207l8xqgjf53g`), moved it to In Progress, and worked in dedicated worktree `../nexus_dash_nd1225` (`feature/nd-1225-refine-agent-access-ui`).
 - Distilled `components/project-dashboard/agent-identities-panel.tsx` and `components/project-dashboard/agent-device-access.tsx` into a calm Operate-mode hierarchy: identity list with semantic `Active` status pills, compact permissions summary, a primary copy-ready `Connect standalone nd CLI & agent skill` section (with clipboard copy feedback + `/api/cli/skill` link), device authorizations with collapsed `Permissions & device details`, single-line `Active sessions (0)` empty state, and visually quiet collapsed secondary/legacy disclosures (`Authorize a device`, `Recent activity`, and `Legacy API credentials`).
 
+## 2026-12-30 - Board search invalidation
+
+- Removed the full-board JSON revision built on every task change. Active
+  searches now compare immutable task snapshots by ID and searchable fields.
+  The combined task list remains available to navigation and related tasks.
+- Rejected an initial query gate that delayed the first keystroke by 88 ms
+  at 10,000 tasks. With the new comparison, `node scripts/benchmark-board-search.mjs`
+  measured a 10,000-task idle edit at 99.96 to 4.32 ms and search activation
+  at 0.07 to 0.11 ms on Node 24.15 (production React hook in jsdom, medians
+  of ten alternating trials against e93218f5). Card rendering and network
+  time are excluded. All 20 focused filter and search tests passed.
+
 ## 2026-12-27 - ND-1224: Orchestrator-delegated short-lived worker identities via `nd delegate`
 
 - Claimed ND-1224 (`cmy52u9xg000608l2o5i8bg1r`), moved it to In Progress, and built in dedicated worktree `../nexus_dash_nd1224` (`feature/nd-1224-orchestrator-delegation`).
@@ -12471,3 +12580,25 @@ Preview feedback led to a focused creation form with a compact permission summar
 ## 2026-12-30 - Identity permissions
 
 Replaced the preset dropdown with radio cards and moved temporary identity creation under Advanced permissions. The collapsed summary indicates when delegation is enabled.
+
+## 2026-12-30 - Local fleet replay harness
+
+- Added synthetic tool-failure cases, offline controls and a subscription-only
+  Codex runner with a reserved split, quota checks and resumable measurements.
+- Ran repeated GPT-6.3 Astra trials against the original instructions and
+  candidate guidance in an isolated worktree. Only the offline controls run
+  in CI. The [guide](evals/fleet/README.md) explains the scoring limitations.
+- Made the short guidance from the six-case follow-up the default replay
+  stage. Explicit stage names preserve the original comparison.
+
+## 2026-12-30 - Calendar week grid rendering
+
+- Shared one local clock formatter per render and reused event labels and
+  day headings across both responsive layouts. All 11 targeted tests passed.
+- Run `node scripts/benchmark-calendar.mjs` with dependencies installed and
+  base e93218f5 available. Production React static rendering on Node 24.15
+  (fr-FR, Europe/Paris) took 46.01 to 2.96 ms for 28 timed events and
+  255.14 to 11.22 ms for 500, using medians of ten alternating trials after
+  warmup and checking identical HTML. Under variable host load an earlier
+  pilot measured 49.99 to 3.30 ms and 463.56 to 52.07 ms respectively.
+  These timings exclude browser layout, network and calendar synchronization.

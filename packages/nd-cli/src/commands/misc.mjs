@@ -34,7 +34,12 @@ export async function runProjectCommand(args, context) {
 
 export async function runActorsCommand(args, context) {
   const [subcommand, ...rest] = args;
-  if (subcommand && subcommand !== "search" && subcommand !== "--help") {
+  const usage = "Usage: nd actors search [query] [--json] [--profile NAME]";
+  if (subcommand === "--help" || subcommand === "-h") {
+    context.writeOut(usage);
+    return 0;
+  }
+  if (subcommand && subcommand !== "search") {
     throw new Error(`Unknown actors subcommand "${subcommand}". Run "nd actors search".`);
   }
   const { flags, positionals } = parseFlags(rest, {
@@ -42,7 +47,7 @@ export async function runActorsCommand(args, context) {
     strings: ["profile"],
   });
   if (flags.help) {
-    context.writeOut("Usage: nd actors search [query] [--json] [--profile NAME]");
+    context.writeOut(usage);
     return 0;
   }
   const query = positionals.join(" ").trim();

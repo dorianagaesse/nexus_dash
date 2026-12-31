@@ -220,9 +220,12 @@ summary shows the dispatcher response and parsed send/reconciliation metrics.
 #### Dependency Security failure handling
 
 - `scripts/check-npm-audit.mjs` validates each audit JSON before reporting.
-  Missing, empty, malformed, or error-payload JSON exits with code 2 and the
-  distinct message `Scanner error: ... Failing closed`; findings are unknown
-  until the scanner is repaired. High or critical production findings exit
+  Both modes require non-negative integer counts for `info`, `low`, `moderate`,
+  `high`, `critical` and `total` under `metadata.vulnerabilities`. When supplied,
+  `--npm-exit` must be `0` or `1`. Missing or malformed reports, npm error
+  payloads and invalid exit codes produce a `scanner-error` status and exit
+  with code 2. Findings are unknown until a valid report is available.
+  High or critical production findings exit
   with code 1. Full-tree findings are reported in the job summary but remain
   informational.
 - A failed run opens or updates the GitHub issue titled

@@ -2452,6 +2452,89 @@ function setInputValue(input: HTMLElement, value: string) {
     });
   });
 
+  describe.each([
+    ["append", "__roadmap-drop-new-milestone__"],
+    ["insert", "__roadmap-drop-new-milestone-at-1__"],
+  ])("%s into a new milestone", (mode, droppableId) => {
+    test.each(["lost response", "concurrent insert", "cleanup failure", "empty destination"])(
+      "reconciles persisted events after %s",
+      async (scenario) => {
+        projectSectionExpandedMock.isExpanded = true;
+        const { container, root } = createTestRenderer();
+        const fields = {
+          description: null, targetDate: null, status: "planned" as const,
+          createdAt: "2026-04-20T00:00:00.000Z", updatedAt: "2026-04-20T00:00:00.000Z",
+        };
+        const moving = { ...fields, id: "moving", title: "Moving", phaseId: "source", position: 0 };
+        const staying = { ...moving, id: "staying", title: "Staying", position: 1 };
+        const source = { ...fields, id: "source", title: "Source", position: 0, events: [moving, staying] };
+        const last = { ...fields, id: "last", title: "Last", position: 1, events: [] };
+        const destination = { ...fields, id: "dest", title: "Destination", position: 2, events: [] as typeof source.events };
+        let stored = [source, last];
+        const url = "/api/projects/project-1/roadmap";
+        fetchMock.mockImplementation(async (path: string, init: RequestInit) => {
+          if (path === url && init.method === "POST") {
+            stored.push(destination);
+            return Response.json({ phase: destination });
+          }
+          if (path.endsWith("/reorder")) {
+            destination.position = 1;
+            last.position = 2;
+            return Response.json({ ok: true });
+          }
+          if (path.endsWith("/move")) {
+            if (scenario === "lost response") {
+              source.events = [staying];
+              destination.events.push({ ...moving, phaseId: "dest" });
+              throw new Error("response lost after commit");
+            }
+            return Response.json({ error: "roadmap-event-move-failed" }, { status: 500 });
+          }
+          if (init.method === "DELETE") {
+            if (scenario === "cleanup failure") throw new Error("cleanup unavailable");
+            if (scenario === "concurrent insert") {
+              destination.events.push({ ...moving, phaseId: "dest", id: "concurrent" });
+            }
+            if (path.endsWith("/dest?ifEmpty=true") && destination.events.length) {
+              return Response.json({ error: "roadmap-phase-not-empty" }, { status: 409 });
+            }
+            // Unconditional phase deletion cascades to its events.
+            stored = stored.filter((phase) => phase.id !== "dest");
+            return Response.json({ ok: true });
+          }
+          return Response.json({ phases: stored });
+        });
+        await renderWithRoot(root, <ProjectRoadmapPanel projectId="project-1" canEdit phases={structuredClone(stored)} />);
+        await act(async () => {
+          await capturedOnDragEnd!({
+            draggableId: "moving",
+            source: { droppableId: "source", index: 0 },
+            destination: { droppableId, index: 0 },
+          });
+        });
+
+        const expected = scenario === "concurrent insert" ? ["concurrent", "moving", "staying"] : ["moving", "staying"];
+        expect(stored.flatMap((phase) => phase.events.map((event) => event.id)).sort()).toEqual(expected);
+        expect(fetchMock).toHaveBeenCalledWith(url, { cache: "no-store" });
+        if (scenario === "lost response") {
+          expect(fetchMock).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ method: "DELETE" }));
+          expect(pushToastMock).not.toHaveBeenCalledWith(expect.objectContaining({ variant: "error" }));
+        }
+        const phaseIds = Array.from(container.querySelectorAll("[data-roadmap-phase-id]"),
+          (node) => node.getAttribute("data-roadmap-phase-id"));
+        expect(phaseIds).toEqual(scenario === "empty destination" ? ["source", "last"]
+          : mode === "insert" ? ["source", "dest", "last"] : ["source", "last", "dest"]);
+        for (const phase of stored) {
+          for (const event of phase.events) {
+            expect(container.querySelector(`[data-roadmap-phase-id='${phase.id}'] [data-roadmap-event-card='${event.id}']`)).not.toBeNull();
+          }
+        }
+        expect(container.querySelector("[data-project-live-refresh-lock='true']")).toBeNull();
+        await act(async () => root.unmount());
+      }
+    );
+  });
+
   test("failed persistence when dropping into new milestone reverts optimistic milestone (ND-534)", async () => {
     projectSectionExpandedMock.isExpanded = true;
     const { container, root } = createTestRenderer();
