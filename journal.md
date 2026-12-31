@@ -283,6 +283,11 @@
   checks, endpoint tests and both documentation histories.
 - Combined validation evidence is recorded on the PR before handoff.
 
+# 2026-12-30 - A09a use the task creation service result
+
+- Confirmed the single successful creation path loads the full task. The route now reads the required task directly and retains the public task ID, mapped attachments and project activity version.
+- Added assertions for JSON and multipart response versions and the service failure returned when the task cannot be loaded.
+
 # 2026-11-08 - ND-673: agent multipart task uploads
 
 - Enabled bearer principals on the existing task attachment form route and
