@@ -37,6 +37,7 @@ const loggerMock = vi.hoisted(() => ({
 }));
 
 const dbMock = vi.hoisted(() => ({
+  $queryRaw: vi.fn(),
   roadmapPhase: {
     findMany: vi.fn(),
     findFirst: vi.fn(),
@@ -72,6 +73,7 @@ vi.mock("@/lib/observability/logger", () => ({
 import {
   createProjectRoadmapEvent,
   createProjectRoadmapPhase,
+  deleteProjectRoadmapPhase,
   isValidRoadmapEventMovePayload,
   isValidRoadmapPhaseReorderPayload,
   listProjectRoadmapPhases,
@@ -97,6 +99,34 @@ describe("project-roadmap-service", () => {
 
       return Promise.all(value as Promise<unknown>[]);
     });
+  });
+
+  const deletion = { actorUserId: "user-1", projectId: "p1", phaseId: "phase-1" };
+
+  test("locks the project phase before checking for concurrent events during cleanup", async () => {
+    dbMock.$queryRaw.mockResolvedValueOnce([{ id: "phase-1" }]);
+    dbMock.roadmapEvent.findFirst.mockResolvedValueOnce({ id: "concurrent" });
+    const result = await deleteProjectRoadmapPhase({ ...deletion, ifEmpty: true });
+
+    expect(result).toEqual({ ok: false, status: 409, error: "roadmap-phase-not-empty" });
+    expect(rlsContextMock.withActorRlsContext).toHaveBeenCalledWith(
+      "user-1", expect.any(Function), { forceTransaction: true }
+    );
+    const [sql, phaseId, projectId] = dbMock.$queryRaw.mock.calls[0];
+    expect(sql.join("?")).toMatch(/"id" = \? AND "projectId" = \?\s+FOR UPDATE/);
+    expect([phaseId, projectId]).toEqual(["phase-1", "p1"]);
+    expect(dbMock.$queryRaw).toHaveBeenCalledBefore(dbMock.roadmapEvent.findFirst);
+    expect(dbMock.roadmapPhase.delete).not.toHaveBeenCalled();
+  });
+
+  test("removes a locked empty phase and permits explicit cascading deletion", async () => {
+    dbMock.$queryRaw.mockResolvedValueOnce([{ id: "phase-1" }]);
+    dbMock.roadmapEvent.findFirst.mockResolvedValueOnce(null);
+    dbMock.roadmapPhase.findFirst.mockResolvedValueOnce({ id: "phase-1" });
+    expect((await deleteProjectRoadmapPhase({ ...deletion, ifEmpty: true })).ok).toBe(true);
+    expect((await deleteProjectRoadmapPhase(deletion)).ok).toBe(true);
+    expect(dbMock.roadmapEvent.findFirst).toHaveBeenCalledTimes(1);
+    expect(dbMock.roadmapPhase.delete).toHaveBeenCalledTimes(2);
   });
 
   test("lists roadmap phases with nested events for viewers", async () => {

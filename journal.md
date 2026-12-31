@@ -1448,6 +1448,12 @@ Use it for important implementation milestones, blockers, validation runs, and r
 - Re-review validation (CI-mirroring env, isolated database): lint and `rls:check` clean; 2,063 unit tests passed (2 skipped); coverage gate passed (93.76% statements / 86.08% branches); production build passed.
 - Merge-forward 2026-10-16 (ND-565, #595): merged `origin/main` at `d065fd3`; `journal.md` conflicted again (both entries kept newest-first) and `adr/task-432-autosave-contract.md` auto-merged with the ND-565 4.4 wording and transport amendment intact alongside section 4.7. Re-validated on a fresh isolated database with the ND-565 `content_revisions` migration applied: lint and `rls:check` clean; 2,091 unit tests passed (2 skipped); coverage gate passed (93.64% statements / 86.03% branches); production build passed.
 
+# 2026-12-30 - B25 roadmap move recovery
+
+- Reproduced lost events on append and insertion when the move committed but the client lost the response. Both paths now reload the roadmap before cleanup and read it again after a cleanup conflict or failure.
+- Automatic cleanup locks the project phase and checks for events in the same transaction. Intentional phase deletion retains its cascade.
+- The roadmap suites passed. An isolated PGlite check against the roadmap V2 migration compared stored event IDs and rendered order for both drop targets after success, response loss, an intervening insert, failed cleanup and empty cleanup. It used simulated transport and database delegates.
+
 # 2026-10-12 - ND-534: Immediate roadmap moves and event status toggles
 
 - Card `cmur7myd3000m04jpy4br0eyp` under epic "Roadmap interaction refinement":

@@ -61,7 +61,11 @@ Implemented today:
     and target-date planning. Milestones stack vertically on narrow screens
     and form a horizontally scrollable timeline on desktop. During a touch
     drag, visible insertion gaps let you create a milestone by releasing
-    your finger inside the gap.
+    your finger inside the gap. If a move into a new milestone loses its
+    response, the panel reloads the roadmap before attempting cleanup.
+    Automatic cleanup uses `DELETE /api/projects/{projectId}/roadmap/phases/{phaseId}?ifEmpty=true`.
+    The server returns `409` if any event is present. Explicit deletion
+    without the query parameter still removes the milestone and its events.
   - Kanban board (`Backlog`, `In Progress`, `Blocked`, `Done`)
   - Calendar panel (Google Calendar list/create/update/delete)
   - Task attachment additions and deletions sync into open task modals across

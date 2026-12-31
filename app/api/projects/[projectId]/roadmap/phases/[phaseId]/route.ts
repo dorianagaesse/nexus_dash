@@ -143,11 +143,17 @@ export async function DELETE(
     );
   }
 
+  const ifEmpty = new URL(request.url).searchParams.get("ifEmpty");
+  if (ifEmpty !== null && ifEmpty !== "true") {
+    return NextResponse.json({ error: "invalid-payload" }, { status: 400 });
+  }
+
   const result = await deleteProjectRoadmapPhase({
     actorUserId: principalResult.principal.actorUserId,
     projectId: params.projectId,
     phaseId: params.phaseId,
     agentAccess,
+    ...(ifEmpty === "true" ? { ifEmpty: true } : {}),
   });
 
   if (!result.ok) {

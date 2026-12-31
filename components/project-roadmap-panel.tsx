@@ -2286,10 +2286,10 @@ export function ProjectRoadmapPanel({
     return payload.phase;
   }
 
-  async function deletePhaseById(phaseId: string): Promise<void> {
+  async function deleteEmptyPhase(phaseId: string): Promise<void> {
     const response = await fetchProjectActivityMutation(
       projectId,
-      `/api/projects/${projectId}/roadmap/phases/${phaseId}`,
+      `/api/projects/${projectId}/roadmap/phases/${phaseId}?ifEmpty=true`,
       {
         method: "DELETE",
       }
@@ -2298,6 +2298,45 @@ export function ProjectRoadmapPanel({
     if (!response.ok) {
       throw new Error(mapRoadmapMutationError(await readApiError(response)));
     }
+  }
+
+  async function readRoadmap() {
+    const response = await fetch(`/api/projects/${projectId}/roadmap`, { cache: "no-store" });
+    if (!response.ok) throw new Error("Roadmap refresh failed");
+    const payload = (await response.json()) as { phases: ProjectRoadmapPanelPhase[] };
+    return sortRoadmapPhasesForDisplay(payload.phases);
+  }
+
+  async function reconcileRoadmap(createdPhaseId?: string) {
+    try {
+      let current = await readRoadmap();
+      // The write may have committed even if the response never reached us.
+      if (createdPhaseId && current.find((phase) => phase.id === createdPhaseId)?.events.length === 0) {
+        try {
+          await deleteEmptyPhase(createdPhaseId);
+          current = sortRoadmapPhasesForDisplay(current.filter((phase) => phase.id !== createdPhaseId));
+        } catch {
+          // Another editor may have filled the phase since the first read.
+          current = await readRoadmap();
+        }
+      }
+      setRoadmapPhases(current);
+      return current;
+    } catch {
+      setRoadmapPhases(roadmapPhases);
+      router.refresh();
+      return null;
+    }
+  }
+
+  async function recoverNewMilestoneMove(error: unknown, eventId: string, createdPhaseId?: string) {
+    const current = await reconcileRoadmap(createdPhaseId);
+    const destination = current?.find((phase) => phase.id === createdPhaseId);
+    if (destination?.events.some((event) => event.id === eventId)) return;
+    pushToast({
+      message: error instanceof Error ? error.message : mapRoadmapMutationError(),
+      variant: "error",
+    });
   }
 
   async function submitEvent() {
@@ -2339,10 +2378,7 @@ export function ProjectRoadmapPanel({
 
       if (!response.ok) {
         if (createdPhase) {
-          await deletePhaseById(createdPhase.id).catch(() => undefined);
-          setRoadmapPhases((currentPhases) =>
-            currentPhases.filter((phase) => phase.id !== createdPhase?.id)
-          );
+          await reconcileRoadmap(createdPhase.id);
         }
 
         const errorCode = await readApiError(response);
@@ -2374,9 +2410,7 @@ export function ProjectRoadmapPanel({
     } catch (error) {
       console.error("[ProjectRoadmapPanel.submitEvent]", error);
       if (createdPhase) {
-        setRoadmapPhases((currentPhases) =>
-          currentPhases.filter((phase) => phase.id !== createdPhase?.id)
-        );
+        await reconcileRoadmap(createdPhase.id);
       }
       setEventMutationError(mapRoadmapMutationError());
     } finally {
@@ -2509,7 +2543,7 @@ export function ProjectRoadmapPanel({
 
       const emptiedSource = nextPhases.find((phase) => phase.id === payload.phaseId);
       if (emptiedSource && emptiedSource.events.length === 0) {
-        await deletePhaseById(emptiedSource.id);
+        await deleteEmptyPhase(emptiedSource.id);
         nextPhases = nextPhases.filter((phase) => phase.id !== emptiedSource.id);
       }
 
@@ -2525,6 +2559,7 @@ export function ProjectRoadmapPanel({
       });
     } catch (error) {
       console.error("[ProjectRoadmapPanel.confirmDeleteEvent]", error);
+      await reconcileRoadmap();
       pushToast({
         message: mapRoadmapMutationError(),
         variant: "error",
@@ -2875,14 +2910,7 @@ export function ProjectRoadmapPanel({
         });
       } catch (error) {
         console.error("[ProjectRoadmapPanel.handleDragEnd.intermediateNewMilestone]", error);
-        if (createdPhase) {
-          await deletePhaseById(createdPhase.id).catch(() => undefined);
-        }
-        setRoadmapPhases(previousPhases);
-        pushToast({
-          message: error instanceof Error ? error.message : mapRoadmapMutationError(),
-          variant: "error",
-        });
+        await recoverNewMilestoneMove(error, draggableId, createdPhase?.id);
       } finally {
         setIsPersistingMove(false);
       }
@@ -3010,7 +3038,7 @@ export function ProjectRoadmapPanel({
         await persistEventMove(draggableId, createdPhase.id, 0);
 
         if (emptiedSource && emptiedSource.events.length === 0) {
-          await deletePhaseById(emptiedSource.id);
+          await deleteEmptyPhase(emptiedSource.id);
         }
 
         const reconciledPhase = createdPhase;
@@ -3034,14 +3062,7 @@ export function ProjectRoadmapPanel({
         );
       } catch (error) {
         console.error("[ProjectRoadmapPanel.handleDragEnd.newMilestone]", error);
-        if (createdPhase) {
-          await deletePhaseById(createdPhase.id).catch(() => undefined);
-        }
-        setRoadmapPhases(previousPhases);
-        pushToast({
-          message: error instanceof Error ? error.message : mapRoadmapMutationError(),
-          variant: "error",
-        });
+        await recoverNewMilestoneMove(error, draggableId, createdPhase?.id);
       } finally {
         setIsPersistingMove(false);
       }
@@ -3079,12 +3100,12 @@ export function ProjectRoadmapPanel({
       } else {
         await persistEventMove(draggableId, destinationPhaseId, destination.index);
         if (emptiedSource && emptiedSource.events.length === 0) {
-          await deletePhaseById(emptiedSource.id);
+          await deleteEmptyPhase(emptiedSource.id);
         }
       }
     } catch (error) {
       console.error("[ProjectRoadmapPanel.handleDragEnd.move]", error);
-      setRoadmapPhases(previousPhases);
+      await reconcileRoadmap();
       pushToast({
         message: error instanceof Error ? error.message : mapRoadmapMutationError(),
         variant: "error",
