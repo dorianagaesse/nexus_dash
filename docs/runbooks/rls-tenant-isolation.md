@@ -110,6 +110,9 @@ The matrix covers:
 - owner/editor/viewer differences;
 - revoked membership;
 - child rows reached through foreign IDs;
+- direct upload cleanup claims on tasks and context cards, including
+  parent visibility, writer-only inserts, denied updates and deletes,
+  cascading parent deletion and visibility of saved agent drafts;
 - agent credential, scope-grant, and audit visibility;
 - current public agent author metadata for project readers, denial of direct
   runtime identity mutations, cross-project author links and ID reuse, and

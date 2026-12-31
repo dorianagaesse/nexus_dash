@@ -554,6 +554,38 @@ try {
   });
   assert.deepEqual(retainedIdentity.rows, [{ authorAgentCredentialId: null, id: ids.credentialB, label: "Retained agent", descriptiveLabels: [] }]);
 
+  for (const [parent, id] of [["taskId", ids.taskB], ["resourceId", ids.resourceB]]) {
+    const keyHash = crypto.randomBytes(32).toString("hex");
+    const claim = `INSERT INTO "DirectUploadCleanup" ("keyHash", "${parent}") VALUES ($1, $2) RETURNING "keyHash"`;
+    for (const actor of [ids.viewerB, ids.ownerA, ids.outsider]) {
+      await expectRlsViolation(() => runtimeTransaction(actor, () =>
+        runtime.query(claim, [keyHash, id])), `cleanup claim on ${parent}`);
+    }
+    for (const actor of [ids.ownerB, ids.editorB]) {
+      const created = await runtimeTransaction(actor, () => runtime.query(claim, [keyHash, id]));
+      assert.deepEqual(created.rows, [{ keyHash }]);
+    }
+    await admin.query(claim, [keyHash, id]);
+    for (const actor of [ids.ownerB, ids.editorB, ids.viewerB, ids.ownerA, ids.outsider]) {
+      const visible = await runtimeTransaction(actor, () => runtime.query(
+        'SELECT 1 FROM "DirectUploadCleanup" WHERE "keyHash" = $1', [keyHash]
+      ));
+      assert.equal(visible.rowCount, [ids.ownerB, ids.editorB, ids.viewerB].includes(actor) ? 1 : 0);
+      await expectRlsViolation(() => runtimeTransaction(actor, () => runtime.query(
+        'UPDATE "DirectUploadCleanup" SET "keyHash" = $1 WHERE "keyHash" = $1', [keyHash]
+      )), `immutable cleanup on ${parent}`);
+      await expectRlsViolation(() => runtimeTransaction(actor, () => runtime.query(
+        'DELETE FROM "DirectUploadCleanup" WHERE "keyHash" = $1', [keyHash]
+      )), `cannot release cleanup on ${parent}`);
+    }
+    await adminTransaction(ids.ownerB, async () => {
+      const table = parent === "taskId" ? "Task" : "Resource";
+      await admin.query(`DELETE FROM "${table}" WHERE id = $1`, [id]);
+      const remaining = await admin.query('SELECT 1 FROM "DirectUploadCleanup" WHERE "keyHash" = $1', [keyHash]);
+      assert.equal(remaining.rowCount, 0);
+    });
+  }
+
   // Context attachment provenance keeps the actual agent independent of the
   // owning user, without changing the parent-resource tenant boundary.
   const attachmentId = `rls_agent_attachment_${suffix}`;
@@ -598,6 +630,16 @@ try {
   await expectRlsViolation(() => runtimeTransaction(ids.viewerB, () => runtime.query(reactionInsert, [`${agentReactionId}_denied`, ids.commentB, ids.viewerB, ids.credentialB])), "viewer agent reaction insert");
 
   const taskUploadId = `${attachmentId}_task`;
+  // A comment draft from a different agent still counts as a saved attachment.
+  await admin.query(`INSERT INTO "TaskAttachment" (id, "taskId", "uploadedByUserId",
+    "uploadedByCredentialId", "uploadedByKind", "isCommentDraft", kind, name, "storageKey")
+    VALUES ($1, $2, $3, $4, 'agent', true, 'file', 'Draft', $1)`,
+    [`${taskUploadId}_draft`, ids.taskB, ids.ownerB, uploadCredentialId]);
+  const draft = await runtimeTransaction(ids.editorB, () => runtime.query(
+    'SELECT 1 FROM "TaskAttachment" WHERE "taskId" = $1 AND "storageKey" = $2',
+    [ids.taskB, `${taskUploadId}_draft`]
+  ));
+  assert.equal(draft.rowCount, 1);
   const taskUpload = await runtimeTransaction(ids.editorB, () => runtime.query(
     `INSERT INTO "TaskAttachment" (id, "taskId", "uploadedByUserId", "uploadedByCredentialId", "uploadedByKind", "uploadedByDisplayNameSnapshot", kind, name)
      VALUES ($1, $2, $3, $4, 'agent', 'Upload agent', 'file', 'Task upload') RETURNING id`,

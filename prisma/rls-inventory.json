@@ -205,6 +205,13 @@
       "rationale": "Rows carry projectId and follow project role differences."
     },
     {
+      "model": "DirectUploadCleanup",
+      "classification": "indirect-project-derived",
+      "enforcement": "rls",
+      "owner": "project attachment service",
+      "rationale": "Each retired storage key digest belongs to one task or context card. Parent readers can see it and only writers can insert it. Parent deletion removes it by cascade."
+    },
+    {
       "model": "TaskAttachment",
       "classification": "indirect-project-derived",
       "enforcement": "rls",

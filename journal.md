@@ -27,6 +27,25 @@
   the task create/edit and context card create/edit file inputs.
 - Kept the 4MB form and 25MB direct upload limits unchanged.
 
+## 2026-12-31 - Protect direct uploads after transaction expiry
+
+- Reproduced deletion of a retry's saved file after a delayed metadata read
+  outlasted the 30-second Prisma transaction. The local reproduction used
+  Prisma's timer and a simulated database adapter and storage provider.
+- Task and context cleanup now commit a claim before deleting bytes. Failed
+  finalization rolls back both attachment and activity writes. Added checks
+  for failed and overlapping deletes, missed responses and draft visibility.
+- Simulated a timeout in the installed S3 SDK. A single successful delete
+  issued two requests. Claims now last until parent deletion so hidden SDK
+  retries cannot race a later finalization.
+- All 120 tests in seven focused attachment suites passed. Targeted ESLint
+  and the RLS inventory check passed.
+- Repeated all six delayed read, failed read and delayed delete cases using
+  PostgreSQL 16, an application role without RLS bypass and local files.
+  All six lost saved bytes before the fix. With cleanup claims, successful
+  retries retained their bytes and pending deletion blocked finalization.
+  The isolation matrix and six Chromium attachment scenarios passed.
+
 ## 2026-12-30 - Protect finalized context attachments
 
 - Reproduced duplicate cleanup and deletion of a referenced file after a

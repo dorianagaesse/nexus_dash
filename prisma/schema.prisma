@@ -666,6 +666,7 @@ model Task {
   assigneeAssignedByCredential          ApiCredential?            @relation("TaskAssigneeAssignedByCredential", fields: [assigneeAssignedByCredentialId], references: [id], onDelete: SetNull)
   assigneeChanges                       TaskAssigneeChange[]
   attachments                           TaskAttachment[]
+  directUploadCleanups                  DirectUploadCleanup[]
   comments                              TaskComment[]
   agentMentions                         TaskCommentAgentMention[]
   blockedFollowUps                      TaskBlockedFollowUp[]
@@ -798,6 +799,7 @@ model Resource {
   projectId                     String
   project                       Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
   attachments                   ResourceAttachment[]
+  directUploadCleanups          DirectUploadCleanup[]
   createdByUserId               String?
   createdByCredentialId         String?
   creatorKind                   ContextCardActorKind  @default(human)
@@ -820,6 +822,17 @@ model Resource {
   @@index([lastEditedByUserId])
   @@index([lastEditedByCredentialId])
   @@index([projectId, updatedAt])
+}
+
+model DirectUploadCleanup {
+  keyHash    String    @id @db.VarChar(64)
+  taskId     String?
+  resourceId String?
+  task       Task?     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  resource   Resource? @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+  @@index([resourceId])
 }
 
 model TaskAttachment {
