@@ -7,32 +7,19 @@ import {
 } from "@/components/ui/mention-autocomplete";
 
 describe("buildMentionAutocompleteValue", () => {
-  test("preserves username discriminators for unique mention resolution", () => {
+  test.each(["alice", "alice.example"])("preserves the full token for %s but hides the discriminator on display", (username) => {
     const member: MentionAutocompleteMember = {
       kind: "human",
       id: "user-1",
       displayName: "Alice Example",
-      usernameTag: "alice#1234",
+      usernameTag: `${username}#1234`,
       avatarSeed: "user-1",
       projectRole: "editor",
       isOwner: false,
     };
 
-    expect(buildMentionAutocompleteValue(member)).toBe("@alice#1234");
-  });
-
-  test("can build a display-only mention value without the discriminator", () => {
-    const member: MentionAutocompleteMember = {
-      kind: "human",
-      id: "user-1",
-      displayName: "Alice Example",
-      usernameTag: "alice#1234",
-      avatarSeed: "user-1",
-      projectRole: "editor",
-      isOwner: false,
-    };
-
-    expect(buildMentionAutocompleteDisplayValue(member)).toBe("@alice");
+    expect(buildMentionAutocompleteValue(member)).toBe(`@${username}#1234`);
+    expect(buildMentionAutocompleteDisplayValue(member)).toBe(`@${username}`);
   });
 
   test("returns an empty value when no resolvable username tag exists", () => {
