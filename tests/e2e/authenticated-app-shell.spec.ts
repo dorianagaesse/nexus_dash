@@ -259,7 +259,13 @@ test.describe("responsive authenticated app shell", () => {
             .poll(() => icon.evaluate((img: HTMLImageElement) => img.naturalWidth))
             .toBeGreaterThan(0);
         } else {
-          await expect(brand.locator("svg")).toBeVisible();
+          const logo = brand.locator("svg");
+          await expect(logo).toBeVisible();
+          await expect(logo.locator("path").first()).toHaveCSS(
+            "stroke",
+            theme === "light" ? "rgb(0, 0, 0)" : "rgb(255, 255, 255)"
+          );
+          await expect(logo.locator("path").last()).toHaveCSS("fill", /-dash/);
         }
         await expect(
           brand.locator('[data-product-state="alpha"]')

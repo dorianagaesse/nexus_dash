@@ -4,6 +4,8 @@
 
 - Traced the supplied concept board into a shared light and dark wordmark
   and a square ND icon for compact navigation, browser tabs and Apple devices.
+  Both themes use the same gradient for Dash. The ND stems switch between
+  black on light backgrounds and white on dark backgrounds.
   The responsive shell test checks both logo formats alongside the Alpha badge.
 
 ## 2026-12-30 - Task deadline display
