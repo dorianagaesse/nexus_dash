@@ -1,10 +1,12 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { Bell, FolderKanban, LayoutDashboard, ListChecks, ListTodo } from "lucide-react";
 
+import { NexusDashLogo } from "@/components/nexus-dash-logo";
 import { AccountMenu } from "@/components/account-menu";
 import { NotificationLiveUpdates } from "@/components/notification-live-updates";
 import { ProductFeedbackDialog } from "@/components/product-feedback-dialog";
@@ -253,18 +255,13 @@ export function AuthenticatedAppShellClient({
           className="mx-4 mt-4 flex min-h-14 items-center gap-3 rounded-xl px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-label="NexusDash alpha — projects"
         >
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary text-base font-bold text-primary-foreground shadow-sm">
-            N
-          </span>
           <span className="min-w-0">
-            <span className="flex items-start gap-1.5">
-              <span className="block text-base font-semibold tracking-tight">
-                NexusDash
-              </span>
-              <ProductStateBadge className="mt-0.5" />
+            <span className="flex items-center gap-2">
+              <NexusDashLogo className="block w-36" />
+              <ProductStateBadge />
             </span>
             <span
-              className="block text-xs text-muted-foreground"
+              className="mt-1 block text-xs text-muted-foreground"
               title={appDiagnosticLabel}
             >
               <span className="font-mono">{appVersionLabel}</span>
@@ -329,15 +326,15 @@ export function AuthenticatedAppShellClient({
             className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="NexusDash alpha — projects"
           >
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary text-sm font-bold text-primary-foreground">
-              N
-            </span>
-            <span className="flex min-w-0 items-start gap-1.5">
-              <span className="truncate text-base font-semibold tracking-tight">
-                NexusDash
-              </span>
-              <ProductStateBadge className="mt-0.5" />
-            </span>
+            <Image
+              src="/nexus-dash-icon.svg"
+              width={36}
+              height={36}
+              alt=""
+              className="shrink-0 sm:hidden"
+            />
+            <NexusDashLogo className="hidden w-36 sm:block" />
+            <ProductStateBadge />
           </Link>
           <div className="ml-auto flex items-center gap-2">
             <ProductFeedbackDialog triggerVariant="mobile" />

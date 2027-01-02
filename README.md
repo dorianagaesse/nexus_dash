@@ -20,6 +20,8 @@ Implemented today:
 - Email verification and password recovery for credentials accounts
 - DB-backed session cookies
 - Protected routes: `/projects/**`, `/account/**`
+- The NexusDash wordmark follows the light and dark themes. On phones, the
+  workspace header uses the square ND icon to leave room for account controls.
 - Branded 404 page for unknown URLs and unavailable pages, with a Go to projects
   recovery link, responsive layouts, and light/dark theme support
 - Project CRUD

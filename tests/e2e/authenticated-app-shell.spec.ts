@@ -252,6 +252,21 @@ test.describe("responsive authenticated app shell", () => {
         });
 
         await expect(brand).toBeVisible();
+        if (viewport.width < 640) {
+          const icon = brand.locator('img[src="/nexus-dash-icon.svg"]');
+          await expect(icon).toBeVisible();
+          await expect
+            .poll(() => icon.evaluate((img: HTMLImageElement) => img.naturalWidth))
+            .toBeGreaterThan(0);
+        } else {
+          const logo = brand.locator("svg");
+          await expect(logo).toBeVisible();
+          await expect(logo.locator("path").first()).toHaveCSS(
+            "stroke",
+            theme === "light" ? "rgb(0, 0, 0)" : "rgb(255, 255, 255)"
+          );
+          await expect(logo.locator("path").last()).toHaveCSS("fill", /-dash/);
+        }
         await expect(
           brand.locator('[data-product-state="alpha"]')
         ).toHaveText("Alpha");
