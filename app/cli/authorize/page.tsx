@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Layers3 } from "lucide-react";
 
+import { NexusDashLogo } from "@/components/nexus-dash-logo";
 import { AgentCliAuthorizeCard } from "@/components/agent-cli-authorize-card";
 import { Button } from "@/components/ui/button";
 import { getSessionUserIdFromServer } from "@/lib/auth/session-user";
@@ -66,13 +66,7 @@ export default async function CliAuthorizePage({
             href={actorUserId ? "/projects" : "/"}
             className="inline-flex min-h-11 items-center gap-2.5 rounded-lg text-sm font-semibold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <span
-              className="grid size-8 place-items-center rounded-lg bg-blue-600 text-white dark:bg-blue-500"
-              aria-hidden="true"
-            >
-              <Layers3 className="size-4" strokeWidth={2.2} />
-            </span>
-            <span>NexusDash</span>
+            <NexusDashLogo className="block w-40" />
           </Link>
           {actorUserId ? (
             <Link

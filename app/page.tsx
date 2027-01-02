@@ -4,12 +4,12 @@ import {
   ArrowRight,
   Bot,
   Files,
-  Layers3,
   ListTodo,
   Milestone,
   Workflow,
 } from "lucide-react";
 
+import { NexusDashLogo } from "@/components/nexus-dash-logo";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -145,33 +145,13 @@ function resolveReturnToPath(value: string | null): string {
 const inputClassName =
   "h-12 w-full rounded-lg border border-input bg-background px-3.5 text-base outline-none transition-colors duration-200 placeholder:text-muted-foreground/80 hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none sm:text-sm";
 
-function BrandMark({ productPanel = false }: { productPanel?: boolean }) {
+function BrandMark() {
   return (
-    <div className="flex items-center gap-3">
-      <span
-        className={cn(
-          "grid size-10 place-items-center rounded-xl",
-          productPanel
-            ? "bg-slate-950 text-white dark:bg-white dark:text-slate-950"
-            : "bg-blue-600 text-white dark:bg-blue-500"
-        )}
-        aria-hidden="true"
-      >
-        <Layers3 className="size-5" strokeWidth={2.2} />
-      </span>
-      <span className="grid leading-none">
-        <span className="text-base font-semibold tracking-tight">NexusDash</span>
-        <span
-          className={cn(
-            "mt-1 text-xs",
-            productPanel
-              ? "text-slate-500 dark:text-slate-400"
-              : "text-muted-foreground"
-          )}
-        >
-          Project execution, connected.
-        </span>
-      </span>
+    <div>
+      <NexusDashLogo className="block w-48" />
+      <p className="mt-1 text-xs text-muted-foreground">
+        Project execution, connected.
+      </p>
     </div>
   );
 }
@@ -180,7 +160,7 @@ function ProductPanel() {
   return (
     <section className="relative z-10 hidden min-h-dvh px-10 py-10 text-foreground transition-colors duration-200 motion-reduce:transition-none lg:flex lg:flex-col xl:px-16 xl:py-12">
       <div className="relative z-10">
-        <BrandMark productPanel />
+        <BrandMark />
       </div>
 
       <div className="relative z-10 my-auto max-w-2xl py-8">

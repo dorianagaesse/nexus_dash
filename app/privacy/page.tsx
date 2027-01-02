@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, ExternalLink, Layers3, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ExternalLink, ShieldCheck } from "lucide-react";
+
+import { NexusDashLogo } from "@/components/nexus-dash-logo";
 
 export const metadata: Metadata = {
   title: "Privacy Policy | NexusDash",
@@ -40,15 +42,9 @@ export default function PrivacyPolicyPage() {
             href="/"
             className="flex min-h-11 items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <span
-              className="grid size-10 place-items-center rounded-xl bg-blue-600 text-white dark:bg-blue-500"
-              aria-hidden="true"
-            >
-              <Layers3 className="size-5" strokeWidth={2.2} />
-            </span>
-            <span className="grid leading-none">
-              <span className="text-base font-semibold tracking-tight">NexusDash</span>
-              <span className="mt-1 text-xs text-muted-foreground">Privacy policy</span>
+            <span>
+              <NexusDashLogo className="block w-40" />
+              <span className="mt-1 block text-xs text-muted-foreground">Privacy policy</span>
             </span>
           </Link>
 

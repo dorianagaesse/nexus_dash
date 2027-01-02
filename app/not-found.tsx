@@ -1,18 +1,14 @@
-import { ArrowRight, Layers3 } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
+import { NexusDashLogo } from "@/components/nexus-dash-logo";
 import { Button } from "@/components/ui/button";
 
 export default function NotFound() {
   return (
     <main className="flex min-h-dvh flex-col bg-background px-6 py-24 text-foreground sm:px-10">
       <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center">
-        <div className="mb-12 flex items-center gap-3 text-base font-semibold tracking-tight">
-          <span className="grid size-10 place-items-center rounded-xl bg-primary text-primary-foreground">
-            <Layers3 className="size-5" strokeWidth={2.2} aria-hidden="true" />
-          </span>
-          NexusDash
-        </div>
+        <NexusDashLogo className="mb-12 block w-48" />
 
         <h1 className="text-balance text-3xl font-semibold tracking-tight sm:text-4xl">
           <span className="mb-6 block text-7xl tracking-tighter text-muted-foreground sm:text-8xl">

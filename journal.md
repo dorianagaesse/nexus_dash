@@ -1,5 +1,11 @@
 # Development Journal
 
+## 2027-01-02 - NexusDash logos
+
+- Traced the supplied concept board into a shared light and dark wordmark
+  and a square ND icon for compact navigation, browser tabs and Apple devices.
+  The responsive shell test checks both logo formats alongside the Alpha badge.
+
 ## 2026-12-30 - Task deadline display
 
 - Shared one UTC deadline formatter per synchronous batch of labels. Review
